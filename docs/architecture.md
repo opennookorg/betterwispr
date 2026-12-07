@@ -1,5 +1,9 @@
 # Architecture and extension points
 
+![BetterWispr architecture: app, core library, speech engines and delivery](assets/architecture.svg)
+
+The source is [`assets/betterwispr-architecture.tldraw`](assets/betterwispr-architecture.tldraw); open it in tldraw to edit, then re-export the SVG.
+
 BetterWispr is one Swift package with a `BetterWispr` macOS executable,
 `BetterWisprCore` library and `BetterWisprCLI` developer executable. The app owns
 presentation and session coordination. The library owns recording, speech
