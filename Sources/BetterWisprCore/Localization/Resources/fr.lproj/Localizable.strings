@@ -544,6 +544,7 @@
 "Needs Accessibility. Otherwise, text is copied." = "Nécessite l’accessibilité. Sinon, le texte est copié.";
 "Needs Accessibility. Set “Press 🌐 key to” to “Do Nothing” in Keyboard settings." = "Nécessite l’accessibilité. Dans les réglages Clavier, choisissez « Ne rien faire » pour « Appuyer sur la touche 🌐 pour ».";
 "Needs Accessibility. Uses the left or right key you recorded." = "Nécessite l’accessibilité. Utilise la touche gauche ou droite que vous avez enregistrée.";
+"Needs Accessibility. Either side of each key works." = "Nécessite l’accessibilité. Chaque touche fonctionne des deux côtés.";
 "Needs Screen Recording. Allow BetterWispr under Privacy & Security, Screen & System Audio Recording in System Settings, then reopen BetterWispr." = "Nécessite l’enregistrement de l’écran. Dans Réglages Système, Confidentialité et sécurité, Enregistrement de l’écran et de l’audio système, autorisez BetterWispr, puis rouvrez-le.";
 "Needs attention" = "Intervention nécessaire";
 "Never" = "Jamais";
@@ -657,7 +658,7 @@
 "Press %@, say something, then press it again." = "Appuyez sur %@, dites quelque chose, puis appuyez de nouveau.";
 "Press Return after pasting into Claude Desktop, or into Claude Code in the VS Code panel, Terminal or iTerm2. Elsewhere, text is only pasted. Hold Shift to paste only. Return also answers a Claude Code question, such as a permission prompt." = "Appuie sur Retour après avoir collé dans Claude Desktop ou Claude Code, dans le panneau VS Code, Terminal ou iTerm2. Ailleurs, le texte est seulement collé. Maintenez Maj pour coller uniquement. Retour répond aussi aux questions de Claude Code, comme une demande d’autorisation.";
 "Press and release one modifier alone, or hold the modifiers and press another key." = "Appuyez puis relâchez une seule touche de modification, ou maintenez ces touches et appuyez sur une autre touche.";
-"Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, use a key combination, or press an F-key. Esc cancels." = "Appuyez puis relâchez ⌃, ⌥, ⇧, ⌘ ou Fn seule, utilisez une combinaison de touches ou appuyez sur une touche F. Échap annule.";
+"Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, press and release two modifiers together, use a key combination, or press an F-key. Esc cancels." = "Appuyez puis relâchez ⌃, ⌥, ⇧, ⌘ ou Fn seule, deux modificateurs ensemble, utilisez une combinaison de touches ou appuyez sur une touche F. Échap annule.";
 "Press once to speak. Press again or click ✓ to finish." = "Appuyez une fois pour parler. Appuyez de nouveau ou cliquez sur ✓ pour terminer.";
 "Press to toggle" = "Appuyer pour basculer";
 "Previews Parakeet’s recognition in the capsule while you record. The pasted text is still the full recognition." = "Affiche un aperçu de la reconnaissance de Parakeet dans la capsule pendant l’enregistrement. Le texte collé provient toujours de la reconnaissance complète.";
