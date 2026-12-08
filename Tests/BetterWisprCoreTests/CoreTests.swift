@@ -206,7 +206,7 @@ func standaloneModifiersRoundTripThroughSettings(keyCode: UInt32) throws {
     settings.shortcut = try #require(DictationShortcut(keyCode: keyCode, modifiers: [], key: "Modifier"))
     #expect(settings.shortcut.isModifierOnly)
     #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)) == settings)
-    #expect(DictationShortcut(keyCode: keyCode, modifiers: .option, key: "Modifier") == nil)
+    #expect(DictationShortcut(keyCode: keyCode, modifiers: [.option, .function], key: "Modifier") == nil)
     #expect(!DictationShortcut.optionSpace.isModifierOnly)
 }
 

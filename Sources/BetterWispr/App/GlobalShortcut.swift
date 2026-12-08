@@ -12,6 +12,14 @@ final class GlobalShortcut {
     private var localMonitor: Any?
     private var globalMonitor: Any?
     private var modifierPressed = false
+    private var keyDownLocal: Any?
+    private var keyDownGlobal: Any?
+    private var chordCovered = false
+    private var chordPressDelivered = false
+    private var chordSuppressed = false
+    private var chordPressWork: DispatchWorkItem?
+    /// Seconds an assembled chord waits for a regular key that would make it another shortcut's prefix before its press is delivered.
+    var chordPressDelay: TimeInterval = 0.15
     /// Whether Shift with the shortcut was asked for, to dictate without sending to Claude; registering it can fail.
     private(set) var wantsShift = false
     var isRegistered: Bool { !hotKeys.isEmpty || localMonitor != nil }
@@ -38,6 +46,15 @@ final class GlobalShortcut {
             }
             globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
                 MainActor.assumeIsolated { self?.handleModifierEvent(event, shortcut: shortcut) }
+            }
+            if shortcut.isPlainChord {
+                keyDownLocal = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                    MainActor.assumeIsolated { self?.chordKeyDown() }
+                    return event
+                }
+                keyDownGlobal = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.chordKeyDown() }
+                }
             }
             guard localMonitor != nil, globalMonitor != nil else {
                 unregister()
@@ -73,12 +90,22 @@ final class GlobalShortcut {
         hotKeys = []
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
+        if let keyDownLocal { NSEvent.removeMonitor(keyDownLocal) }
+        if let keyDownGlobal { NSEvent.removeMonitor(keyDownGlobal) }
         localMonitor = nil
         globalMonitor = nil
+        keyDownLocal = nil
+        keyDownGlobal = nil
         modifierPressed = false
+        chordPressWork?.cancel()
+        chordPressWork = nil
+        chordCovered = false
+        chordPressDelivered = false
+        chordSuppressed = false
     }
 
     func handleModifierEvent(_ event: NSEvent, shortcut: DictationShortcut) {
+        if shortcut.isPlainChord, event.type == .flagsChanged { return handlePlainChordEvent(event, shortcut: shortcut) }
         let chord = shortcut.modifiers.contains(.function)
         guard event.type == .flagsChanged, chord || event.keyCode == shortcut.keyCode,
               let mask = Self.modifierMasks[Int(shortcut.keyCode)] else { return }
@@ -100,6 +127,64 @@ final class GlobalShortcut {
         modifierPressed = pressed
         (pressed ? onPress : onRelease)?()
     }
+
+    private func handlePlainChordEvent(_ event: NSEvent, shortcut: DictationShortcut) {
+        let down = Self.chordKeys.filter { shortcut.plainChordModifiers.contains($0.key) }.map(\.value)
+        let covered = down.allSatisfy { event.modifierFlags.rawValue & UInt($0.mask) != 0 }
+        guard covered != chordCovered else { return }
+        if covered {
+            let memberFlags = down.reduce(NSEvent.ModifierFlags()) { $0.union($1.flag) }
+            guard event.modifierFlags.intersection([.control, .option, .shift, .command, .function]) == memberFlags else { return }
+            chordCovered = true
+            scheduleChordPress()
+        } else {
+            chordCovered = false
+            finishChord()
+        }
+    }
+
+    private func scheduleChordPress() {
+        guard chordPressDelay > 0 else {
+            chordPressDelivered = true
+            onPress?()
+            return
+        }
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.chordCovered, !self.chordSuppressed else { return }
+                self.chordPressWork = nil
+                self.chordPressDelivered = true
+                self.onPress?()
+            }
+        }
+        chordPressWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + chordPressDelay, execute: work)
+    }
+
+    private func finishChord() {
+        chordPressWork?.cancel()
+        chordPressWork = nil
+        let tapped = !chordPressDelivered && !chordSuppressed
+        let delivered = chordPressDelivered
+        chordPressDelivered = false
+        chordSuppressed = false
+        if tapped { onPress?() }
+        if tapped || delivered { onRelease?() }
+    }
+
+    func chordKeyDown() {
+        guard chordCovered, !chordPressDelivered, !chordSuppressed else { return }
+        chordPressWork?.cancel()
+        chordPressWork = nil
+        chordSuppressed = true
+    }
+
+    private static let chordKeys: [ShortcutModifiers: (mask: Int32, flag: NSEvent.ModifierFlags)] = [
+        .control: (NX_DEVICELCTLKEYMASK | NX_DEVICERCTLKEYMASK, .control),
+        .option: (NX_DEVICELALTKEYMASK | NX_DEVICERALTKEYMASK, .option),
+        .shift: (NX_DEVICELSHIFTKEYMASK | NX_DEVICERSHIFTKEYMASK, .shift),
+        .command: (NX_DEVICELCMDKEYMASK | NX_DEVICERCMDKEYMASK, .command),
+    ]
 
     private static let modifierMasks: [Int: Int32] = [
         kVK_Control: NX_DEVICELCTLKEYMASK, kVK_RightControl: NX_DEVICERCTLKEYMASK,

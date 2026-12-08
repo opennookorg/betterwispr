@@ -4,6 +4,11 @@ All notable changes to BetterWispr are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version lives in `VERSION`.
 
+## [Unreleased]
+
+### Added
+- Two-modifier chords, such as ⌘ ⇧, as the dictation shortcut or the Dictate and format shortcut. In Settings > Shortcut, press and release two modifiers together to record the pair; the last key you release becomes the shortcut's key and the others its modifiers. Either side of each key works, and it needs Accessibility like other modifier-only shortcuts. The chord follows the Hold or tap behavior: hold it to dictate and let go to finish, or tap it once to dictate hands-free and tap again to finish. A regular key pressed while the chord is still held belongs to another shortcut, such as ⌘ ⇧ 3 for a screenshot, so the chord's press waits 0.15 s for that key and stays quiet when it comes. Requested in #131.
+
 ## [0.1.6] - 2026-11-13
 
 ### Added
