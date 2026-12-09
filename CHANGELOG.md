@@ -4,6 +4,11 @@ All notable changes to BetterWispr are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version lives in `VERSION`.
 
+## [Unreleased]
+
+### Added
+- Remove final period, an optional switch in Settings > After you speak. Removes the final sentence-ending period from dictation in any language, including Russian, after cleanup and vocabulary replacements. Internal periods, ellipses, dotted abbreviations and other punctuation stay unchanged. Off by default; History keeps the original transcription.
+
 ## [0.1.6] - 2026-11-13
 
 ### Added

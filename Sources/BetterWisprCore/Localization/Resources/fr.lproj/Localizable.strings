@@ -1212,3 +1212,5 @@
 "Maybe" = "Peut-être";
 "Awaiting reply" = "En attente de réponse";
 "Organizer" = "Organisateur";
+"Remove final period" = "Supprimer le point final";
+"Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation." = "Supprime le point final dans toutes les langues. Conserve les points à l’intérieur de la dictée, les points de suspension et les autres signes de ponctuation.";

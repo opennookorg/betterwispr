@@ -1,6 +1,14 @@
 import Foundation
 
 public enum StyleFormatter {
+    /// Removes a sentence-ending period at the end of dictation, independently of language or tone.
+    public static func removingFinalPeriod(from text: String) -> String {
+        guard let period = finalPeriod(text), text[text.index(after: period)...].allSatisfy(\.isWhitespace) else { return text }
+        var result = text
+        result.remove(at: period)
+        return result
+    }
+
     /// Applies an English writing tone; formal leaves the recognized text unchanged.
     public static func apply(_ tone: StyleTone, to text: String) -> String {
         switch tone {
