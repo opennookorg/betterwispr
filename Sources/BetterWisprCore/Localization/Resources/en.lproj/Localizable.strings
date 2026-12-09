@@ -1212,3 +1212,5 @@
 "Maybe" = "Maybe";
 "Awaiting reply" = "Awaiting reply";
 "Organizer" = "Organizer";
+"Remove final period" = "Remove final period";
+"Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation." = "Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation.";

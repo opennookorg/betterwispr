@@ -1063,7 +1063,8 @@ final class AppModel {
                 } else if english {
                     spoken = StyleFormatter.apply(tone, to: spoken)
                 }
-                let (text, fixes) = VocabularyProcessor.corrected(entries, in: spoken)
+                let (corrected, fixes) = VocabularyProcessor.corrected(entries, in: spoken)
+                let text = writingSettings.removeFinalPeriod ? StyleFormatter.removingFinalPeriod(from: corrected) : corrected
                 guard !text.isEmpty else { self.noSpeechHeard(); return }
                 transcribed = true
                 self.forgetFailedDictation(recording)
