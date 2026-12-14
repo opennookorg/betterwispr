@@ -76,3 +76,26 @@ import Testing
     #expect(!FileManager.default.fileExists(atPath: abandoned.path))
     for url in kept { #expect(FileManager.default.fileExists(atPath: url.path), "\(url.lastPathComponent)") }
 }
+
+@Test func voiceLevelBatcherCoalescesUpdatesThrottlesExtendedRecordingsAndNotifiesLimitOnce() {
+    let batcher = VoiceLevelBatcher(startedAt: 0, extendedThreshold: 300)
+
+    let first = batcher.push(loudness: [0.1], duration: 0.02, endTime: 0.02, uptime: 0.02, atLimit: false)
+    #expect(first?.loudness == [0.1])
+    #expect(first?.notifyFrameLimit == false)
+
+    #expect(batcher.push(loudness: [0.2], duration: 0.02, endTime: 0.04, uptime: 0.04, atLimit: false) == nil)
+    #expect(batcher.push(loudness: [0.3], duration: 0.02, endTime: 0.06, uptime: 0.06, atLimit: false) == nil)
+    let second = batcher.push(loudness: [0.4], duration: 0.02, endTime: 0.08, uptime: 0.08, atLimit: false)
+    #expect(second?.loudness == [0.2, 0.3, 0.4])
+    #expect(abs((second?.duration ?? 0) - 0.06) < 0.0001)
+
+    #expect(batcher.push(loudness: [0.5], duration: 0.02, endTime: 300.1, uptime: 300.1, atLimit: false) != nil)
+    #expect(batcher.push(loudness: [0.6], duration: 0.02, endTime: 300.3, uptime: 300.3, atLimit: false) == nil)
+    let extended = batcher.push(loudness: [0.7], duration: 0.02, endTime: 300.6, uptime: 300.6, atLimit: false)
+    #expect(extended?.loudness == [0.6, 0.7])
+
+    let limit = batcher.push(loudness: [], duration: 0.02, endTime: 300.62, uptime: 300.62, atLimit: true)
+    #expect(limit?.notifyFrameLimit == true)
+    #expect(batcher.push(loudness: [], duration: 0.02, endTime: 301.2, uptime: 301.2, atLimit: true) == nil)
+}

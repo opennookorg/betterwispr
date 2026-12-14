@@ -631,7 +631,11 @@ private struct CapsuleWaveform: View {
     let count: Int
 
     var body: some View {
-        Waveform(mode: mode, animated: animated, count: count)
+        Waveform(mode: mode, animated: animated, count: count, animationInterval: animationInterval)
+    }
+
+    private var animationInterval: TimeInterval {
+        !isNotetaking && model.isExtendedRecording ? 0.25 : 1.0 / 30
     }
 
     private var mode: Waveform.Mode {
@@ -712,6 +716,7 @@ struct Waveform: View {
     let animated: Bool
     var color: Color = .white
     var count = 5
+    var animationInterval: TimeInterval = 1.0 / 30
     @State private var history = LevelHistory()
 
     private static let barWidth: CGFloat = 2
@@ -722,11 +727,11 @@ struct Waveform: View {
     var body: some View {
         switch mode {
         case .listening(let levels) where animated:
-            TimelineView(.animation) { context in
+            TimelineView(.animation(minimumInterval: animationInterval)) { context in
                 scrolling(levels, at: context.date)
             }
         case .processing where animated:
-            TimelineView(.animation) { context in
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
                 bars(at: context.date)
             }
         default:

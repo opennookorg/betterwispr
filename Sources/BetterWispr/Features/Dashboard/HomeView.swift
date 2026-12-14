@@ -166,7 +166,8 @@ private struct DictationPanel: View {
     @ViewBuilder private var detail: some View {
         if recording {
             HStack(spacing: 12) {
-                Waveform(mode: .listening(model.voiceLevels), animated: !reduceMotion, color: .red, count: 24)
+                Waveform(mode: .listening(model.voiceLevels), animated: !reduceMotion, color: .red, count: 24,
+                         animationInterval: model.isExtendedRecording ? 0.25 : 1.0 / 30)
                     .scaleEffect(y: 1.6)
                     .accessibilityHidden(true)
                 Text(durationLabel(model.recordingDuration))
