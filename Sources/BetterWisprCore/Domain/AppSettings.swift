@@ -39,6 +39,13 @@ public enum ModelIdleUnload: Int, Codable, CaseIterable, Sendable {
     public var delay: Duration? { self == .never ? nil : .seconds(rawValue * 60) }
 }
 
+/// Minutes a single dictation may run before BetterWispr stops and transcribes it automatically.
+public enum DictationDurationLimit: Int, Codable, CaseIterable, Sendable {
+    case fifteenMinutes = 15, thirtyMinutes = 30, oneHour = 60, twoHours = 120
+
+    public var duration: TimeInterval { TimeInterval(rawValue * 60) }
+}
+
 /// Where the meeting-detected prompt appears on the screen showing the call.
 public enum MeetingPromptPosition: String, Codable, CaseIterable, Sendable {
     case top, bottom
@@ -165,6 +172,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var silenceThreshold: Float = 0.002
     public var dictationMode: DictationMode = .hold
     public var unloadModelWhenIdle: ModelIdleUnload = .never
+    /// Maximum length of a single dictation before it stops automatically so a forgotten toggle cannot run overnight.
+    public var maximumRecordingDuration: DictationDurationLimit = .thirtyMinutes
     public var shortcut: DictationShortcut = .optionSpace
     /// Optional extra shortcut that cancels a dictation without pasting it; Escape always cancels.
     public var cancelShortcut: DictationShortcut?
@@ -331,6 +340,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         silenceThreshold = try container.decode(Float.self, forKey: .silenceThreshold)
         dictationMode = (try? container.decodeIfPresent(DictationMode.self, forKey: .dictationMode)) ?? .hold
         unloadModelWhenIdle = try container.decodeIfPresent(ModelIdleUnload.self, forKey: .unloadModelWhenIdle) ?? .never
+        maximumRecordingDuration = (try? container.decodeIfPresent(DictationDurationLimit.self, forKey: .maximumRecordingDuration)) ?? .thirtyMinutes
         shortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .shortcut) ?? .optionSpace
         cancelShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .cancelShortcut)
         selectedTextShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .selectedTextShortcut)

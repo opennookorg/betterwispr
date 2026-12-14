@@ -46,9 +46,9 @@
 "%@ · Subscription" = "%@ · Subscription";
 "%@, %@" = "%@, %@";
 "%@, waiting for keys" = "%@, waiting for keys";
-"%@h so far. %@ It stops by itself at about %@h." = "%@h so far. %@ It stops by itself at about %@h.";
+"%@h so far. %@ It stops by itself at about %@." = "%@h so far. %@ It stops by itself at about %@.";
 "%@× typing speed" = "%@× typing speed";
-"1h so far. %@ It stops by itself at about %@h." = "1h so far. %@ It stops by itself at about %@h.";
+"1h so far. %@ It stops by itself at about %@." = "1h so far. %@ It stops by itself at about %@.";
 "1 other app" = "1 other app";
 "1.28 GB" = "1.28 GB";
 "2 weeks" = "2 weeks";
@@ -454,7 +454,7 @@
 "Instructions go to your cleanup model with each Medium dictation in this mode. %@ Medium also reads it and sends it to your cleanup model, which may be a cloud service, and a trigger word can turn that off but not on." = "Instructions go to your cleanup model with each Medium dictation in this mode. %@ Medium also reads it and sends it to your cleanup model, which may be a cloud service, and a trigger word can turn that off but not on.";
 "Invited: %@" = "Invited: %@";
 "Isn’t available for your language on this Mac. Choose another model to dictate." = "Isn’t available for your language on this Mac. Choose another model to dictate.";
-"It reached the limit of about %@ hours. Transcribing what was captured." = "It reached the limit of about %@ hours. Transcribing what was captured.";
+"It reached the %@ limit. Transcribing what was captured." = "It reached the %@ limit. Transcribing what was captured.";
 "It uses the same model as meeting notes, and results vary by model." = "It uses the same model as meeting notes, and results vary by model.";
 "Italian" = "Italian";
 "I’ve dictated" = "I’ve dictated";
@@ -1212,3 +1212,9 @@
 "Maybe" = "Maybe";
 "Awaiting reply" = "Awaiting reply";
 "Organizer" = "Organizer";
+"15 minutes" = "15 minutes";
+"30 minutes" = "30 minutes";
+"1 hour" = "1 hour";
+"2 hours" = "2 hours";
+"Stop long dictations after" = "Stop long dictations after";
+"Automatically finishes and transcribes a forgotten recording so it can’t run overnight." = "Automatically finishes and transcribes a forgotten recording so it can’t run overnight.";
