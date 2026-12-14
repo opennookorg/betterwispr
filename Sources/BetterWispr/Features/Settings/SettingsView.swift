@@ -138,6 +138,17 @@ struct SettingsView: View {
                         .fixedSize()
                     }
                     RowDivider()
+                    SettingRow(L10n.tr("Stop long dictations after"), caption: L10n.tr("Automatically finishes and transcribes a forgotten recording so it can’t run overnight.")) {
+                        Picker(L10n.tr("Stop long dictations after"), selection: setting(\.maximumRecordingDuration)) {
+                            Text(L10n.tr("15 minutes")).tag(DictationDurationLimit.fifteenMinutes)
+                            Text(L10n.tr("30 minutes")).tag(DictationDurationLimit.thirtyMinutes)
+                            Text(L10n.tr("1 hour")).tag(DictationDurationLimit.oneHour)
+                            Text(L10n.tr("2 hours")).tag(DictationDurationLimit.twoHours)
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                    RowDivider()
                     SettingRow(L10n.tr("Input sensitivity"), caption: L10n.tr("Lower filters help quiet voices but let more background noise through.")) {
                         Picker(L10n.tr("Input sensitivity"), selection: setting(\.silenceThreshold)) {
                             Text(L10n.tr("Standard")).tag(Float(0.002))

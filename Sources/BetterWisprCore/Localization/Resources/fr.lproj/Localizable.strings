@@ -46,9 +46,9 @@
 "%@ · Subscription" = "%@ · Abonnement";
 "%@, %@" = "%@, %@";
 "%@, waiting for keys" = "%@, en attente des touches";
-"%@h so far. %@ It stops by itself at about %@h." = "%@ h écoulées. %@ L’enregistrement s’arrête automatiquement après environ %@ h.";
+"%@h so far. %@ It stops by itself at about %@." = "%@ h écoulées. %@ L’enregistrement s’arrête automatiquement après environ %@.";
 "%@× typing speed" = "%@× la vitesse de saisie";
-"1h so far. %@ It stops by itself at about %@h." = "1 heure écoulée. %@ L’enregistrement s’arrête automatiquement après environ %@ h.";
+"1h so far. %@ It stops by itself at about %@." = "1 heure écoulée. %@ L’enregistrement s’arrête automatiquement après environ %@.";
 "1 other app" = "1 autre app";
 "1.28 GB" = "1,28 Go";
 "2 weeks" = "2 semaines";
@@ -454,7 +454,7 @@
 "Instructions go to your cleanup model with each Medium dictation in this mode. %@ Medium also reads it and sends it to your cleanup model, which may be a cloud service, and a trigger word can turn that off but not on." = "Les instructions sont envoyées à votre modèle de nettoyage avec chaque dictée en mode Moyen dans ce mode. %@ Le niveau Moyen lit aussi ce contexte et l’envoie au modèle de nettoyage, qui peut être un service cloud ; un mot déclencheur peut désactiver cela, mais pas l’activer.";
 "Invited: %@" = "Invités : %@";
 "Isn’t available for your language on this Mac. Choose another model to dictate." = "Indisponible pour votre langue sur ce Mac. Choisissez un autre modèle pour dicter.";
-"It reached the limit of about %@ hours. Transcribing what was captured." = "La limite d’environ %@ heures est atteinte. Transcription de l’audio enregistré.";
+"It reached the %@ limit. Transcribing what was captured." = "La limite de %@ est atteinte. Transcription de l’audio enregistré.";
 "It uses the same model as meeting notes, and results vary by model." = "Il utilise le même modèle que les notes de réunion ; les résultats varient selon le modèle.";
 "Italian" = "Italien";
 "I’ve dictated" = "J’ai dicté";
@@ -1212,3 +1212,9 @@
 "Maybe" = "Peut-être";
 "Awaiting reply" = "En attente de réponse";
 "Organizer" = "Organisateur";
+"15 minutes" = "15 minutes";
+"30 minutes" = "30 minutes";
+"1 hour" = "1 heure";
+"2 hours" = "2 heures";
+"Stop long dictations after" = "Arrêter les longues dictées après";
+"Automatically finishes and transcribes a forgotten recording so it can’t run overnight." = "Termine et transcrit automatiquement un enregistrement oublié pour éviter qu’il ne tourne toute la nuit.";
