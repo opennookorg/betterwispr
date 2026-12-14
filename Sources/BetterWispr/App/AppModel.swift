@@ -730,6 +730,10 @@ final class AppModel {
                 self.liveTranscript = digits ? transcript.writingNumbersAsDigits(language: language) : transcript
             }
         }
+        live?.onSampleLimit = { [weak self] in
+            guard let self, self.generation == token else { return }
+            self.recorder.stopLiveTap()
+        }
         pieceEdits?.tasks.values.forEach { $0.cancel() }
         pieceEdits = nil
         live?.beginBuffering()
@@ -858,6 +862,7 @@ final class AppModel {
     }
 
     private func endLivePreview() {
+        recorder.stopLiveTap()
         live?.cancel()
         live = nil
         liveTranscript = LiveTranscript()

@@ -72,8 +72,9 @@ public final class AudioRecorder {
 
     public init() {}
 
-    /// `onSamples` receives 16 kHz mono copies of each buffer on the capture worker; the recorded file is unchanged.
-    public func start(onSamples: (@Sendable ([Float]) -> Void)? = nil) async throws {
+    /// `onSamples` receives 16 kHz mono copies of each buffer on the capture worker up to `maximumLiveSamples`; the recorded file is unchanged.
+    public func start(maximumLiveSamples: Int? = LiveTranscriber.maximumSamples,
+                      onSamples: (@Sendable ([Float]) -> Void)? = nil) async throws {
         guard writer == nil, !starting, !changingInput else { throw AudioRecordingError.alreadyRecording }
         starting = true
         defer { starting = false }
@@ -90,7 +91,7 @@ public final class AudioRecorder {
         guard allowed else { throw AudioRecordingError.permissionDenied }
         recordingURL = FileManager.default.temporaryDirectory.appending(path: "betterwispr-\(UUID().uuidString).caf")
         meter = VoiceLevelMeter()
-        tap = onSamples.map(LiveSampleTap.init)
+        tap = onSamples.map { LiveSampleTap(maximumSamples: maximumLiveSamples, deliver: $0) }
         let progress = AudioCaptureProgress()
         self.progress = progress
         inputObserver = AudioInputObserver { [weak self] in
@@ -170,6 +171,12 @@ public final class AudioRecorder {
         let audio = RecordedAudio(url: url, duration: result.duration, hasSpeech: result.hasSpeech)
         if let error { throw RecordingInterruption(audio: audio, cause: error) }
         return audio
+    }
+
+    /// Stops converting and delivering 16 kHz live-preview buffers for the active recording.
+    public func stopLiveTap() {
+        tap?.stop()
+        tap = nil
     }
 
     public func cancel() {
@@ -275,6 +282,7 @@ public final class AudioRecorder {
         restartedSilentInput = false
         mainThreadLag = 0
         writer = nil
+        tap?.stop()
         tap = nil
         recordingURL = nil
         recordingID = nil
