@@ -36,22 +36,57 @@ final class FormatConverter: @unchecked Sendable {
     }
 }
 
-/// Unchecked because a lock serializes the converter with capture-worker callbacks, and only copied sample arrays leave it.
+/// Unchecked because a lock serializes the converter and sample cap with capture-worker callbacks, and only copied sample arrays leave it.
 final class LiveSampleTap: @unchecked Sendable {
     static let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
     private let lock = NSLock()
-    private let formatter = FormatConverter()
-    private let deliver: @Sendable ([Float]) -> Void
+    private var formatter: FormatConverter? = FormatConverter()
+    private var deliver: (@Sendable ([Float]) -> Void)?
+    private let maximumSamples: Int?
+    private var deliveredSamples = 0
 
-    init(deliver: @escaping @Sendable ([Float]) -> Void) {
+    init(maximumSamples: Int? = nil, deliver: @escaping @Sendable ([Float]) -> Void) {
+        self.maximumSamples = maximumSamples
         self.deliver = deliver
+    }
+
+    var isStopped: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return deliver == nil
     }
 
     func receive(_ buffer: AVAudioPCMBuffer) {
         lock.lock()
-        defer { lock.unlock() }
+        guard let deliver, let formatter else {
+            lock.unlock()
+            return
+        }
+        if let maximumSamples, deliveredSamples > maximumSamples {
+            self.deliver = nil
+            self.formatter = nil
+            lock.unlock()
+            return
+        }
         guard let converted = try? formatter.convert(buffer, to: Self.format), converted.frameLength > 0,
-              let channel = converted.floatChannelData?[0] else { return }
-        deliver(Array(UnsafeBufferPointer(start: channel, count: Int(converted.frameLength))))
+              let channel = converted.floatChannelData?[0] else {
+            lock.unlock()
+            return
+        }
+        let samples = Array(UnsafeBufferPointer(start: channel, count: Int(converted.frameLength)))
+        deliveredSamples += samples.count
+        if let maximumSamples, deliveredSamples > maximumSamples {
+            self.deliver = nil
+            self.formatter = nil
+        }
+        lock.unlock()
+        deliver(samples)
+    }
+
+    func stop() {
+        lock.lock()
+        deliver = nil
+        formatter = nil
+        lock.unlock()
     }
 }

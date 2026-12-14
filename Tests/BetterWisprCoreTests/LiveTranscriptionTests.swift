@@ -246,3 +246,37 @@ private func segmentFirstSentence(answering text: String) async throws -> (LiveT
     #expect(transcriber.segments.isEmpty && transcriber.segmentedSamples == 0 && transcriber.vocabularyFixes == 0)
     #expect(!transcriber.hasPieces)
 }
+
+@Test @MainActor func liveTranscriberStopsLoopAndSignalsOnceSampleLimitIsCrossed() async throws {
+    let maximum = 2 * LiveTranscriber.sampleRate
+    let transcriber = LiveTranscriber(interval: .milliseconds(20), maximumSamples: maximum)
+    let log = PassLog()
+    transcriber.onSampleLimit = { log.finished += 1 }
+    transcriber.beginBuffering()
+
+    let chunk = [Float](repeating: 0, count: LiveTranscriber.sampleRate)
+    transcriber.append(chunk)
+    transcriber.append(chunk)
+    #expect(!transcriber.hasReachedMaximumSamples)
+    #expect(log.finished == 0)
+
+    transcriber.start { _ in
+        log.started += 1
+        return LivePass(words: words("Hello world"), confidence: 1)
+    }
+
+    let firstPass = ContinuousClock.now + .seconds(2)
+    while log.started == 0, ContinuousClock.now < firstPass { try await Task.sleep(for: .milliseconds(10)) }
+    try #require(log.started == 1)
+
+    transcriber.append(chunk)
+    transcriber.append(chunk)
+    #expect(transcriber.hasReachedMaximumSamples)
+    #expect(log.finished == 1)
+    #expect(!transcriber.hasPieces)
+
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(log.started == 1)
+    await transcriber.stop()
+    #expect(transcriber.state == .stopped)
+}
