@@ -6,12 +6,17 @@ public final class CohereProvider: SpeechProvider {
     public var onProgress: (@MainActor @Sendable (Double) -> Void)?
     public var onPartialTranscript: (@MainActor @Sendable (String) -> Void)?
     private let modelsDirectory: URL
-    private var loaded: (pipeline: CoherePipeline, models: CoherePipeline.LoadedModels)?
+    private var loaded: (checkpoint: CohereAsrConfig.Model, pipeline: CoherePipeline, models: CoherePipeline.LoadedModels)?
     private var preparing = false
     private var transcriptionTask: Task<String, any Error>?
 
-    nonisolated static let repo = Repo.cohereTranscribeCoreml
-    nonisolated static let requiredFiles = ModelNames.CohereTranscribe.requiredModels
+    nonisolated static func checkpoint(for model: SpeechModel) -> CohereAsrConfig.Model? {
+        switch model {
+        case .cohereTranscribe: .transcribeMarch2026
+        case .cohereTranscribe2Nano: .transcribe2Nano
+        default: nil
+        }
+    }
 
     public init(modelsDirectory: URL = WhisperKitProvider.defaultModelsDirectory) {
         self.modelsDirectory = modelsDirectory
@@ -22,35 +27,45 @@ public final class CohereProvider: SpeechProvider {
         ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 15, minorVersion: 0, patchVersion: 0))
     }
 
-    nonisolated static func folder(modelsDirectory: URL) -> URL {
-        modelsDirectory.appending(path: "Cohere/\(repo.folderName)", directoryHint: .isDirectory)
+    nonisolated static func folder(for checkpoint: CohereAsrConfig.Model, modelsDirectory: URL) -> URL {
+        modelsDirectory.appending(path: "Cohere/\(checkpoint.repo.folderName)", directoryHint: .isDirectory)
     }
 
     public static func isInstalled(_ model: SpeechModel, modelsDirectory: URL = WhisperKitProvider.defaultModelsDirectory) -> Bool {
-        guard model.engine == .cohere else { return false }
-        let folder = folder(modelsDirectory: modelsDirectory)
+        guard let checkpoint = checkpoint(for: model) else { return false }
+        let folder = folder(for: checkpoint, modelsDirectory: modelsDirectory)
+        // Existing installs use the v2 decoder, even though FluidAudio now defaults to v3.
+        let requiredFiles = checkpoint == .transcribeMarch2026
+            ? ModelNames.CohereTranscribe.requiredModelsV2
+            : ModelNames.CohereTranscribe.requiredModelsWithWordTimestamps
         return (requiredFiles + [".betterwispr-installed"]).allSatisfy { FileManager.default.fileExists(atPath: folder.appending(path: $0).path) }
     }
 
-    /// The model's language for a saved setting; Cohere cannot detect one, so automatic or unsupported settings use the first supported system language, else English.
-    nonisolated static func language(for identifier: String?, preferred: [String] = Locale.preferredLanguages) -> CohereAsrConfig.Language {
-        ([identifier] + preferred).lazy.compactMap { SpeechModel.engineLanguage($0).flatMap(CohereAsrConfig.Language.init(rawValue:)) }.first ?? .english
+    nonisolated static func language(for identifier: String?, checkpoint: CohereAsrConfig.Model,
+                                     preferred: [String] = Locale.preferredLanguages) -> CohereAsrConfig.Language? {
+        if let code = SpeechModel.engineLanguage(identifier), let language = CohereAsrConfig.Language(rawValue: code) {
+            return language
+        }
+        if checkpoint.detectsLanguage { return nil }
+        return preferred.lazy.compactMap { SpeechModel.engineLanguage($0).flatMap(CohereAsrConfig.Language.init(rawValue:)) }.first ?? .english
     }
 
     public func prepare(model: SpeechModel, download: Bool) async throws {
-        guard model.engine == .cohere else { throw SpeechError.invalidModel }
+        guard let checkpoint = Self.checkpoint(for: model) else { throw SpeechError.invalidModel }
         guard !preparing, transcriptionTask == nil else { throw SpeechError.busy }
-        if loaded != nil { onProgress?(1); return }
+        if loaded?.checkpoint == checkpoint { onProgress?(1); return }
+        loaded = nil
         preparing = true
         defer { preparing = false }
         try Task.checkCancellation()
-        let folder = Self.folder(modelsDirectory: modelsDirectory)
+        let folder = Self.folder(for: checkpoint, modelsDirectory: modelsDirectory)
+        let legacy = checkpoint == .transcribeMarch2026
         if download && !Self.isInstalled(model, modelsDirectory: modelsDirectory) {
             let base = modelsDirectory.appending(path: "Cohere", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
             onProgress?(0)
             let progress = onProgress
-            try await ModelHub.download(Self.repo, to: base) { value in
+            try await ModelHub.download(checkpoint.repo, to: base, variant: legacy ? "v2" : nil) { value in
                 let fraction = ParakeetProvider.downloadedFraction(value) * 0.9
                 Task { @MainActor in progress?(fraction) }
             }
@@ -58,25 +73,27 @@ public final class CohereProvider: SpeechProvider {
         }
         guard download || Self.isInstalled(model, modelsDirectory: modelsDirectory) else { throw SpeechError.modelNotInstalled(model.name) }
         onProgress?(0.95)
-        let models = try await CoherePipeline.loadModels(encoderDir: folder, decoderDir: folder, vocabDir: folder)
+        let models = try await CoherePipeline.loadModels(
+            encoderDir: folder, decoderDir: folder, vocabDir: folder, model: checkpoint,
+            decoderVariant: legacy ? .v2 : checkpoint.defaultDecoderVariant, wordTimestamps: false)
         try Task.checkCancellation()
         if download {
             try Data(model.modelName.utf8).write(to: folder.appending(path: ".betterwispr-installed"), options: .atomic)
         }
-        loaded = (CoherePipeline(), models)
+        loaded = (checkpoint, CoherePipeline(), models)
         onProgress?(1)
     }
 
     public func transcribe(audioURL: URL, language: String?, vocabulary: [String]) async throws -> String {
         guard audioURL.isFileURL, FileManager.default.fileExists(atPath: audioURL.path) else { throw SpeechError.audioUnavailable }
-        guard let (pipeline, models) = loaded, !preparing else { throw SpeechError.notPrepared }
+        guard let (checkpoint, pipeline, models) = loaded, !preparing else { throw SpeechError.notPrepared }
         if let cancelled = transcriptionTask, cancelled.isCancelled {
             _ = try? await cancelled.value
             if transcriptionTask == cancelled { transcriptionTask = nil }
         }
         guard transcriptionTask == nil else { throw SpeechError.busy }
         try Task.checkCancellation()
-        let cohereLanguage = Self.language(for: language)
+        let cohereLanguage = Self.language(for: language, checkpoint: checkpoint)
         let task = Task { () async throws -> String in
             let samples = try await Self.samples(of: audioURL)
             var texts: [String] = []

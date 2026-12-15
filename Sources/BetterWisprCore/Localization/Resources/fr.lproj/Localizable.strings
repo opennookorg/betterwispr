@@ -58,6 +58,7 @@
 "7 days" = "7 jours";
 "@code_kartik on X" = "@code_kartik sur X";
 "A few seconds from %@ couldn’t be transcribed. %@" = "Quelques secondes de %@ n’ont pas pu être transcrites. %@";
+"A smaller Cohere model with punctuation and automatic language detection across 14 languages." = "Un modèle Cohere plus compact avec ponctuation et détection automatique de la langue parmi 14 langues.";
 "A fixed language gives more consistent results." = "Une langue fixe donne des résultats plus réguliers.";
 "A lighter multilingual Whisper model with a smaller download." = "Un modèle Whisper multilingue plus léger, avec un téléchargement moins volumineux.";
 "A meeting note started during an event takes its title and the people invited." = "Une note de réunion commencée pendant un événement reprend son titre et ses invités.";
@@ -228,6 +229,7 @@
 "Codex transcription took too long. Check your connection or try a shorter recording." = "La transcription Codex a pris trop de temps. Vérifiez votre connexion ou essayez un enregistrement plus court.";
 "Codex · Subscription" = "Codex · Abonnement";
 "Cohere Transcribe" = "Cohere Transcribe";
+"Cohere Transcribe 2 Nano" = "Cohere Transcribe 2 Nano";
 "Cohere's model for 14 languages, with punctuation. It can't detect the language, so choose the spoken language in Settings." = "Modèle de Cohere pour 14 langues, avec ponctuation. Il ne détecte pas la langue : choisissez la langue parlée dans les Réglages.";
 "Combine the full transcript and your current thoughts using %@" = "Combiner la transcription complète et vos notes actuelles avec %@";
 "Command" = "Commande";
@@ -1049,6 +1051,7 @@
 "~490 MB" = "~490 Mo";
 "~560 MB" = "~560 Mo";
 "~580 MB" = "~580 Mo";
+"~585 MB" = "~585 Mo";
 "~650 MB" = "~650 Mo";
 "~720 MB" = "~720 Mo";
 "~730 MB" = "~730 Mo";

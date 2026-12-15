@@ -19,13 +19,13 @@ back to a network request. BetterWispr injects a tokenizer constructed from loca
 files before model loading; it does not use that network fallback during dictation.
 
 `Sources/BetterWisprCore/Speech/ParakeetProvider.swift` uses
-[FluidAudio](https://github.com/FluidInference/FluidAudio) 0.17.5 (Apache-2.0)
+[FluidAudio](https://github.com/FluidInference/FluidAudio) 0.18.7 (Apache-2.0)
 as a SwiftPM dependency to run NVIDIA Parakeet TDT on the Neural Engine. No
 FluidAudio source is copied. Models load with `AsrModels.loadLocal`, which never
 fetches missing files; downloads only run from an explicit model installation.
 
 `Sources/BetterWisprCore/Speech/CohereProvider.swift` uses the same FluidAudio
-dependency's `CoherePipeline` to run Cohere Transcribe. No FluidAudio source is
+dependency's `CoherePipeline` to run Cohere Transcribe and Transcribe 2 Nano. No FluidAudio source is
 copied. `CoherePipeline.loadModels` reads the encoder, decoder and vocabulary
 from the installed folder and never downloads; `ModelHub.download` runs only
 from an explicit model installation.
@@ -345,7 +345,10 @@ encoder, the v2 decoder and `vocab.json` from
 [FluidInference/cohere-transcribe-03-2026-coreml](https://huggingface.co/FluidInference/cohere-transcribe-03-2026-coreml)
 (revision `main`, at `e1ce10d4cae2ca9a8b36cef5786fa3660f070050` when added),
 a conversion of [CohereLabs/cohere-transcribe-03-2026](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026).
-Both model cards list Apache-2.0. Do not infer weight terms
+Both model cards list Apache-2.0. Cohere Transcribe 2 Nano uses the q8 files from
+[FluidInference/cohere-transcribe-2.0-nano-coreml](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml),
+a Core ML conversion of [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano)
+under Apache-2.0. Do not infer weight terms
 from an ONNX/Core ML/MLX conversion library's license.
 
 The copied BetterShot development skills have separate provenance documented in
