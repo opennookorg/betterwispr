@@ -58,6 +58,7 @@
 "7 days" = "7 days";
 "@code_kartik on X" = "@code_kartik on X";
 "A few seconds from %@ couldn’t be transcribed. %@" = "A few seconds from %@ couldn’t be transcribed. %@";
+"A smaller Cohere model with punctuation and automatic language detection across 14 languages." = "A smaller Cohere model with punctuation and automatic language detection across 14 languages.";
 "A fixed language gives more consistent results." = "A fixed language gives more consistent results.";
 "A lighter multilingual Whisper model with a smaller download." = "A lighter multilingual Whisper model with a smaller download.";
 "A meeting note started during an event takes its title and the people invited." = "A meeting note started during an event takes its title and the people invited.";
@@ -228,6 +229,7 @@
 "Codex transcription took too long. Check your connection or try a shorter recording." = "Codex transcription took too long. Check your connection or try a shorter recording.";
 "Codex · Subscription" = "Codex · Subscription";
 "Cohere Transcribe" = "Cohere Transcribe";
+"Cohere Transcribe 2 Nano" = "Cohere Transcribe 2 Nano";
 "Cohere's model for 14 languages, with punctuation. It can't detect the language, so choose the spoken language in Settings." = "Cohere's model for 14 languages, with punctuation. It can't detect the language, so choose the spoken language in Settings.";
 "Combine the full transcript and your current thoughts using %@" = "Combine the full transcript and your current thoughts using %@";
 "Command" = "Command";
@@ -1049,6 +1051,7 @@
 "~490 MB" = "~490 MB";
 "~560 MB" = "~560 MB";
 "~580 MB" = "~580 MB";
+"~585 MB" = "~585 MB";
 "~650 MB" = "~650 MB";
 "~720 MB" = "~720 MB";
 "~730 MB" = "~730 MB";
