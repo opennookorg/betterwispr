@@ -171,6 +171,7 @@
 "BetterWispr: Ready" = "BetterWispr : prêt";
 "Bring it all together" = "Rassembler l’essentiel";
 "Bring your own model" = "Utiliser votre propre modèle";
+"Brings back the app and window where you started dictating if you switched away, then pastes there. When off, switching away copies text for manual paste." = "Ramène au premier plan l’app et la fenêtre où vous avez commencé à dicter si vous avez changé d’app ou de fenêtre, puis y colle le texte. Lorsque ce réglage est désactivé, changer de fenêtre copie le texte pour un collage manuel.";
 "Broadest language coverage, including languages Parakeet does not support." = "Couverture linguistique la plus étendue, y compris des langues non prises en charge par Parakeet.";
 "Browse the code and every release." = "Consultez le code et toutes les versions.";
 "Built-in model · %@" = "Modèle intégré · %@";
@@ -701,6 +702,7 @@
 "Restart BetterWispr to finish updating to %@." = "Redémarrez BetterWispr pour terminer la mise à jour vers %@.";
 "Results vary by model." = "Les résultats varient selon le modèle.";
 "Retry" = "Réessayer";
+"Return to starting window" = "Revenir à la fenêtre de départ";
 "Run in Terminal." = "À exécuter dans Terminal.";
 "Runs on this Mac" = "S’exécute sur ce Mac";
 "Same as %@" = "Identique à %@";
