@@ -169,11 +169,19 @@ the policy immediately and persist through the existing workspace store.
    Vocabulary runs last so it can restore names a tone lowercased.
    Keep both raw and final text, plus the destination bundle ID and vocabulary
    fix count for Insights; save a transcript only when history is enabled.
-6. Deliver through clipboard/guarded paste when enabled. Only paste if the
-   original destination is still suitable; never treat a changed focus as consent
-   to paste elsewhere. With "Copy to clipboard" on, leave the transcript on the
-   clipboard. With it off, restore clipboard contents without overwriting newer
-   user clipboard changes. Make failed insertion recoverable through copy either way.
+6. Deliver through clipboard/guarded paste when enabled. With "Return to starting
+   window" (`AppSettings.returnToStartingWindow`, on by default), if the user
+   switched to another app or another window of the starting app while dictating,
+   `FocusedAppIntegration` raises the recorded starting window (`kAXRaiseAction`
+   and `kAXMainAttribute`) and activates the starting app (`kAXFrontmostAttribute`
+   and `NSRunningApplication.activate()`), waiting briefly until the starting app,
+   window and focused element are confirmed active before posting `⌘V`. Moving to
+   a different field or tab inside the same window, closing the starting window or
+   turning the setting off falls back to copy/manual paste instead of pasting
+   elsewhere. Selected-text cleanup never switches focus. With "Copy to clipboard"
+   on, leave the transcript on the clipboard. With it off, restore clipboard
+   contents without overwriting newer user clipboard changes. Make failed
+   insertion recoverable through copy either way.
 7. Remove temporary audio on completion and cancellation and return to idle.
    When transcription fails, `FailedDictationStore` copies the recording into
    `Failed Dictations` (folder 0700, files 0600) and the `DictationRecording` is

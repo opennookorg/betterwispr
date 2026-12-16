@@ -171,6 +171,7 @@
 "BetterWispr: Ready" = "BetterWispr: Ready";
 "Bring it all together" = "Bring it all together";
 "Bring your own model" = "Bring your own model";
+"Brings back the app and window where you started dictating if you switched away, then pastes there. When off, switching away copies text for manual paste." = "Brings back the app and window where you started dictating if you switched away, then pastes there. When off, switching away copies text for manual paste.";
 "Broadest language coverage, including languages Parakeet does not support." = "Broadest language coverage, including languages Parakeet does not support.";
 "Browse the code and every release." = "Browse the code and every release.";
 "Built-in model · %@" = "Built-in model · %@";
@@ -701,6 +702,7 @@
 "Restart BetterWispr to finish updating to %@." = "Restart BetterWispr to finish updating to %@.";
 "Results vary by model." = "Results vary by model.";
 "Retry" = "Retry";
+"Return to starting window" = "Return to starting window";
 "Run in Terminal." = "Run in Terminal.";
 "Runs on this Mac" = "Runs on this Mac";
 "Same as %@" = "Same as %@";

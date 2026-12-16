@@ -6,6 +6,29 @@ version, Mac model, input device, engine/model and date for future runs. A
 successful build does not verify microphone capture, clipboard behavior or
 general recognition accuracy.
 
+## Return to starting window check
+
+"Return to starting window" (`AppSettings.returnToStartingWindow`, on by default)
+captures the starting window alongside the target app and focused element and
+raises/activates it before pasting when focus moved to another app or window.
+Unit tests in `TextOutputTests` and `CoreTests` cover destination matching,
+same-window fail-fast behavior, polling retries/timeout/termination/cancellation/
+settle loss, send-window matching, and settings backward compatibility; they do
+not move real OS windows or post `⌘V`.
+
+- [ ] Start dictating in a text field of one app, switch to another app (e.g. a
+  browser page) while speaking, and stop. The starting app and window return to
+  focus and receive the pasted transcript.
+- [ ] Repeat across two windows of the same app (e.g. two browser or editor
+  windows). The starting window is raised and receives the paste.
+- [ ] Switch to a different tab or field inside the same window while dictating.
+  The new tab/field stays untouched and the manual-paste card appears.
+- [ ] Close the starting window while dictating. Nothing is pasted into another
+  window and the manual-paste card appears.
+- [ ] Turn off Settings > After you speak > Return to starting window and switch
+  apps while dictating. Focus stays where you switched and the transcript is
+  copied for manual paste.
+
 ## Interface localization
 
 Native Core `.lproj` folders declare interface languages, each with a matching
