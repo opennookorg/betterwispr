@@ -4,6 +4,15 @@ All notable changes to BetterWispr are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version lives in `VERSION`.
 
+## [Unreleased]
+
+### Changed
+- Settings moved to its own window, opened with ⌘, or Settings… in the menu bar and at the bottom of the sidebar. Tabs group what was one long page: General (theme, login, Dock, memory), Dictation (shortcuts, microphone, language, voice commands), Output (pasting, clipboard, Send to Claude, send keys), Feedback (capsule, sounds, other audio), Meetings (meeting detection, calendars, connected apps), Privacy (permissions, history, learning) and About. A search field finds any setting and jumps to it.
+- Settings use the native grouped form style, and long explanations moved behind an ⓘ button beside each setting.
+- The sidebar is shorter: Calendar is now a Notes and Calendar switch in the Notetaker toolbar, and Settings and About moved to the Settings window. The toolbar shows whether BetterWispr is ready, listening or transcribing, the speech model in use, and a Start Dictation button.
+- Every page in the main window has a new look that follows the theme: white cards on a soft grey page in Light (dark cards in Dark, warm cards in Cream), and accent-coloured sidebar icons. Home starts with a large microphone button, the shortcut and the speech model in use, and Transcribe a File. Its stats, recent dictations (with each app's icon) and setup tiles are now cards. History groups dictations by day with app icons, and its search field is on the page; copy, fix and delete appear when you point at a dictation. Transcribe has a clearer drop zone with the speech model choice inside it. Notetaker opens with a card to start or stop the notetaker, the recording time while it runs, a search field and your notes in cards. Vocabulary uses the same cards and shows each word with what was heard.
+- Models is reorganised: a card at the top shows the speech model in use, then downloaded models, models available to download, cloud options (only used when you choose one), meeting notes and meeting speakers. Each engine has its own colour, the language list opens from "25 languages" instead of expanding the row, and long explanations moved behind ⓘ buttons.
+
 ## [0.1.6] - 2026-11-13
 
 ### Added

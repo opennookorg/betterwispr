@@ -162,7 +162,16 @@ final class AppModel {
     static let unpastedCardSeconds = 5.0
     static let cancellationSeconds = 5.0
 
-    var selectedPage: AppPage = .overview
+    var selectedPage: AppPage = .overview {
+        // Opening the Notetaker, from the sidebar or a started meeting, shows its notes rather than the calendar.
+        didSet { if selectedPage == .meetings { meetingsShowsCalendar = false } }
+    }
+    /// The Notetaker page shows the calendar instead of the notes list.
+    var meetingsShowsCalendar = false
+    /// The tab the Settings window shows.
+    var settingsTab: SettingsTab = .general
+    /// A Settings row to scroll to and briefly highlight, named by its `settingAnchor` id.
+    var settingsFocus: String?
     var phase: RecordingPhase = .idle {
         didSet {
             cardDismissal?.cancel()
