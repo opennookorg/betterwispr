@@ -90,6 +90,7 @@ final class DictationRecording {
     let vocabulary: [VocabularyEntry]
     let target: NSRunningApplication?
     let targetElement: AXUIElement?
+    let targetWindow: AXUIElement?
     let mode: WritingMode?
     /// Set for Dictate and format: the kind of app the text lands in and the user's examples there.
     let format: DictationFormat?
@@ -104,7 +105,7 @@ final class DictationRecording {
     var stoppedAt = ContinuousClock.now
 
     init(audio: RecordedAudio, model: SpeechModel, settings: AppSettings, vocabulary: [VocabularyEntry],
-         target: NSRunningApplication?, targetElement: AXUIElement? = nil, mode: WritingMode? = nil, format: DictationFormat? = nil,
+         target: NSRunningApplication?, targetElement: AXUIElement? = nil, targetWindow: AXUIElement? = nil, mode: WritingMode? = nil, format: DictationFormat? = nil,
          context: Task<DictationContext, Never>? = nil, holdsBackReturn: Bool = false, continuesIn: pid_t? = nil) {
         self.audio = audio
         self.model = model
@@ -112,6 +113,7 @@ final class DictationRecording {
         self.vocabulary = vocabulary
         self.target = target
         self.targetElement = targetElement
+        self.targetWindow = targetWindow
         self.mode = mode
         self.format = format
         self.context = context
@@ -160,7 +162,16 @@ final class AppModel {
     static let unpastedCardSeconds = 5.0
     static let cancellationSeconds = 5.0
 
-    var selectedPage: AppPage = .overview
+    var selectedPage: AppPage = .overview {
+        // Opening the Notetaker, from the sidebar or a started meeting, shows its notes rather than the calendar.
+        didSet { if selectedPage == .meetings { meetingsShowsCalendar = false } }
+    }
+    /// The Notetaker page shows the calendar instead of the notes list.
+    var meetingsShowsCalendar = false
+    /// The tab the Settings window shows.
+    var settingsTab: SettingsTab = .general
+    /// A Settings row to scroll to and briefly highlight, named by its `settingAnchor` id.
+    var settingsFocus: String?
     var phase: RecordingPhase = .idle {
         didSet {
             cardDismissal?.cancel()
@@ -261,6 +272,7 @@ final class AppModel {
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var targetApplication: NSRunningApplication?
     @ObservationIgnored private var targetElement: AXUIElement?
+    @ObservationIgnored private var targetWindow: AXUIElement?
     @ObservationIgnored private var writingMode: WritingMode?
     /// This dictation started from the Dictate and format shortcut.
     @ObservationIgnored private var formatsDictation = false
@@ -694,6 +706,7 @@ final class AppModel {
         targetApplication = NSWorkspace.shared.frontmostApplication
         if let app = targetApplication { SendAfterPaste.prepare(app, settings: settings) }
         targetElement = FocusedAppIntegration.focusedElement(in: targetApplication)
+        targetWindow = FocusedAppIntegration.targetWindow(for: targetApplication, focusedElement: targetElement)
         let modes = settings.modes
         formatsDictation = formatting
         targetURL = nil
@@ -874,6 +887,7 @@ final class AppModel {
         let entries = vocabulary
         let target = targetApplication
         let targetElement = targetElement
+        let targetWindow = targetWindow
         let mode = writingMode
         let format = dictationFormat
         let shiftHoldsBack = holdsBackReturn || shiftHeld
@@ -922,7 +936,7 @@ final class AppModel {
                     self.updateSendKeystroke(holdingBack: holdsBackReturn)
                 }
                 let recording = DictationRecording(audio: audio, model: model, settings: settings,
-                                                   vocabulary: entries, target: target, targetElement: targetElement, mode: mode, format: format, context: context,
+                                                   vocabulary: entries, target: target, targetElement: targetElement, targetWindow: targetWindow, mode: mode, format: format, context: context,
                                                    holdsBackReturn: holdsBackReturn, continuesIn: continuesIn)
                 recording.streamed = streamed
                 recording.stoppedAt = stoppedAt
@@ -1076,7 +1090,8 @@ final class AppModel {
                     do { try self.addToHistory(transcript) } catch { persistenceWarning = error.localizedDescription }
                 }
                 let returnDelay = recording.settings.sendsAfterPaste && !recording.holdsBackReturn ? recording.settings.sendDelay : nil
-                let paste = FocusedAppIntegration(keepsCopy: writingSettings.copyToClipboard, expectedFocus: recording.targetElement)
+                let paste = FocusedAppIntegration(keepsCopy: writingSettings.copyToClipboard, expectedFocus: recording.targetElement,
+                                                  expectedWindow: recording.targetWindow, returnsToTarget: writingSettings.returnToStartingWindow)
                 let integration: (any TextOutputIntegration)? = writingSettings.autoPaste
                     ? paste : writingSettings.copyToClipboard ? ClipboardIntegration() : nil
                 self.activeRecording = nil
@@ -1199,7 +1214,7 @@ final class AppModel {
 
     private func sessionRecording(_ audio: RecordedAudio) -> DictationRecording {
         DictationRecording(audio: audio, model: selectedModel, settings: settings, vocabulary: vocabulary,
-                           target: targetApplication, targetElement: targetElement, mode: writingMode, format: dictationFormat, context: dictationContext.take(),
+                           target: targetApplication, targetElement: targetElement, targetWindow: targetWindow, mode: writingMode, format: dictationFormat, context: dictationContext.take(),
                            holdsBackReturn: holdsBackReturn || targetKeystroke == nil, continuesIn: continuesIn)
     }
 
@@ -1978,6 +1993,8 @@ final class AppModel {
     func requestAccessibility() {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         accessibilityGranted = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+        guard !accessibilityGranted else { return }
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
     /// Turning the integration on asks for Calendar access; a denial turns it back off and opens Privacy settings.

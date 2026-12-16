@@ -58,6 +58,7 @@
 "7 days" = "7 days";
 "@code_kartik on X" = "@code_kartik on X";
 "A few seconds from %@ couldn’t be transcribed. %@" = "A few seconds from %@ couldn’t be transcribed. %@";
+"A smaller Cohere model with punctuation and automatic language detection across 14 languages." = "A smaller Cohere model with punctuation and automatic language detection across 14 languages.";
 "A fixed language gives more consistent results." = "A fixed language gives more consistent results.";
 "A lighter multilingual Whisper model with a smaller download." = "A lighter multilingual Whisper model with a smaller download.";
 "A meeting note started during an event takes its title and the people invited." = "A meeting note started during an event takes its title and the people invited.";
@@ -170,6 +171,7 @@
 "BetterWispr: Ready" = "BetterWispr: Ready";
 "Bring it all together" = "Bring it all together";
 "Bring your own model" = "Bring your own model";
+"Brings back the app and window where you started dictating if you switched away, then pastes there. When off, switching away copies text for manual paste." = "Brings back the app and window where you started dictating if you switched away, then pastes there. When off, switching away copies text for manual paste.";
 "Broadest language coverage, including languages Parakeet does not support." = "Broadest language coverage, including languages Parakeet does not support.";
 "Browse the code and every release." = "Browse the code and every release.";
 "Built-in model · %@" = "Built-in model · %@";
@@ -228,6 +230,7 @@
 "Codex transcription took too long. Check your connection or try a shorter recording." = "Codex transcription took too long. Check your connection or try a shorter recording.";
 "Codex · Subscription" = "Codex · Subscription";
 "Cohere Transcribe" = "Cohere Transcribe";
+"Cohere Transcribe 2 Nano" = "Cohere Transcribe 2 Nano";
 "Cohere's model for 14 languages, with punctuation. It can't detect the language, so choose the spoken language in Settings." = "Cohere's model for 14 languages, with punctuation. It can't detect the language, so choose the spoken language in Settings.";
 "Combine the full transcript and your current thoughts using %@" = "Combine the full transcript and your current thoughts using %@";
 "Command" = "Command";
@@ -699,6 +702,7 @@
 "Restart BetterWispr to finish updating to %@." = "Restart BetterWispr to finish updating to %@.";
 "Results vary by model." = "Results vary by model.";
 "Retry" = "Retry";
+"Return to starting window" = "Return to starting window";
 "Run in Terminal." = "Run in Terminal.";
 "Runs on this Mac" = "Runs on this Mac";
 "Same as %@" = "Same as %@";
@@ -1049,6 +1053,7 @@
 "~490 MB" = "~490 MB";
 "~560 MB" = "~560 MB";
 "~580 MB" = "~580 MB";
+"~585 MB" = "~585 MB";
 "~650 MB" = "~650 MB";
 "~720 MB" = "~720 MB";
 "~730 MB" = "~730 MB";
@@ -1212,3 +1217,40 @@
 "Maybe" = "Maybe";
 "Awaiting reply" = "Awaiting reply";
 "Organizer" = "Organizer";
+
+/* Settings window */
+"Settings tab: General" = "General";
+"Settings tab: Dictation" = "Dictation";
+"Settings tab: Output" = "Output";
+"Settings tab: Feedback" = "Feedback";
+"Settings tab: Meetings" = "Meetings";
+"Settings tab: Privacy" = "Privacy";
+"Startup" = "Startup";
+"Performance" = "Performance";
+"Shortcuts" = "Shortcuts";
+"Input device" = "Input device";
+"Language" = "Language";
+"Insert text" = "Insert text";
+"Send after pasting" = "Send after pasting";
+"Recording capsule" = "Recording capsule";
+"Sounds" = "Sounds";
+"Customize sounds" = "Customize sounds";
+"Other audio while you dictate" = "Other audio while you dictate";
+"Meeting detection" = "Meeting detection";
+"Learning" = "Learning";
+"Search settings" = "Search settings";
+"More about %@" = "More about %@";
+"Show List…" = "Show List…";
+"Say “comma”, “new line”, “scratch that” and more." = "Say “comma”, “new line”, “scratch that” and more.";
+"Presses Return after pasting into Claude Desktop or Claude Code." = "Presses Return after pasting into Claude Desktop or Claude Code.";
+"Notes" = "Notes";
+
+/* Main window redesign */
+"Hold %@ to dictate anywhere" = "Hold %@ to dictate anywhere";
+"Press %@ to dictate anywhere" = "Press %@ to dictate anywhere";
+"Transcribe a File" = "Transcribe a File";
+"Heard as “%@”" = "Heard as “%@”";
+"Downloaded" = "Downloaded";
+"Available to download" = "Available to download";
+"Cloud · only when you choose one" = "Cloud · only when you choose one";
+"Meeting notes" = "Meeting notes";

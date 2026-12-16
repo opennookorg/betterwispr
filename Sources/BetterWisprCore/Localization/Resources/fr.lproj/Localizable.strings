@@ -58,6 +58,7 @@
 "7 days" = "7 jours";
 "@code_kartik on X" = "@code_kartik sur X";
 "A few seconds from %@ couldn’t be transcribed. %@" = "Quelques secondes de %@ n’ont pas pu être transcrites. %@";
+"A smaller Cohere model with punctuation and automatic language detection across 14 languages." = "Un modèle Cohere plus compact avec ponctuation et détection automatique de la langue parmi 14 langues.";
 "A fixed language gives more consistent results." = "Une langue fixe donne des résultats plus réguliers.";
 "A lighter multilingual Whisper model with a smaller download." = "Un modèle Whisper multilingue plus léger, avec un téléchargement moins volumineux.";
 "A meeting note started during an event takes its title and the people invited." = "Une note de réunion commencée pendant un événement reprend son titre et ses invités.";
@@ -170,6 +171,7 @@
 "BetterWispr: Ready" = "BetterWispr : prêt";
 "Bring it all together" = "Rassembler l’essentiel";
 "Bring your own model" = "Utiliser votre propre modèle";
+"Brings back the app and window where you started dictating if you switched away, then pastes there. When off, switching away copies text for manual paste." = "Ramène au premier plan l’app et la fenêtre où vous avez commencé à dicter si vous avez changé d’app ou de fenêtre, puis y colle le texte. Lorsque ce réglage est désactivé, changer de fenêtre copie le texte pour un collage manuel.";
 "Broadest language coverage, including languages Parakeet does not support." = "Couverture linguistique la plus étendue, y compris des langues non prises en charge par Parakeet.";
 "Browse the code and every release." = "Consultez le code et toutes les versions.";
 "Built-in model · %@" = "Modèle intégré · %@";
@@ -228,6 +230,7 @@
 "Codex transcription took too long. Check your connection or try a shorter recording." = "La transcription Codex a pris trop de temps. Vérifiez votre connexion ou essayez un enregistrement plus court.";
 "Codex · Subscription" = "Codex · Abonnement";
 "Cohere Transcribe" = "Cohere Transcribe";
+"Cohere Transcribe 2 Nano" = "Cohere Transcribe 2 Nano";
 "Cohere's model for 14 languages, with punctuation. It can't detect the language, so choose the spoken language in Settings." = "Modèle de Cohere pour 14 langues, avec ponctuation. Il ne détecte pas la langue : choisissez la langue parlée dans les Réglages.";
 "Combine the full transcript and your current thoughts using %@" = "Combiner la transcription complète et vos notes actuelles avec %@";
 "Command" = "Commande";
@@ -699,6 +702,7 @@
 "Restart BetterWispr to finish updating to %@." = "Redémarrez BetterWispr pour terminer la mise à jour vers %@.";
 "Results vary by model." = "Les résultats varient selon le modèle.";
 "Retry" = "Réessayer";
+"Return to starting window" = "Revenir à la fenêtre de départ";
 "Run in Terminal." = "À exécuter dans Terminal.";
 "Runs on this Mac" = "S’exécute sur ce Mac";
 "Same as %@" = "Identique à %@";
@@ -1049,6 +1053,7 @@
 "~490 MB" = "~490 Mo";
 "~560 MB" = "~560 Mo";
 "~580 MB" = "~580 Mo";
+"~585 MB" = "~585 Mo";
 "~650 MB" = "~650 Mo";
 "~720 MB" = "~720 Mo";
 "~730 MB" = "~730 Mo";
@@ -1212,3 +1217,40 @@
 "Maybe" = "Peut-être";
 "Awaiting reply" = "En attente de réponse";
 "Organizer" = "Organisateur";
+
+/* Settings window */
+"Settings tab: General" = "Général";
+"Settings tab: Dictation" = "Dictée";
+"Settings tab: Output" = "Sortie";
+"Settings tab: Feedback" = "Retours";
+"Settings tab: Meetings" = "Réunions";
+"Settings tab: Privacy" = "Confidentialité";
+"Startup" = "Démarrage";
+"Performance" = "Performances";
+"Shortcuts" = "Raccourcis";
+"Input device" = "Périphérique d’entrée";
+"Language" = "Langue";
+"Insert text" = "Insertion du texte";
+"Send after pasting" = "Envoi après le collage";
+"Recording capsule" = "Capsule d’enregistrement";
+"Sounds" = "Sons";
+"Customize sounds" = "Personnaliser les sons";
+"Other audio while you dictate" = "Autres sons pendant la dictée";
+"Meeting detection" = "Détection des réunions";
+"Learning" = "Apprentissage";
+"Search settings" = "Rechercher dans les réglages";
+"More about %@" = "En savoir plus : %@";
+"Show List…" = "Afficher la liste…";
+"Say “comma”, “new line”, “scratch that” and more." = "Dites « comma », « new line », « scratch that » et d’autres commandes en anglais.";
+"Presses Return after pasting into Claude Desktop or Claude Code." = "Appuie sur Retour après avoir collé dans Claude Desktop ou Claude Code.";
+"Notes" = "Notes";
+
+/* Main window redesign */
+"Hold %@ to dictate anywhere" = "Maintenez %@ pour dicter partout";
+"Press %@ to dictate anywhere" = "Appuyez sur %@ pour dicter partout";
+"Transcribe a File" = "Transcrire un fichier";
+"Heard as “%@”" = "Entendu comme « %@ »";
+"Downloaded" = "Téléchargés";
+"Available to download" = "Disponibles au téléchargement";
+"Cloud · only when you choose one" = "Cloud · seulement si vous le choisissez";
+"Meeting notes" = "Notes de réunion";

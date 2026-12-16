@@ -47,6 +47,10 @@ struct BetterWisprApp: App {
                 WelcomeGuideButton(model: delegate.model)
             }
         }
+        Settings {
+            SettingsWindow(model: delegate.model)
+                .environment(\.appTheme, delegate.model.settings.theme)
+        }
         MenuBarExtra {
             MenuContents(model: delegate.model)
         } label: {
@@ -80,6 +84,7 @@ private struct WelcomeGuideButton: View {
 private struct MenuContents: View {
     let model: AppModel
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Text(status)
@@ -108,10 +113,7 @@ private struct MenuContents: View {
         MicrophonePicker(model: model) { Text(L10n.tr("Microphone")) }
         Divider()
         Button(L10n.tr("Open Dashboard"), action: openDashboard)
-        Button(L10n.tr("Settings…")) {
-            model.selectedPage = .settings
-            openDashboard()
-        }
+        Button(L10n.tr("Settings…")) { model.showSettings(using: openSettings) }
         .keyboardShortcut(",")
         if let version = model.updater.pendingVersion {
             Button(L10n.tr("Install BetterWispr %@…", String(version))) { model.updater.installUpdate() }
@@ -151,7 +153,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        // Debug builds only: `-BetterWisprPage history` opens a page, `-BetterWisprCalendar YES` its calendar, for screenshots.
+        if let page = UserDefaults.standard.string(forKey: "BetterWisprPage").flatMap(AppPage.init(rawValue:)) {
+            model.selectedPage = page
+            model.meetingsShowsCalendar = UserDefaults.standard.bool(forKey: "BetterWisprCalendar")
+        }
+        #endif
         start()
+        #if DEBUG
+        // Debug builds only: `-BetterWisprDark YES` draws in Dark without changing the saved theme, for screenshots.
+        if UserDefaults.standard.bool(forKey: "BetterWisprDark") { NSApplication.shared.appearance = NSAppearance(named: .darkAqua) }
+        #endif
         if model.settings.showInDock { NSApplication.shared.activate(ignoringOtherApps: true) }
     }
 

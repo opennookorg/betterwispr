@@ -29,20 +29,39 @@ public struct FocusedAppIntegration: TextOutputIntegration {
     private static let screenSharing = "com.apple.ScreenSharing"
     public let keepsCopy: Bool
     private let expectedFocus: AXUIElement?
-    public init(keepsCopy: Bool, expectedFocus: AXUIElement? = nil) {
+    private let expectedWindow: AXUIElement?
+    public let returnsToTarget: Bool
+
+    public init(keepsCopy: Bool, expectedFocus: AXUIElement? = nil, expectedWindow: AXUIElement? = nil, returnsToTarget: Bool = false) {
         self.keepsCopy = keepsCopy
         self.expectedFocus = expectedFocus
+        self.expectedWindow = expectedWindow
+        self.returnsToTarget = returnsToTarget
     }
+
     public func deliver(_ text: String, to target: NSRunningApplication?) async throws -> OutputResult {
         try Task.checkCancellation()
-        // Never steal focus or paste into an app the user switched to while decoding.
         guard let target, !target.isTerminated,
               target.processIdentifier != ProcessInfo.processInfo.processIdentifier,
-              NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier,
-              AXIsProcessTrusted(),
-              Self.focusMatches(expectedFocus, current: Self.focusedElement(in: target)) else {
+              AXIsProcessTrusted() else {
             _ = try await ClipboardIntegration().deliver(text, to: nil)
             return .copiedForManualPaste
+        }
+        if !isDestinationReady(for: target) {
+            guard returnsToTarget, shouldRestoreFocus(for: target) else {
+                _ = try await ClipboardIntegration().deliver(text, to: nil)
+                return .copiedForManualPaste
+            }
+            let restored = await Self.waitForDestination(
+                activate: { Self.bringToFront(target, window: expectedWindow) },
+                isReady: { isDestinationReady(for: target) },
+                isAlive: { !target.isTerminated }
+            )
+            try Task.checkCancellation()
+            guard restored else {
+                _ = try await ClipboardIntegration().deliver(text, to: nil)
+                return .copiedForManualPaste
+            }
         }
         let pasteboard = NSPasteboard.general
         let previousItems = Self.clipboardItems(pasteboard, pending: Self.pendingRestore?.contents)
@@ -52,14 +71,11 @@ public struct FocusedAppIntegration: TextOutputIntegration {
         let ourChange = pasteboard.changeCount
         let isScreenSharing = target.bundleIdentifier == Self.screenSharing
         if isScreenSharing, !(await Self.sendClipboard(through: target, while: {
-            !Task.isCancelled && pasteboard.changeCount == ourChange
-                && NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier
-                && Self.focusMatches(expectedFocus, current: Self.focusedElement(in: target))
+            !Task.isCancelled && pasteboard.changeCount == ourChange && isDestinationReady(for: target)
         })) { return .copiedForManualPaste }
         try Task.checkCancellation()
         guard pasteboard.changeCount == ourChange,
-              NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier,
-              Self.focusMatches(expectedFocus, current: Self.focusedElement(in: target)),
+              isDestinationReady(for: target),
               let events = Self.pasteKeystroke() else { return .copiedForManualPaste }
         for event in events { event.postToPid(target.processIdentifier) }
         if !keepsCopy, !isScreenSharing {
@@ -82,6 +98,7 @@ public struct FocusedAppIntegration: TextOutputIntegration {
         guard !Task.isCancelled, !target.isTerminated, AXIsProcessTrusted(),
               NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier,
               Self.sendFocusMatches(expectedFocus, current: Self.focusedElement(in: target), requiringRecorded: requiringRecordedFocus),
+              Self.sendWindowMatches(expectedFocus: expectedFocus, expectedWindow: expectedWindow, currentWindow: Self.focusedWindow(in: target)),
               let events = Self.keystrokeEvents(for: keystroke) else { return false }
         for event in events { event.postToPid(target.processIdentifier) }
         return true
@@ -218,14 +235,127 @@ public struct FocusedAppIntegration: TextOutputIntegration {
         return element.element(kAXFocusedUIElementAttribute)
     }
 
+    /// Captures the window where dictation started: the focused element's own window, or the app's focused standard window when no field was exposed.
+    public static func targetWindow(for app: NSRunningApplication?, focusedElement: AXUIElement? = nil) -> AXUIElement? {
+        guard let app, AXIsProcessTrusted(), app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
+        if let focusedElement {
+            AXUIElementSetMessagingTimeout(focusedElement, 0.1)
+            if let window = focusedElement.element(kAXWindowAttribute) { return window }
+        }
+        let application = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(application, 0.1)
+        guard let window = application.element(kAXFocusedWindowAttribute) else { return nil }
+        AXUIElementSetMessagingTimeout(window, 0.1)
+        return window.string(kAXSubroleAttribute) == kAXStandardWindowSubrole ? window : nil
+    }
+
+    static func focusedWindow(in app: NSRunningApplication?) -> AXUIElement? {
+        guard let app, AXIsProcessTrusted(), app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
+        let application = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(application, 0.1)
+        return application.element(kAXFocusedWindowAttribute)
+    }
+
     static func focusMatches(_ expected: AXUIElement?, current: AXUIElement?) -> Bool {
         guard let expected else { return true }
         return current.map { CFEqual(expected, $0) } ?? false
     }
 
+    static func windowMatches(_ expected: AXUIElement?, current: AXUIElement?) -> Bool {
+        guard let expected else { return true }
+        return current.map { CFEqual(expected, $0) } ?? false
+    }
+
+    /// Whether the destination app, window and field match where the dictation began.
+    static func destinationMatches(isFrontmost: Bool, expectedFocus: AXUIElement?, currentFocus: AXUIElement?,
+                                   expectedWindow: AXUIElement?, currentWindow: AXUIElement?) -> Bool {
+        guard isFrontmost else { return false }
+        if expectedFocus != nil {
+            guard focusMatches(expectedFocus, current: currentFocus) else { return false }
+            return currentWindow == nil || windowMatches(expectedWindow, current: currentWindow)
+        }
+        return windowMatches(expectedWindow, current: currentWindow)
+    }
+
+    /// Restoration can only help when another app is frontmost or another window of the same app is focused; moving to a different field or tab inside the same window fails fast.
+    static func shouldRestoreFocus(isFrontmost: Bool, expectedWindow: AXUIElement?, currentWindow: AXUIElement?) -> Bool {
+        if !isFrontmost { return true }
+        guard let expectedWindow else { return false }
+        return !windowMatches(expectedWindow, current: currentWindow)
+    }
+
+    private func isDestinationReady(for target: NSRunningApplication) -> Bool {
+        let isFrontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier
+        guard isFrontmost else { return false }
+        return Self.destinationMatches(
+            isFrontmost: true,
+            expectedFocus: expectedFocus,
+            currentFocus: expectedFocus == nil ? nil : Self.focusedElement(in: target),
+            expectedWindow: expectedWindow,
+            currentWindow: expectedWindow == nil ? nil : Self.focusedWindow(in: target)
+        )
+    }
+
+    private func shouldRestoreFocus(for target: NSRunningApplication) -> Bool {
+        let isFrontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier
+        let currentWindow = isFrontmost && expectedWindow != nil ? Self.focusedWindow(in: target) : nil
+        return Self.shouldRestoreFocus(isFrontmost: isFrontmost, expectedWindow: expectedWindow, currentWindow: currentWindow)
+    }
+
+    private static func bringToFront(_ target: NSRunningApplication, window: AXUIElement?) {
+        if let window {
+            AXUIElementSetMessagingTimeout(window, 0.15)
+            _ = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+            _ = AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
+        }
+        let application = AXUIElementCreateApplication(target.processIdentifier)
+        AXUIElementSetMessagingTimeout(application, 0.15)
+        _ = AXUIElementSetAttributeValue(application, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        _ = target.activate()
+    }
+
+    /// Brings back the starting app/window and waits briefly until macOS confirms it is active and ready to accept paste.
+    static func waitForDestination(
+        timeout: Duration = .seconds(1),
+        pollInterval: Duration = .milliseconds(40),
+        reissueInterval: Duration = .milliseconds(300),
+        settleDelay: Duration = .milliseconds(50),
+        activate: () -> Void,
+        isReady: () -> Bool,
+        isAlive: () -> Bool = { true }
+    ) async -> Bool {
+        guard !Task.isCancelled, isAlive() else { return false }
+        let clock = ContinuousClock()
+        let deadline = clock.now + timeout
+        activate()
+        var nextActivate = clock.now + reissueInterval
+        while !Task.isCancelled, isAlive() {
+            if isReady() {
+                if settleDelay > .zero {
+                    try? await Task.sleep(for: settleDelay)
+                    guard !Task.isCancelled, isAlive() else { return false }
+                }
+                return isReady()
+            }
+            let now = clock.now
+            guard now < deadline else { return false }
+            if now >= nextActivate {
+                activate()
+                nextActivate = now + reissueInterval
+            }
+            try? await Task.sleep(for: min(pollInterval, now.duration(to: deadline)))
+        }
+        return false
+    }
+
     /// Whether a send may fire: Send to Claude needs a recorded field to compare, while a rule also accepts an app that exposed none.
     static func sendFocusMatches(_ expected: AXUIElement?, current: AXUIElement?, requiringRecorded: Bool) -> Bool {
         (expected != nil || !requiringRecorded) && focusMatches(expected, current: current)
+    }
+
+    static func sendWindowMatches(expectedFocus: AXUIElement?, expectedWindow: AXUIElement?, currentWindow: AXUIElement?) -> Bool {
+        if expectedFocus != nil { return currentWindow == nil || windowMatches(expectedWindow, current: currentWindow) }
+        return windowMatches(expectedWindow, current: currentWindow)
     }
 
     static func clipboardItems(_ pasteboard: NSPasteboard, pending: (items: [NSPasteboardItem], changeCount: Int)?) -> [NSPasteboardItem] {

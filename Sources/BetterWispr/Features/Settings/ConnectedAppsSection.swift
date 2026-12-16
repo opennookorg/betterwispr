@@ -18,6 +18,7 @@ struct ConnectedAppsSection: View {
             SettingToggle(L10n.tr("Share meetings with AI apps"),
                           caption: L10n.tr("Lets Claude, Cursor and other apps that support MCP list, search and read your meeting notes and transcripts. They can’t change or delete anything."),
                           isOn: Binding(get: { model.settings.mcpServer }, set: { model.settings.mcpServer = $0; model.saveSettings() }))
+                .settingAnchor("mcpServer")
             if model.settings.mcpServer {
                 RowDivider()
                 SnippetRow(title: "Claude Code", caption: L10n.tr("Run in Terminal."), snippet: "claude mcp add --scope user betterwispr -- \(quotedExecutable) --mcp", copy: model.copyText)
@@ -53,8 +54,7 @@ private struct SnippetRow: View {
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 11)
+                .padding(.top, 4)
         }
     }
 }

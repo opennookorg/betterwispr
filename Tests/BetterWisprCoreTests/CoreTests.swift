@@ -73,6 +73,7 @@ import Testing
     #expect(DictationSound.allCases.map(settings.soundName) == ["Tink", "Purr", "Bottle", "Basso"])
     #expect(settings.pauseMediaWhileDictating)
     #expect(settings.muteOtherAppsWhileDictating)
+    #expect(settings.returnToStartingWindow)
     #expect(!settings.showInDock)
     #expect(settings.theme == .dark)
     #expect(settings.shortcut == .optionSpace)
@@ -94,6 +95,7 @@ import Testing
     toggled.sounds = [.started: "Pop", .attention: "Funk"]
     toggled.pauseMediaWhileDictating = false
     toggled.muteOtherAppsWhileDictating = false
+    toggled.returnToStartingWindow = false
     toggled.showInDock = true
     toggled.theme = .system
     toggled.microphone = AudioInputDevice(id: "AppleUSBAudioEngine:Shure:MV7:1", name: "Shure MV7")
