@@ -105,6 +105,7 @@ All notable changes to BetterWispr are listed here. The format follows
 - Dictation sounds now play on a new install. With the setting on, BetterWispr stayed silent unless you had added your own sound files, because none ship with the app. Finishing a dictation now plays the macOS Purr sound, cancelling plays Bottle, and a problem that needs your attention plays Basso. A `finished.wav`, `cancelled.wav` or `attention.wav` file in `~/Library/Application Support/BetterWispr/SoundOverrides` still replaces the matching sound.
 - Claude Code and Codex are now found when installed through nix or anywhere your login shell can run them, so Meeting notes and Medium cleanup no longer report them as missing.
 - Tagalog dictation with Smallest AI no longer fails as an unsupported language. BetterWispr renamed the language's code on the way out, and Smallest AI accepts only the original. Javanese and Norwegian are now sent the same way, with the codes Whisper uses.
+- Allowing Accessibility always opens Privacy & Security > Accessibility in System Settings. macOS shows its own Accessibility prompt only once and not while it still holds an earlier entry for the app, for example after a rebuild with a different signature, so the Allow buttons in Settings, onboarding, the Home page, the capsule and toasts could do nothing. Turn BetterWispr on in the list, or add it with +.
 
 ## [0.1.5] - 2026-10-12
 
