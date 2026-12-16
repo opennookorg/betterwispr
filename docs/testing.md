@@ -1674,12 +1674,13 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   Turning Dictation sounds off hides the slider and keeps its value.
 - [ ] Select an API connection to an endpoint that is down and dictate. The
   failure card's Try again transcribes the same recording once the endpoint is
-  back, without starting a new dictation. Before retrying, History lists the
-  recording under Not transcribed with Transcribe, Show in Finder and Delete, and
+  back, without starting a new dictation. Before retrying, History's orange banner
+  lists the recording with Transcribe, and Show in Finder and Delete recording
+  in its ⋯ menu, and
   the file in `Failed Dictations` is 0600. A successful retry removes it.
 - [ ] Quit BetterWispr from the menu bar while dictating, and again while a long
-  dictation is transcribing. After relaunch, History lists each one under Not
-  transcribed, and Transcribe produces the text and removes the row.
+  dictation is transcribing. After relaunch, History's banner lists each one as
+  not transcribed, and Transcribe produces the text and removes the row.
 - [ ] Turn off Save dictation history and repeat both checks. Try again still works
   on the failure card, but nothing appears in `Failed Dictations`. Delete a kept
   recording while its failure card is showing. Try again then starts a new

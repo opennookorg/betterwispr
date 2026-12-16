@@ -338,5 +338,21 @@
 			<string>Suppression de %ld dictées</string>
 		</dict>
 	</dict>
+	<key>%ld recordings weren’t transcribed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%ld enregistrement non transcrit</string>
+			<key>other</key>
+			<string>%ld enregistrements non transcrits</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

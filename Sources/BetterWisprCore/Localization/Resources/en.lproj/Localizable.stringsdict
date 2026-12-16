@@ -338,5 +338,21 @@
 			<string>Deleted %ld dictations</string>
 		</dict>
 	</dict>
+	<key>%ld recordings weren’t transcribed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%ld recording wasn’t transcribed</string>
+			<key>other</key>
+			<string>%ld recordings weren’t transcribed</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

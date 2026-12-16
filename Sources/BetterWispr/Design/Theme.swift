@@ -172,6 +172,13 @@ struct AppIconView: View {
         return icon
     }
 
+    /// A 16-point copy of the app's icon, sized for a menu item.
+    static func menuIcon(for bundleID: String?) -> NSImage? {
+        guard let icon = icon(for: bundleID), let copy = icon.copy() as? NSImage else { return nil }
+        copy.size = NSSize(width: 16, height: 16)
+        return copy
+    }
+
     static func name(for bundleID: String?) -> String? {
         guard let bundleID else { return nil }
         if let name = names[bundleID] { return name }

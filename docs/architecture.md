@@ -61,7 +61,11 @@ card. Models and Vocabulary keep their `Form` code and use `cardFormStyle()`,
 a custom `FormStyle` that draws each section as a card on macOS 15 and later
 (macOS 14 falls back to the grouped form). `AppIconView` and `AppIconCache`
 show the app a dictation went to. History keeps each row a direct child of its
-`LazyVStack`, so long histories build only visible rows.
+`LazyVStack`, so long histories build only visible rows. It groups days, opens
+the newest and closes older ones (closed days build no rows); the days a user
+toggled live in `AppModel.historyToggledDays` for the session, not on disk. A
+search or app filter opens every matching day. `TranscriptDiff` (Core) marks
+the words cleanup removed or added when a row shows its original transcription.
 
 Settings live in a separate SwiftUI `Settings` window (⌘,) built by
 `SettingsWindow`: General, Dictation, Output, Feedback, Meetings, Privacy and

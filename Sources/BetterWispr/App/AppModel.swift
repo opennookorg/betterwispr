@@ -258,6 +258,8 @@ final class AppModel {
     var recordingDuration: TimeInterval = 0
     var history: [Transcript] = []
     @ObservationIgnored private var unsavedDictationIDs: Set<UUID> = []
+    /// History days the user opened or closed, by start of day; kept while the app runs.
+    var historyToggledDays: Set<Date> = []
     var vocabulary: [VocabularyEntry] = []
     var settings = AppSettings()
     var notesCLICatalogs: [NotesCLI: NotesCLICatalog] = [:]

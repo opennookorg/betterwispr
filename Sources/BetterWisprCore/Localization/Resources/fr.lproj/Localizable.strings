@@ -1370,3 +1370,11 @@
 "Translation runs once, on the finished text, with the translation provider in Models. A remote provider receives the finished dictation text after you approve sending it." = "La traduction s’effectue une seule fois, sur le texte final, avec le fournisseur de traduction choisi dans Modèles. Un fournisseur distant reçoit le texte de la dictée finale après votre accord.";
 "Deletes every saved dictation and the audio of ones that couldn’t be transcribed, right away. Usage totals and Insights shrink with them." = "Supprime immédiatement toutes les dictées enregistrées et l’audio de celles qui n’ont pas pu être transcrites. Les totaux d’utilisation et les Statistiques diminuent d’autant.";
 "Anonymous usage counts" = "Données d’utilisation anonymes";
+"Earlier" = "Plus tôt";
+"All Apps" = "Toutes les apps";
+"Show dictations from one app" = "Afficher les dictées d’une seule app";
+"Collapse" = "Réduire";
+"Expand" = "Développer";
+"More" = "Plus";
+"Fix…" = "Corriger…";
+"Struck-through words were removed by cleanup. Highlighted words were added." = "Les mots barrés ont été supprimés par le nettoyage. Les mots surlignés ont été ajoutés.";

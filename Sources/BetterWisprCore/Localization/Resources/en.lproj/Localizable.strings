@@ -1370,3 +1370,11 @@
 "Translation runs once, on the finished text, with the translation provider in Models. A remote provider receives the finished dictation text after you approve sending it." = "Translation runs once, on the finished text, with the translation provider in Models. A remote provider receives the finished dictation text after you approve sending it.";
 "Deletes every saved dictation and the audio of ones that couldn’t be transcribed, right away. Usage totals and Insights shrink with them." = "Deletes every saved dictation and the audio of ones that couldn’t be transcribed, right away. Usage totals and Insights shrink with them.";
 "Anonymous usage counts" = "Anonymous usage counts";
+"Earlier" = "Earlier";
+"All Apps" = "All Apps";
+"Show dictations from one app" = "Show dictations from one app";
+"Collapse" = "Collapse";
+"Expand" = "Expand";
+"More" = "More";
+"Fix…" = "Fix…";
+"Struck-through words were removed by cleanup. Highlighted words were added." = "Struck-through words were removed by cleanup. Highlighted words were added.";
