@@ -6,6 +6,35 @@ version, Mac model, input device, engine/model and date for future runs. A
 successful build does not verify microphone capture, clipboard behavior or
 general recognition accuracy.
 
+## Settings window and navigation check
+
+Automated: `swift build`, `swift test` (three timing-sensitive tests in
+CapsuleTests, TextOutputTests and YTDLPTests failed once under the full parallel
+run and passed when rerun alone) and `python3 scripts/localization.py check`
+passed. The checks below have not been exercised in the running app yet.
+
+- [ ] ⌘, and the menu bar's Settings… open the Settings window in front, also
+  with Show in Dock off. The sidebar's Settings… button opens it too.
+- [ ] The toolbar shows General, Dictation, Output, Feedback, Meetings, Privacy
+  and About. Each tab scrolls, and every former Settings row appears exactly once.
+- [ ] Each ⓘ button opens a popover with the row's full explanation; VoiceOver
+  reads "More about …" and the text.
+- [ ] Search "clipboard", "calendar" and "sound": results name their tab and
+  section, and choosing one switches tab, scrolls to the row and tints it briefly.
+- [ ] Dictation › Voice commands › Show List… opens the sheet; Done and Return close it.
+- [ ] Switch System, Light, Cream and Dark in General: the Settings window and
+  dashboard both follow, and Cream keeps its page colour in every tab.
+- [ ] Home's Microphone and Delivery tiles open Dictation › Input device and
+  Output › Paste into the active app. With history off, Open Settings shows
+  Privacy › Save dictation history. Calendar's Choose calendars opens Meetings.
+- [ ] Notetaker's toolbar switches between Notes and Calendar; starting a
+  meeting or opening a note returns to Notes.
+- [ ] The dashboard toolbar shows Ready and the model, Listening… while
+  recording, and its button starts and finishes dictation.
+- [ ] Shortcut recorders, Send keys recorders, Keep history's delete warning and
+  permission Allow… buttons behave as before.
+- [ ] In French, tab names, section headers and the search placeholder are translated.
+
 ## Return to starting window check
 
 "Return to starting window" (`AppSettings.returnToStartingWindow`, on by default)
@@ -25,7 +54,7 @@ not move real OS windows or post `⌘V`.
   The new tab/field stays untouched and the manual-paste card appears.
 - [ ] Close the starting window while dictating. Nothing is pasted into another
   window and the manual-paste card appears.
-- [ ] Turn off Settings > After you speak > Return to starting window and switch
+- [ ] Turn off Settings > Output > Return to starting window and switch
   apps while dictating. Focus stays where you switched and the transcript is
   copied for manual paste.
 
@@ -310,7 +339,7 @@ verify real event delivery or terminal consent.
 Per-app send keys post a recorded keystroke after pasting. Builds and tests cover
 the event sequence but not real delivery, so these need a live run.
 
-- [ ] Add an app under Settings > Send keys. Its row shows Return, and Wait before
+- [ ] Add an app under Settings > Output > Send keys. Its row shows Return, and Wait before
   sending appears even with Send to Claude off.
 - [ ] Record each kind of key and check the row's label and the capsule glyph:
   a bare Return (↵), ⌘Return, Tab and an F-key (keyboard glyph, with the tooltip
@@ -320,8 +349,8 @@ the event sequence but not real delivery, so these need a live run.
   the dictation shortcut while recording. Each beeps, leaves recording on, keeps the
   previous key and says why in the row, and nothing quits or closes.
 - [ ] Start recording in one row, then click another row's key or a shortcut under
-  Settings > Shortcut: the first stops and only the second captures.
-- [ ] Settings > Send keys > Add App… doesn't list Terminal or iTerm2 while they are
+  Settings > Dictation > Shortcuts: the first stops and only the second captures.
+- [ ] Settings > Output > Send keys > Add App… doesn't list Terminal or iTerm2 while they are
   open. Send to Claude still sends to Claude Code in them.
 - [ ] Change the dictation shortcut to a rule's key: the row says it clashes, and a
   dictation into that app is pasted, not sent.
@@ -1419,7 +1448,7 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
 
 ## Recording, capsule and cancellation
 
-- [ ] Leave Settings → App → Show in Dock off, the default. The Dock icon stays hidden while
+- [ ] Leave Settings → General → Show in Dock off, the default. The Dock icon stays hidden while
   the menu bar icon remains. Close the dashboard and dictate into TextEdit with
   ⌥ Space in hold and toggle modes; the capsule must not steal focus and paste
   must still reach TextEdit. Reopen Dashboard and Settings from the menu bar.
@@ -1452,18 +1481,18 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
 - [ ] On macOS 26 or later with Reduce Transparency off, dictate over a plain white
   window. The capsule stays dark and its white text and icons stay readable. Repeat
   with Reduce Transparency on, where the capsule is an opaque dark fill.
-- [ ] Hold mode: Settings > Shortcut names it "Hold or tap" and its caption
+- [ ] Hold mode: Settings > Dictation > Shortcuts names it "Hold or tap" and its caption
   explains both. Hold ⌥ Space, speak, release. The 96 × 28 point capsule
   shows only the wider waveform, with no cancel or finish buttons. Text is
   inserted once. Tap ⌥ Space briefly; recording stays active hands-free and
   expands to the 108 × 28 point pill with separate × and ✓ controls.
   Release before the bars move; it shows "Keep holding ⌥ Space." and pastes nothing.
-- [ ] Hold only mode: choose "Hold only" in Settings > Shortcut. Hold ⌥ Space,
+- [ ] Hold only mode: choose "Hold only" in Settings > Dictation > Shortcuts. Hold ⌥ Space,
   speak, release; text is inserted once. Tap ⌥ Space briefly, both before and
   after the bars move; no hands-free pill appears, it shows "Keep holding
   ⌥ Space." and pastes nothing. Repeat with an Fn shortcut and a modifier-only
   shortcut such as Right ⌥.
-- [ ] Capsule position: in Settings > App choose Bottom left, then Bottom right.
+- [ ] Capsule position: in Settings > Feedback choose Bottom left, then Bottom right.
   The idle capsule, its hover controls, live preview and every card sit at that
   corner on the screen with the pointer, fully on screen. With the meeting
   prompt set to Top center, a detected meeting still appears at the top center.
@@ -1496,7 +1525,7 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   (microphone denied, no input, model missing). Turning the setting off silences
   them; recording meeting audio also suppresses them. Start a new dictation during
   a cue: playback stops before capture. Check reduced motion and increased contrast.
-- [ ] In Settings > App with Dictation sounds on, each of Start, Finish, Cancel
+- [ ] In Settings > Feedback with Dictation sounds on, each of Start, Finish, Cancel
   and Needs attention lists the files in `/System/Library/Sounds` and shows
   Tink, Purr, Bottle and Basso on a fresh install. Picking a sound plays it once
   and the next dictation uses it, also after relaunch. With a meeting recording,
@@ -1509,7 +1538,7 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   recovers, the dictation still completes in order. When it keeps answering 429,
   the failure card offers Try again, nothing pastes, and with history on History
   lists the recording under Not transcribed.
-- [ ] In Settings > App, Sound volume starts at the old fixed level on a workspace
+- [ ] In Settings > Feedback, Sound volume starts at the old fixed level on a workspace
   saved before the setting existed. Letting go of the slider plays the start
   sound once at the new level, and start, finish, cancel, needs-attention and
   `SoundOverrides` cues all follow it, also after relaunch. With a meeting
@@ -1600,7 +1629,7 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   required permission and keeps the previous shortcut. Revoke permission with a
   saved modifier shortcut, relaunch, then grant it again and return to BetterWispr;
   the saved shortcut resumes working. Ordinary combinations remain available.
-- [ ] On a fresh install, open Settings > Shortcut and confirm the Cancel
+- [ ] On a fresh install, open Settings > Dictation > Shortcuts and confirm the Cancel
   shortcut is empty and its caption says Escape still cancels. Record ⌃⌥K. With
   no dictation running, confirm ⌃⌥K still reaches other apps. Start a dictation
   into another app, press ⌃⌥K, and confirm the capsule shows Cancelled, no text
@@ -1619,7 +1648,7 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
 
 ## Appearance
 
-- [ ] Choose Cream in Settings > Appearance with macOS in Dark Mode. The app
+- [ ] Choose Cream in Settings > General > Appearance with macOS in Dark Mode. The app
   switches to the light appearance and every dashboard page has a cream page,
   including under the toolbar, with lighter cream cards on Home and Transcribe.
   Check empty and filled History and Insights, Notetaker with and without a
@@ -1640,7 +1669,7 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
 Manual checks. Unit tests cover the pause and resume bookkeeping with a fake
 player; real playback and the Automation prompt need these steps.
 
-- [ ] Music playing: open Music, turn on Settings → App → Pause music while
+- [ ] Music playing: open Music, turn on Settings → Feedback → Pause music while
   dictating and allow the Automation prompt. Play a track and dictate. Music
   pauses when the capsule appears and resumes as soon as the recording stops.
   Repeat with a dictation cancelled with Escape and with "No speech heard."
@@ -1675,7 +1704,7 @@ steps.
   dictation while a video plays asks for System Audio Recording, and once allowed
   the video goes silent while you speak. With the setting off, a video stays audible
   and no prompt appears, including with Pause music while dictating on.
-- [ ] Browser video: with Settings → App → Mute other apps while dictating on, play
+- [ ] Browser video: with Settings → Feedback → Mute other apps while dictating on, play
   a YouTube video in Safari, then in Chrome, and dictate. The video goes silent once
   recording starts, keeps playing, and is audible again as soon as the recording
   stops. Repeat with a cancelled dictation and with "No speech heard."
@@ -1853,7 +1882,7 @@ steps.
 
 ### Selected text cleanup
 
-- [ ] On a fresh install, Settings > Shortcut shows "Clean up selected text"
+- [ ] On a fresh install, Settings > Dictation > Shortcuts shows "Clean up selected text"
   with "Set Shortcut…". Record ⌃⌥C. In TextEdit, select "so um we should
   probably ship it on friday i think" and press ⌃⌥C. A "Cleaning up…" toast
   names the cleanup provider, then the edit replaces the selection and the
@@ -2338,7 +2367,7 @@ protocol errors. `python3 scripts/mcp-smoke.py` runs the built bundle with
 exchange. Neither one opens Settings or connects a real AI app. Use meetings you
 are willing to send to that app's provider.
 
-- [ ] In Settings > Connected apps, the toggle is off on a new install and after
+- [ ] In Settings > Meetings > Connected apps, the toggle is off on a new install and after
   updating from 0.1.5. Turn it on. The Claude Code, Claude Desktop and Cursor,
   and Other apps rows appear, each with the path of the running app. Each Copy
   button copies its snippet, and VoiceOver reads "Copy Claude Code setup".
