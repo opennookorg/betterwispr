@@ -4,6 +4,14 @@ All notable changes to BetterWispr are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version lives in `VERSION`.
 
+## [Unreleased]
+
+### Added
+- Cohere Transcribe 2 Nano and Cohere Transcribe 2, two on-device speech models in Models for the 14 languages of Cohere Transcribe, with punctuation. Both detect the spoken language, so Spoken language can stay on Detect automatically; a language chosen there is still given to the model. Nano is a 585 MB download. Cohere Transcribe 2 is a 4.3 GB download, uses about 4 GB of memory while loaded and is slower than Nano. Both need macOS 15 or later, so they aren't listed on macOS 14. An installed Cohere Transcribe keeps using the files it already downloaded.
+
+### Changed
+- FluidAudio 0.18.7 replaces 0.17.5, which the Cohere Transcribe 2 models need.
+
 ## [0.1.6] - 2026-11-13
 
 ### Added
