@@ -147,6 +147,60 @@ other cleanup providers were not run.
 The structured layout is currently bounded to 20 items. Model output can vary; a likely list may take several seconds longer because it needs a separate layout call. A passing text trial does not establish general
 recognition accuracy or verify microphone, shortcut and paste permissions.
 
+## Cohere Transcribe 2 check, 2026-12-18
+
+Environment: Apple M5 Pro with 24 GB, macOS 27.2.1, FluidAudio 0.18.7, debug
+`BetterWisprCLI` from the working tree. This Mac has the Command Line Tools
+without Xcode, and their toolchain lacks the `FoundationModelsMacros` and
+`SwiftUIMacros` plugins. Every build and test below therefore ran with the
+`@Generable`, `@Entry` and `@State` macros replaced by hand in uncommitted
+copies of `MeetingNotesGenerator.swift` and the app's views. The tree as
+committed was not built.
+
+- `--download-model cohere-transcribe-2-nano` installed the v3 encoder, v4
+  decoder, vocabulary and word timestamp head in 32 s, using 568 MB on disk.
+  `--download-model cohere-transcribe-2` took 87 s and uses 4.1 GB.
+- `make offline-test` passed for both models: with the network denied, the JFK
+  clip came back word for word and four seconds of digital silence came back
+  empty. Before the provider skipped silent windows, Cohere Transcribe 2 wrote
+  "I'm gonna go ahead and put that in the middle." for that silence; Nano
+  wrote nothing. Four seconds of white noise at about -46 and -30 dBFS and a
+  50 Hz hum came back empty from both without the skip.
+- Four `say` clips with Spoken language on automatic: 10.7 s English, 8.5 s
+  French, 1.7 s English and 53.2 s English, which takes two overlapping
+  windows. Both models returned every word of each clip, the French one in
+  French. Parakeet Ultra returned the same words, so these clips show that the
+  models run, not which is more accurate.
+- Nano, four clips in one process: 0.24 to 0.32 s for each clip of about 10 s
+  and 1.35 s for the 53 s clip, with a peak memory footprint of 74 MB.
+- Cohere Transcribe 2: maximum resident size 3.9 to 4.2 GB, peak memory
+  footprint under 200 MB. Its encoder took about 1 s for a window in the
+  fastest calls and 9.6 to 11.5 s in most, with little CPU time, while the Mac
+  had 3.5 of 4 GB of swap in use, so a clip of about 10 s took between 1.5 and
+  13 s. With `computeUnits: .all` the first clip took 69 s, later clips 0.4 to
+  0.5 s, and the maximum resident size reached 16.6 GB, so the provider keeps
+  FluidAudio's default for the 2.0 models.
+- Cohere Transcribe (03-2026) with FluidAudio 0.18.7: a new download installs
+  the same encoder, v2 decoder and vocabulary as before. With FluidAudio's new
+  default compute units each window took about 20 s, 87.6 s for the 53 s clip.
+  With `.all`, which 0.17.5 loaded it with, the first clip took 99.8 s, later
+  clips 0.78 to 0.84 s and the 53 s clip 4.6 s, with a maximum resident size of
+  6.6 GB. The provider passes `.all` for this model.
+- Parakeet Ultra as installed by BetterWispr 0.1.6 loaded and transcribed the
+  same clips.
+- `swift test --no-parallel` passed 578 tests. `python3 scripts/localization.py check`,
+  `Tests/localization_tools_check.py`, `Tests/evaluate_check.py` and
+  `Tests/release_check.py` passed.
+  `phraseBoosterCountsAsInstalledOnlyAfterACompletedInstall` needed its
+  stand-in model folders to hold `coremldata.bin` and `model.mil`, which
+  FluidAudio 0.18.7 requires before it counts a compiled model as cached. A
+  phrase booster installed by 0.1.6 holds both.
+- **Not exercised:** the app itself, including the Models install button, the
+  Spoken language label in Settings, the idle warm-up, live dictation, meeting
+  notes and media transcription; a build with Xcode's toolchain; macOS 14 and
+  15; Japanese and Chinese; recorded speech other than the JFK clip; and a
+  representative accuracy corpus.
+
 ## Cohere Transcribe check, 2026-11-13
 
 Environment: Apple M4 Pro, macOS 27.2.1, `BetterWisprCLI` from the working tree.
