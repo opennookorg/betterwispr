@@ -85,9 +85,16 @@ public final class CohereProvider: SpeechProvider {
         loaded = nil
         // 03-2026 keeps the compute units it loaded with before FluidAudio's default moved to the Neural Engine alone, which made each of its
         // windows far slower when measured (docs/testing.md). The 2.0 models take that default, which keeps their memory low.
-        let models = try await CoherePipeline.loadModels(
-            encoderDir: folder, decoderDir: folder, vocabDir: folder, model: checkpoint,
-            decoderVariant: original ? .v2 : nil, computeUnits: original ? .all : nil, wordTimestamps: false)
+        // Each checkpoint has its own call with constant arguments: an optimized build passed `.v2` to the 2.0 models when one call chose
+        // between `.v2` and nil, and then looked for a decoder file they don't have (docs/testing.md).
+        let models = if original {
+            try await CoherePipeline.loadModels(
+                encoderDir: folder, decoderDir: folder, vocabDir: folder, model: checkpoint,
+                decoderVariant: .v2, computeUnits: .all, wordTimestamps: false)
+        } else {
+            try await CoherePipeline.loadModels(
+                encoderDir: folder, decoderDir: folder, vocabDir: folder, model: checkpoint, wordTimestamps: false)
+        }
         try Task.checkCancellation()
         if download {
             try Data(model.modelName.utf8).write(to: folder.appending(path: ".betterwispr-installed"), options: .atomic)

@@ -150,7 +150,7 @@ recognition accuracy or verify microphone, shortcut and paste permissions.
 ## Cohere Transcribe 2 check, 2026-12-18
 
 Environment: Apple M5 Pro with 24 GB, macOS 27.2.1, FluidAudio 0.18.7, debug
-`BetterWisprCLI` from the working tree. This Mac has the Command Line Tools
+`BetterWisprCLI` from the working tree unless a line says release. This Mac has the Command Line Tools
 without Xcode, and their toolchain lacks the `FoundationModelsMacros` and
 `SwiftUIMacros` plugins. Every build and test below therefore ran with the
 `@Generable`, `@Entry` and `@State` macros replaced by hand in uncommitted
@@ -188,6 +188,20 @@ committed was not built.
   6.6 GB. The provider passes `.all` for this model.
 - Parakeet Ultra as installed by BetterWispr 0.1.6 loaded and transcribed the
   same clips.
+- Release build (Swift 6.4.2 from the Command Line Tools): the first version of
+  this change made one `loadModels` call with
+  `decoderVariant: original ? .v2 : nil, computeUnits: original ? .all : nil`.
+  The debug CLI loaded the v4 decoder for the 2.0 models, but the release app
+  and the release CLI asked for v2 and failed every dictation with "Decoder not
+  found at …/cohere_decoder_cache_external_v2.mlmodelc (variant: v2)". Printing
+  the two values before the call made the release build pass nil again, so the
+  values were right and the optimized call was not. The provider now makes one
+  call per checkpoint with constant arguments. With that, the release CLI
+  returned every word of the 10.7 s, 8.5 s French and 53.2 s clips from Nano
+  (0.27 to 0.80 s), Cohere Transcribe 2 (1.2 to 12.8 s) and 03-2026 (66 to 71 s
+  for each separate run, the first prediction in a process as in the November
+  check), and nothing for digital silence from the 2.0 models. 03-2026 wrote
+  "Thank you." for that silence; this was not compared with FluidAudio 0.17.5.
 - `swift test --no-parallel` passed 578 tests. `python3 scripts/localization.py check`,
   `Tests/localization_tools_check.py`, `Tests/evaluate_check.py` and
   `Tests/release_check.py` passed.
@@ -195,10 +209,13 @@ committed was not built.
   stand-in model folders to hold `coremldata.bin` and `model.mil`, which
   FluidAudio 0.18.7 requires before it counts a compiled model as cached. A
   phrase booster installed by 0.1.6 holds both.
-- **Not exercised:** the app itself, including the Models install button, the
-  Spoken language label in Settings, the idle warm-up, live dictation, meeting
-  notes and media transcription; a build with Xcode's toolchain; macOS 14 and
-  15; Japanese and Chinese; recorded speech other than the JFK clip; and a
+- The release app was installed and used for one dictation with Nano before
+  the fix above: the shortcut recorded and the provider failed with that error.
+  A dictation after the fix has not been confirmed.
+- **Not exercised:** the Models install button, the Spoken language label in
+  Settings, the idle warm-up, a completed live dictation, meeting notes and
+  media transcription; a build with Xcode's toolchain; macOS 14 and 15;
+  Japanese and Chinese; recorded speech other than the JFK clip; and a
   representative accuracy corpus.
 
 ## Cohere Transcribe check, 2026-11-13
