@@ -171,12 +171,15 @@ final class AppModel {
             }
             if phase.armsCancelShortcut != oldValue.armsCancelShortcut { onBusyChange?(phase.armsCancelShortcut) }
             switch (oldValue == .recording, phase == .recording) {
+            case (false, true) where settings.musicModeWhileDictating && meetings.capturingID == nil: mediaPauser.duck(to: settings.musicModeVolumeLevel)
             case (false, true) where settings.muteOtherAppsWhileDictating && meetings.capturingID == nil: mediaPauser.muteOtherApps()
-            case (true, false): mediaPauser.unmuteOtherApps()
+            case (true, false):
+                mediaPauser.unmuteOtherApps()
+                mediaPauser.restoreVolume()
             default: break
             }
             switch (oldValue.holdsMicrophone, phase.holdsMicrophone) {
-            case (false, true) where settings.pauseMediaWhileDictating: mediaPauser.pause()
+            case (false, true) where !settings.musicModeWhileDictating && settings.pauseMediaWhileDictating: mediaPauser.pause()
             case (true, false): mediaPauser.resume()
             default: break
             }
@@ -302,7 +305,7 @@ final class AppModel {
     init(store: LocalStore = LocalStore(), startsServices: Bool = true, mediaPauser: MediaPauser? = nil) {
         self.store = store
         failedDictationStore = FailedDictationStore(directory: store.directory.appendingPathComponent("Failed Dictations", isDirectory: true))
-        self.mediaPauser = mediaPauser ?? (startsServices ? MediaPauser() : MediaPauser(players: NoMediaPlayers(), otherApps: nil))
+        self.mediaPauser = mediaPauser ?? (startsServices ? MediaPauser() : MediaPauser(players: NoMediaPlayers(), otherApps: nil, ducking: nil))
         self.startsServices = startsServices
         meetings = MeetingModel(store: startsServices ? nil : MeetingStore(directory: store.directory.appendingPathComponent("Meetings")))
         transcriptions = TranscriptionModel(store: startsServices ? nil : MeetingStore(directory: store.directory.appendingPathComponent("Transcriptions")))
@@ -325,6 +328,7 @@ final class AppModel {
         if storageIsReadable, !settings.saveHistory { deleteKeptAudio() } else { pruneFailedDictations() }
         guard startsServices else { return }
         self.mediaPauser.onMuteFailure = { ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t mute other apps"), $0)) }
+        self.mediaPauser.onDuckFailure = { ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t lower other apps"), $0)) }
         if settings.pauseMediaWhileDictating { Task { await AppleEventMediaPlayers.requestPermission() } }
         AudioRecorder.removeLeftovers()
         Task { [weak self] in
