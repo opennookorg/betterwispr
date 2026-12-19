@@ -230,10 +230,34 @@ struct SettingsView: View {
                         }
                     }
                     RowDivider()
-                    SettingToggle(L10n.tr("Pause music while dictating"), caption: L10n.tr("Pauses Music and Spotify while you speak, then resumes them. On by default. macOS asks for permission for each of these apps that is open when BetterWispr starts or when you turn this on."), isOn: pauseMediaWhileDictating)
+                    SettingToggle(L10n.tr("Music mode"), caption: L10n.tr("Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on. Nothing is lowered during a call or meeting recording. On by default. macOS asks to use system audio the first time it runs."), isOn: musicModeWhileDictating)
+                    if model.settings.musicModeWhileDictating {
+                        RowDivider()
+                        SettingRow(L10n.tr("Volume while dictating"), caption: L10n.tr("Share of the player’s current volume to keep while you speak.")) {
+                            HStack(spacing: 10) {
+                                Slider(value: setting(\.musicModeVolumeLevel), in: AppSettings.musicModeVolumeRange, step: 0.05) {
+                                    Text(L10n.tr("Volume while dictating"))
+                                }
+                                .labelsHidden()
+                                .frame(width: 140)
+                                Text(model.settings.musicModeVolumeLevel, format: .percent.precision(.fractionLength(0)))
+                                    .font(.callout.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .frame(minWidth: 38, alignment: .trailing)
+                            }
+                        }
+                    }
+                    RowDivider()
+                    SettingToggle(L10n.tr("Pause music while dictating"), caption: model.settings.musicModeWhileDictating
+                                      ? L10n.tr("Turn off Music mode to use this instead.")
+                                      : L10n.tr("Pauses Music and Spotify while you speak, then resumes them. On by default. macOS asks for permission for each of these apps that is open when BetterWispr starts or when you turn this on."), isOn: pauseMediaWhileDictating)
+                        .disabled(model.settings.musicModeWhileDictating)
                     if #available(macOS 14.2, *) {
                         RowDivider()
-                        SettingToggle(L10n.tr("Mute other apps while dictating"), caption: L10n.tr("Silences other apps, such as a video in your browser, while you speak. Videos keep playing silently, and your volume and mute settings don’t change. Nothing is muted if meeting notes are recording, or if a browser or a known call app such as Zoom, Teams or FaceTime is using the microphone when you start. Any other call goes silent while you speak. On by default. macOS asks to use system audio the first time it mutes. Whether other apps come back on their own if BetterWispr crashes during a dictation hasn’t been tested."), isOn: muteOtherAppsWhileDictating)
+                        SettingToggle(L10n.tr("Mute other apps while dictating"), caption: model.settings.musicModeWhileDictating
+                                          ? L10n.tr("Turn off Music mode to use this instead.")
+                                          : L10n.tr("Silences other apps, such as a video in your browser, while you speak. Videos keep playing silently, and your volume and mute settings don’t change. Nothing is muted if meeting notes are recording, or if a browser or a known call app such as Zoom, Teams or FaceTime is using the microphone when you start. Any other call goes silent while you speak. On by default. macOS asks to use system audio the first time it mutes. Whether other apps come back on their own if BetterWispr crashes during a dictation hasn’t been tested."), isOn: muteOtherAppsWhileDictating)
+                            .disabled(model.settings.musicModeWhileDictating)
                     }
                     RowDivider()
                     SettingToggle(L10n.tr("Floating recording capsule"), caption: L10n.tr("A small voice control at the bottom of your screen."), isOn: setting(\.showCapsule))
@@ -465,6 +489,19 @@ struct SettingsView: View {
             found.append(ScriptableTerminal(bundleID: bundleID, name: name, isOpen: allowed != nil, allowed: allowed == true))
         }
         terminals = found
+    }
+
+    private var musicModeWhileDictating: Binding<Bool> {
+        Binding(get: { model.settings.musicModeWhileDictating }, set: { isOn in
+            model.settings.musicModeWhileDictating = isOn
+            model.saveSettings()
+            guard isOn else { return }
+            if #available(macOS 14.2, *) {
+                Task { await SystemAudioMute.requestPermission() }
+            } else {
+                Task { await AppleEventMediaPlayers.requestPermission() }
+            }
+        })
     }
 
     private var pauseMediaWhileDictating: Binding<Bool> {

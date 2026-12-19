@@ -279,6 +279,7 @@
 "Couldn’t install yt-dlp. %@" = "Impossible d’installer yt-dlp. %@";
 "Couldn’t list %@ models. Update the CLI and sign in with %@, then refresh. You can also enter an exact model ID." = "Impossible d’afficher les modèles %@. Mettez l’outil en ligne de commande à jour et connectez-vous avec %@, puis actualisez. Vous pouvez aussi saisir un identifiant de modèle exact.";
 "Couldn’t listen for the modifier key. Try choosing the shortcut again." = "Impossible de détecter la touche de modification. Choisissez à nouveau le raccourci.";
+"Couldn’t lower other apps" = "Impossible de baisser le son des autres apps";
 "Couldn’t mute other apps" = "Impossible de couper le son des autres apps";
 "Couldn’t remove %@: %@" = "Impossible de supprimer %@ : %@";
 "Couldn’t restore the original" = "Impossible de rétablir l’original";
@@ -496,6 +497,7 @@
 "Loading the speech model…" = "Chargement du modèle de reconnaissance vocale…";
 "Looks for a new release on GitHub once a day." = "Recherche une nouvelle version sur GitHub une fois par jour.";
 "Lower filters help quiet voices but let more background noise through." = "Un filtre plus faible capte mieux les voix discrètes, mais laisse passer davantage de bruit de fond.";
+"Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on. Nothing is lowered during a call or meeting recording. On by default. macOS asks to use system audio the first time it runs." = "Baisse le son des autres apps, comme YouTube Music, Spotify et Musique, pendant que vous parlez, puis le remonte. Remplace la mise en pause de la musique et la coupure des autres apps lorsqu’il est activé. Rien n’est baissé pendant un appel ou un enregistrement de réunion. Activé par défaut. macOS demande l’autorisation d’utiliser l’audio système la première fois.";
 "MP3, M4A, AAC, WAV, AIFF, CAF, FLAC, MP4, MOV or M4V" = "MP3, M4A, AAC, WAV, AIFF, CAF, FLAC, MP4, MOV ou M4V";
 "Mail, Outlook, Superhuman, Spark, Mimestream, Airmail and Thunderbird." = "Mail, Outlook, Superhuman, Spark, Mimestream, Airmail et Thunderbird.";
 "Manage models…" = "Gérer les modèles…";
@@ -528,6 +530,7 @@
 "Mostly late at night" = "Surtout tard dans la nuit";
 "Mostly mornings" = "Surtout le matin";
 "Move closer to your microphone and try again." = "Rapprochez-vous du microphone et réessayez.";
+"Music mode" = "Mode musique";
 "Mute other apps while dictating" = "Couper le son des autres apps pendant la dictée";
 "My notes model" = "Mon modèle de notes";
 "My thoughts" = "Mes notes";
@@ -745,6 +748,7 @@
 "Setup" = "Configuration";
 "Share Insights" = "Partager les statistiques";
 "Share meetings with AI apps" = "Partager les réunions avec les apps d’IA";
+"Share of the player’s current volume to keep while you speak." = "Part du volume actuel du lecteur à conserver pendant que vous parlez.";
 "Shift" = "Maj";
 "Shortcut" = "Raccourci";
 "Shorter text is left as is." = "Les textes plus courts sont conservés tels quels.";
@@ -913,6 +917,7 @@
 "Try another title or phrase." = "Essayez un autre titre ou une autre expression.";
 "Try it now" = "Essayez maintenant";
 "Turkish" = "Turc";
+"Turn off Music mode to use this instead." = "Désactivez le mode musique pour utiliser cette option à la place.";
 "Turn off meeting detection" = "Désactiver la détection des réunions";
 "Turn on Apple Intelligence in System Settings, or choose another notes model in Models." = "Activez Apple Intelligence dans Réglages Système ou choisissez un autre modèle de notes dans Modèles.";
 "Turn on Save dictation history to find and reuse what you said." = "Activez « Enregistrer l’historique des dictées » pour retrouver et réutiliser ce que vous avez dit.";
@@ -955,6 +960,7 @@
 "Vocabulary" = "Vocabulaire";
 "Vocabulary fixes" = "Corrections du Vocabulaire";
 "Voice commands" = "Commandes vocales";
+"Volume while dictating" = "Volume pendant la dictée";
 "Wait before sending" = "Délai avant l’envoi";
 "Wait for the bars to move, then speak and release." = "Attendez que les barres bougent, puis parlez et relâchez.";
 "Waiting for Calendar access. Choose Allow… for Calendar under Permissions." = "En attente de l’accès à Calendrier. Choisissez Autoriser… pour Calendrier dans Autorisations.";
