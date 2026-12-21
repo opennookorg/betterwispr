@@ -104,10 +104,11 @@ public final class LiveTranscriber {
     public func append(_ chunk: [Float]) {
         guard state == .buffering || state == .running else { return }
         receivedSamples += chunk.count
+        guard !notifiedSampleLimit else { return }
         if samples.count < maximumSamples {
             samples += chunk.prefix(maximumSamples - samples.count)
         }
-        if !notifiedSampleLimit, receivedSamples > maximumSamples {
+        if receivedSamples > maximumSamples {
             notifiedSampleLimit = true
             onSampleLimit?()
         }

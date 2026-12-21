@@ -86,6 +86,7 @@ private final class PassLog {
     var updates: [LiveTranscript] = []
     var started = 0
     var finished = 0
+    var pieces = 0
 }
 
 @Test @MainActor func liveTranscriberPassesOnlyWhileRunningAndOnlyOverNewAudio() async throws {
@@ -277,6 +278,38 @@ private func segmentFirstSentence(answering text: String) async throws -> (LiveT
 
     try await Task.sleep(for: .milliseconds(100))
     #expect(log.started == 1)
+    await transcriber.stop()
+    #expect(transcriber.state == .stopped)
+}
+
+@Test @MainActor func cappedPreviewKeepsCountingAudioButDropsItsPieces() async throws {
+    let maximum = 60 * LiveTranscriber.sampleRate
+    let transcriber = LiveTranscriber(interval: .milliseconds(20), maximumSamples: maximum)
+    let log = PassLog()
+    transcriber.onSampleLimit = { log.finished += 1 }
+    transcriber.beginBuffering()
+    transcriber.start(pass: { _ in LivePass(words: words("One two three four five six. Seven eight"), confidence: 1) }, segment: { _ in
+        log.pieces += 1
+        return ("One two three four five six.", 0)
+    })
+    let deadline = ContinuousClock.now + .seconds(3)
+    while transcriber.segments.isEmpty, !transcriber.hasReachedMaximumSamples, ContinuousClock.now < deadline {
+        transcriber.append([Float](repeating: 0, count: 32_000))
+        try await Task.sleep(for: .milliseconds(30))
+    }
+    try #require(!transcriber.segments.isEmpty)
+    #expect(transcriber.hasPieces)
+
+    // Audio past the cap still counts, since stopping decides from it whether the file lines up with the pieces.
+    let received = transcriber.receivedSamples
+    transcriber.append([Float](repeating: 0, count: maximum))
+    #expect(transcriber.hasReachedMaximumSamples)
+    #expect(transcriber.receivedSamples == received + maximum)
+    #expect(log.finished == 1)
+    #expect(!transcriber.hasPieces)
+
+    transcriber.append([Float](repeating: 0, count: LiveTranscriber.sampleRate))
+    #expect(log.finished == 1)
     await transcriber.stop()
     #expect(transcriber.state == .stopped)
 }
