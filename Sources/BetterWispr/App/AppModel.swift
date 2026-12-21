@@ -1297,6 +1297,7 @@ final class AppModel {
         self.live = live
         var onSamples: (@Sendable ([Float]) -> Void)?
         if let live { onSamples = { samples in Task { @MainActor in live.append(samples) } } }
+        let maxDuration = settings.maximumRecordingDuration.duration
         // API dictation uploads finished pieces while the user speaks; the buffer keeps capture order without hopping threads.
         let liveAudio = model.connection?.api == .openAICompatible ? LiveAudioBuffer() : nil
         if let liveAudio {
@@ -1323,7 +1324,7 @@ final class AppModel {
                 if let liveAudio, let api = self.provider as? APISpeechProvider, self.preparedModelID == model.id {
                     api.beginLiveUpload(liveAudio, language: self.settings.language == "auto" ? nil : self.settings.language)
                 }
-                try await self.recorder.start(onSamples: onSamples)
+                try await self.recorder.start(maximumDuration: maxDuration, onSamples: onSamples)
                 let url = await website?.value
                 try Task.checkCancellation()
                 guard self.generation == token else { return }
@@ -1372,7 +1373,8 @@ final class AppModel {
         let finish = isHeldSession
             ? L10n.tr("Release %@ to finish.", activeTriggerName)
             : L10n.tr("Press %@ to finish.", activeTriggerName)
-        ToastWindow.shared.show(Toast(title: L10n.tr("Still recording"), message: hour == 1 ? L10n.tr("1h so far. %@ It stops by itself at about %@h.", finish, String(Int(limit / 3600))) : L10n.tr("%@h so far. %@ It stops by itself at about %@h.", String(hour), finish, String(Int(limit / 3600))), systemImage: "waveform"))
+        let limitLabel = Self.formattedLimit(limit)
+        ToastWindow.shared.show(Toast(title: L10n.tr("Still recording"), message: hour == 1 ? L10n.tr("1h so far. %@ It stops by itself at about %@.", finish, limitLabel) : L10n.tr("%@h so far. %@ It stops by itself at about %@.", String(hour), finish, limitLabel), systemImage: "waveform"))
     }
 
     /// Finishes a recording whose file can't safely grow any longer; what was captured transcribes as usual.
@@ -1381,7 +1383,11 @@ final class AppModel {
         let limit = recorder.maximumDuration
         finishRecording()
         guard startsServices, let limit else { return }
-        ToastWindow.shared.show(Toast(title: L10n.tr("Recording stopped"), message: L10n.tr("It reached the limit of about %@ hours. Transcribing what was captured.", String(Int(limit / 3600))), systemImage: "stop.circle"))
+        ToastWindow.shared.show(Toast(title: L10n.tr("Recording stopped"), message: L10n.tr("It reached the limit of %@. Transcribing what was captured.", Self.formattedLimit(limit)), systemImage: "stop.circle"))
+    }
+
+    private static func formattedLimit(_ duration: TimeInterval) -> String {
+        Duration.seconds(duration.rounded()).formatted(.units(allowed: [.hours, .minutes], width: .wide, maximumUnitCount: 2).locale(L10n.locale))
     }
 
     /// Runs preview passes once the warm-up load has finished; it never starts a load itself.

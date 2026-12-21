@@ -78,6 +78,30 @@ import Testing
     for url in kept { #expect(FileManager.default.fileExists(atPath: url.path), "\(url.lastPathComponent)") }
 }
 
+@Test func configurableDurationLimitsStayBoundedUnderFrameOverflow() throws {
+    #expect(DictationLimits.defaultMaximumDuration == 30 * 60)
+    #expect(DictationLimits.frameLimit(for: 30 * 60, sampleRate: 48_000) == 86_400_000)
+    #expect(DictationLimits.frameLimit(for: 100_000, sampleRate: 48_000) == DictationLimits.maximumFrames)
+    #expect(DictationLimits.frameLimit(for: nil, sampleRate: 48_000) == DictationLimits.maximumFrames)
+    #expect(DictationLimits.frameLimit(for: 0, sampleRate: 48_000) == DictationLimits.maximumFrames)
+
+    let defaults = AppSettings()
+    #expect(defaults.maximumRecordingDuration == .thirtyMinutes)
+
+    var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(defaults)) as? [String: Any])
+    json["maximumRecordingDuration"] = nil
+    var decoded = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(decoded.maximumRecordingDuration == .thirtyMinutes)
+
+    json["maximumRecordingDuration"] = 999
+    decoded = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(decoded.maximumRecordingDuration == .thirtyMinutes)
+
+    json["maximumRecordingDuration"] = 60
+    decoded = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(decoded.maximumRecordingDuration == .oneHour)
+}
+
 @Test func liveSampleTapStopsDeliveringOnceSampleLimitIsCrossedOrStopped() throws {
     let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
     let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 960))

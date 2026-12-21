@@ -39,6 +39,13 @@ public enum ModelIdleUnload: Int, Codable, CaseIterable, Sendable {
     public var delay: Duration? { self == .never ? nil : .seconds(rawValue * 60) }
 }
 
+/// Minutes a single dictation may run before BetterWispr stops and transcribes it automatically.
+public enum DictationDurationLimit: Int, Codable, CaseIterable, Sendable {
+    case fifteenMinutes = 15, thirtyMinutes = 30, oneHour = 60, twoHours = 120
+
+    public var duration: TimeInterval { TimeInterval(rawValue * 60) }
+}
+
 /// Where the meeting-detected prompt appears on the screen showing the call.
 public enum MeetingPromptPosition: String, Codable, CaseIterable, Sendable {
     case top, bottom
@@ -187,6 +194,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var showInDock: Bool = false
     public var silenceThreshold: Float = 0.002
     public var unloadModelWhenIdle: ModelIdleUnload = .never
+    /// Maximum length of a single dictation before it stops automatically so a forgotten toggle cannot run overnight.
+    public var maximumRecordingDuration: DictationDurationLimit = .thirtyMinutes
     /// Triggers that dictate while held and finish when released. Hold the trigger to speak; let go to finish.
     public var pushToTalkTriggers: [DictationTrigger] = [.keyboard(.optionSpace)]
     /// Triggers that start hands-free dictation with a press and finish it with the next press. The fixed double-tap
@@ -438,6 +447,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         showInDock = try container.decodeIfPresent(Bool.self, forKey: .showInDock) ?? false
         silenceThreshold = try container.decode(Float.self, forKey: .silenceThreshold)
         unloadModelWhenIdle = try container.decodeIfPresent(ModelIdleUnload.self, forKey: .unloadModelWhenIdle) ?? .never
+        maximumRecordingDuration = (try? container.decodeIfPresent(DictationDurationLimit.self, forKey: .maximumRecordingDuration)) ?? .thirtyMinutes
         dictationMode = (try? container.decodeIfPresent(DictationMode.self, forKey: .dictationMode)) ?? .hold
         shortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .shortcut) ?? .optionSpace
         // Workspaces saved before dictation triggers kept one shortcut and a dictation mode: a toggle shortcut becomes
