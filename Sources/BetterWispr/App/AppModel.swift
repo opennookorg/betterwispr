@@ -456,6 +456,16 @@ final class AppModel {
         startRecording(held: true, trigger: .keyboard(.functionTap))
     }
 
+    /// The held function key turned out to be a chord such as fn ⌫, so the dictation its press started isn't wanted.
+    private func functionChorded() {
+        doubleTap.reset()
+        guard functionPressStarted != nil else { return }
+        functionPressStarted = nil
+        guard phase == .preparing || phase == .recording else { return }
+        discardRecording()
+        statusMessage = ""
+    }
+
     /// The function key came up: a tap keeps listening hands-free, a double-tap toggles it, a held press finishes.
     private func functionReleased() {
         switch doubleTap.release(Date()) {
@@ -468,7 +478,9 @@ final class AppModel {
         case .secondTap:
             functionPressStarted = nil
             if phase == .preparing || phase == .recording {
-                if doubleTapRecordingWasActive { finishRecording() }
+                // A second tap stops a session that was already under way, which may still be starting.
+                guard doubleTapRecordingWasActive else { return }
+                if phase == .recording { finishRecording() } else { cancelRecording() }
             } else {
                 toggleRecording(formatting: false, trigger: .keyboard(.functionTap))
             }
@@ -476,7 +488,8 @@ final class AppModel {
             guard functionPressStarted != nil else { return }
             functionPressStarted = nil
             guard phase == .preparing || phase == .recording else { return }
-            finishRecording()
+            // Letting go before the microphone is running must end the session, as push to talk does.
+            if phase == .recording { finishRecording() } else { abandon(.releasedEarly(activeTriggerName)) }
         }
     }
 
@@ -521,6 +534,7 @@ final class AppModel {
             if FunctionKeySystemAction.current().interceptsTaps {
                 functionKeyTap.onPress = { [weak self] in self?.functionPressed() }
                 functionKeyTap.onRelease = { [weak self] in self?.functionReleased() }
+                functionKeyTap.onChord = { [weak self] in self?.functionChorded() }
                 functionKeyTap.start()
             } else {
                 functionKeyTap.stop()
@@ -973,8 +987,8 @@ final class AppModel {
         remindedHour = hour
         guard startsServices, let limit = recorder.maximumDuration else { return }
         let finish = isHeldSession
-            ? L10n.tr("Release %@ to finish.", activeShortcut.displayName)
-            : L10n.tr("Press %@ to finish.", activeShortcut.displayName)
+            ? L10n.tr("Release %@ to finish.", activeTriggerName)
+            : L10n.tr("Press %@ to finish.", activeTriggerName)
         ToastWindow.shared.show(Toast(title: L10n.tr("Still recording"), message: hour == 1 ? L10n.tr("1h so far. %@ It stops by itself at about %@h.", finish, String(Int(limit / 3600))) : L10n.tr("%@h so far. %@ It stops by itself at about %@h.", String(hour), finish, String(Int(limit / 3600))), systemImage: "waveform"))
     }
 

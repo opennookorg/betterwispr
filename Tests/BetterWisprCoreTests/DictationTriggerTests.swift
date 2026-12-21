@@ -60,6 +60,22 @@ import Testing
     #expect(presses == 2 && releases == 2)
 }
 
+@Test @MainActor func aChordDuringTheHeldPressIsReportedOnce() {
+    let tap = FunctionKeyTap()
+    var chords = 0
+    tap.onChord = { chords += 1 }
+    let proxy: CGEventTapProxy? = nil
+    let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Function), keyDown: true)!
+    down.type = .flagsChanged
+    down.flags = .maskSecondaryFn
+    #expect(tap.handle(proxy, .flagsChanged, down) == nil)
+    let backspace = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Delete), keyDown: true)!
+    #expect(tap.handle(proxy, .keyDown, backspace) != nil)
+    // The press was put back already, so a second chord key doesn't report another chord.
+    #expect(tap.handle(proxy, .keyDown, backspace) != nil)
+    #expect(chords == 1)
+}
+
 @Test func triggersRoundTripThroughCoding() throws {
     var settings = AppSettings()
     settings.pushToTalkTriggers = [.keyboard(.fnControl), .mouse(button: 4)]
@@ -106,14 +122,21 @@ import Testing
 }
 
 /// Encodes today's settings, strips the trigger lists and restores the old `shortcut` and `dictationMode` keys.
-private func decodeLegacySettings(mode: String?) throws -> AppSettings {
+private func decodeLegacySettings(mode: String?, shortcut: [String: Any] = ["keyCode": 49, "modifiers": 2048, "key": "Space"]) throws -> AppSettings {
     let data = try JSONEncoder().encode(AppSettings())
     var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     object.removeValue(forKey: "pushToTalkTriggers")
     object.removeValue(forKey: "handsFreeTriggers")
-    object["shortcut"] = ["keyCode": 49, "modifiers": 2048, "key": "Space"]
+    object["shortcut"] = shortcut
     if let mode { object["dictationMode"] = mode }
     return try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: object))
+}
+
+@Test func aLegacyToggleOnTheFunctionKeyAloneBecomesPushToTalk() throws {
+    // The fixed double-tap owns fn in hands-free, so a migrated hands-free fn trigger would never fire.
+    let restored = try decodeLegacySettings(mode: "toggle", shortcut: ["keyCode": 63, "modifiers": 0, "key": "Fn"])
+    #expect(restored.pushToTalkTriggers == [.keyboard(.functionTap)])
+    #expect(restored.handsFreeTriggers.isEmpty)
 }
 
 @Test func doubleTapRecognizesTwoQuickTaps() {

@@ -18,6 +18,8 @@ final class FunctionKeyTap {
     private static let globeKeyCode: Int64 = 179
     var onPress: (() -> Void)?
     var onRelease: (() -> Void)?
+    /// Called when the held press turns out to be a chord, so whatever the press started can be dropped.
+    var onChord: (() -> Void)?
 
     var isRunning: Bool { tap != nil }
 
@@ -117,5 +119,6 @@ final class FunctionKeyTap {
         guard !heldDownPutBack, let down = heldDownEvent else { return }
         heldDownPutBack = true
         if let proxy = tapProxy { down.tapPostEvent(proxy) }
+        onChord?()
     }
 }

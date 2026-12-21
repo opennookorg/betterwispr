@@ -384,10 +384,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
         dictationMode = (try? container.decodeIfPresent(DictationMode.self, forKey: .dictationMode)) ?? .hold
         shortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .shortcut) ?? .optionSpace
         // Workspaces saved before dictation triggers kept one shortcut and a dictation mode: a toggle shortcut becomes
-        // hands-free, everything else becomes push to talk.
+        // hands-free, everything else becomes push to talk. A toggle on fn alone becomes push to talk, because the
+        // fixed double-tap already owns fn in hands-free and a hands-free fn trigger would never fire.
         if let pushToTalk = try container.decodeIfPresent([DictationTrigger].self, forKey: .pushToTalkTriggers) {
             pushToTalkTriggers = pushToTalk
-        } else if dictationMode == .toggle {
+        } else if dictationMode == .toggle, !DictationTrigger.keyboard(shortcut).isFunctionTap {
             pushToTalkTriggers = []
             handsFreeTriggers = [.keyboard(shortcut)]
         } else {
