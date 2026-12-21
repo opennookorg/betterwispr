@@ -711,6 +711,15 @@ local state and never records anything itself.
    which needs no Screen Recording access), falling back to the pointer's screen.
    `meetingPromptPosition` keeps it at the bottom (the default) or places it top
    center, below both the menu bar and the camera housing's safe-area inset.
+6. `AppSettings.stopAfterCall` (on by default) binds a recording to the app that
+   triggered it when capture starts: the call app the prompt named, while it is
+   still recording, or the only call app recording then. Otherwise the recording
+   keeps its manual stop. While an app is bound,
+   `MicrophoneActivity.hasActiveAudio(for:)` is sampled every two
+   seconds and `CallEndWatch` stops the meeting once the app's input and output
+   stay idle for twelve seconds; an unreadable sample or a gap over five seconds
+   starts the grace period over. The meeting note offers Keep recording during
+   it, and the automatic stop goes through the same `stop()` as the Stop button.
 
 `AppSettings.notesSelection` resolves the legacy Ollama choice plus the new optional
 CLI or notes-connection selection. Old workspaces decode without changing providers.

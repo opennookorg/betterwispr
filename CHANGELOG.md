@@ -9,6 +9,9 @@ All notable changes to BetterWispr are listed here. The format follows
 ### Added
 - Anonymous usage counts, on by default and off with one switch. Settings has a new Privacy section: Share anonymous usage data sends counts, never content. It reports app, macOS and chip versions at launch; an event when a dictation finishes with a duration bucket, a word-count bucket, the speech engine, the model ID and whether formatting ran; an error code when transcription fails; model installs and removals; when meeting notes start and stop; which onboarding steps were reached; and which settings changed, as the setting name and chosen option. Recordings, transcripts, clipboard contents, window titles, file paths, meeting content, prompts and keys are never sent; see [PRIVACY.md](PRIVACY.md). The first event creates a random UUID in the Keychain as an install ID, never derived from your account, email, hostname or hardware. Turning the switch off stops every send at once, deletes the queued events and replaces the install ID. Events queue on this Mac, at most 500, and survive quitting, which sends what it can within two seconds. This build has no collector configured yet, so nothing leaves your Mac until one is.
 
+### Fixed
+- Detect Google Meet calls whose browser window title uses a nonbreaking space in "Google Meet". Meeting detection now treats Unicode whitespace as ordinary spaces when matching window titles.
+
 ## [0.1.6] - 2026-11-13
 
 ### Added
