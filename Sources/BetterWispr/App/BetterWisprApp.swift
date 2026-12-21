@@ -200,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func start() {
         guard !started else { return }
         started = true
+        model.telemetry.record(.appLaunched(.current()))
         model.pruneHistoryAtLaunch()
         capsule = CapsuleController(model: model)
         model.onPresentationChange = { [weak self] in self?.capsule?.update() }
@@ -223,9 +224,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         model.keepDictationForQuit()
         model.discardRecording()
-        guard let pending = model.mediaPauser.pending else { return .terminateNow }
+        let telemetryFlush = model.telemetry.flushAtQuit()
+        let pending = model.mediaPauser.pending
+        guard pending != nil || telemetryFlush != nil else { return .terminateNow }
         Task {
-            await pending.value
+            await pending?.value
+            await telemetryFlush?.value
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

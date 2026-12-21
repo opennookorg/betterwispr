@@ -218,6 +218,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var completedOnboardingVersion: Int = 0
     /// The onboarding page to resume after quitting midway.
     public var onboardingStep: Int = 0
+    /// Anonymous usage counts, on by default; off stops every send and clears the queue.
+    public var telemetryEnabled: Bool = true
 
     public var notesSelection: NotesModelSelection {
         get {
@@ -379,5 +381,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         notesBuiltIn = try container.decodeIfPresent(Bool.self, forKey: .notesBuiltIn) ?? false
         completedOnboardingVersion = try container.decodeIfPresent(Int.self, forKey: .completedOnboardingVersion) ?? 0
         onboardingStep = try container.decodeIfPresent(Int.self, forKey: .onboardingStep) ?? 0
+        telemetryEnabled = try container.decodeIfPresent(Bool.self, forKey: .telemetryEnabled) ?? true
     }
 }

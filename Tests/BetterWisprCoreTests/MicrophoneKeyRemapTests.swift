@@ -128,6 +128,7 @@ private final class TestDictationHotKey: DictationHotKey {
     var onRelease: (() -> Void)?
     var occupied = true
     var attempts: [DictationShortcut] = []
+    var pressStartedAt: Date?
 
     func register(_ shortcut: DictationShortcut, withShift: Bool) throws {
         unregister()

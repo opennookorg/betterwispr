@@ -381,6 +381,12 @@ struct SettingsView: View {
                     Label(L10n.tr("Built-in models process speech on this Mac. A selected API connection sends audio to its endpoint. Codex subscription transcription sends audio directly to ChatGPT through an unofficial endpoint. Temporary recordings are removed after processing; external providers control their own retention."), systemImage: "lock.shield")
                 }
 
+                SettingsSection(L10n.tr("Privacy")) {
+                    SettingToggle(L10n.tr("Share anonymous usage data"), caption: L10n.tr("Counts, never content: app and macOS version, chip type, how long and how many words each dictation had, its speech model, whether formatting ran, whether transcription failed, models added or removed, when meeting notes start and stop, onboarding steps reached, and which settings you change, as the setting name and chosen option."), isOn: setting(\.telemetryEnabled))
+                } footer: {
+                    Text(L10n.tr("Never sent: recordings, transcripts, clipboard contents, window titles, file paths, meeting content, prompts or API keys. A random install ID in your Keychain stands in for an account and is replaced when you turn this off. Turning this off stops every send at once and deletes queued events; unsent events otherwise stay on this Mac, at most 500."))
+                }
+
                 SettingsSection(L10n.tr("Voice commands")) {
                     ForEach(Array(Self.voiceCommands.enumerated()), id: \.offset) { index, command in
                         if index > 0 { RowDivider() }
@@ -576,11 +582,14 @@ private struct ShortcutRecorder: View {
     let kind: Kind
     @State private var monitor: Any?
     @State private var held: ShortcutModifiers = []
+    @State private var gesture: ShortcutModifiers = []
     @State private var modifierCandidate: DictationShortcut?
     @State private var feedback: String?
     @State private var recorderID = UUID()
 
     private var isCapturing: Bool { monitor != nil }
+    /// Only the dictation and Dictate and format shortcuts take a two-modifier chord.
+    private var takesChord: Bool { kind == .dictation || kind == .format }
     private var shortcut: DictationShortcut? {
         switch kind {
         case .dictation: model.settings.shortcut
@@ -679,13 +688,15 @@ private struct ShortcutRecorder: View {
 
     private var caption: String? {
         if isCapturing {
-            return feedback ?? (kind == .dictation ? L10n.tr("Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, use a key combination, or press an F-key. Esc cancels.")
-                                                   : L10n.tr("Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is."))
+            return feedback ?? (kind == .dictation ? L10n.tr("Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, press and release two modifiers together, use a key combination, or press an F-key. Esc cancels.")
+                                : kind == .format ? L10n.tr("Hold ⌃, ⌥ or ⌘ and press a key, press and release two modifiers together, or press an F-key. Esc leaves it as it is.")
+                                                  : L10n.tr("Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is."))
         }
         switch kind {
         case .dictation:
             if shortcut == .f5 { return L10n.tr("If F5 starts Apple Dictation, press Fn–F5 or use standard function keys in macOS Keyboard settings.") }
             if shortcut?.keyCode == UInt32(kVK_Function) { return L10n.tr("Needs Accessibility. Set “Press 🌐 key to” to “Do Nothing” in Keyboard settings.") }
+            if shortcut?.isPlainChord == true { return L10n.tr("Needs Accessibility. Either side of each key works.") }
             return shortcut?.isModifierOnly == true ? L10n.tr("Needs Accessibility. Uses the left or right key you recorded.") : L10n.tr("Starts dictation from any app.")
         case .cancel: return L10n.tr("Also cancels a dictation from any app. Esc always does.")
         case .selectedText: return L10n.tr("Edits the text you select in any app with your cleanup provider from Style. English only.")
@@ -709,6 +720,7 @@ private struct ShortcutRecorder: View {
 
     private func start() {
         held = []
+        gesture = []
         modifierCandidate = nil
         feedback = nil
         model.beginKeyCapture(recorderID)
@@ -744,6 +756,7 @@ private struct ShortcutRecorder: View {
             return modifiersChanged(to: modifiers, keyCode: Int(event.keyCode))
         }
         modifierCandidate = nil
+        gesture = []
         if Int(event.keyCode) == kVK_Escape, modifiers.isEmpty { return stop() }
         let key = Self.keyNames[Int(event.keyCode)] ?? event.characters(byApplyingModifiers: [])?.uppercased() ?? ""
         guard let shortcut = DictationShortcut(keyCode: UInt32(event.keyCode), modifiers: modifiers, key: key) else {
@@ -763,12 +776,20 @@ private struct ShortcutRecorder: View {
             return stop()
         }
         modifierCandidate = nil
+        if modifiers.rawValue.nonzeroBitCount > held.rawValue.nonzeroBitCount { gesture = modifiers }
+        if takesChord, modifiers.isEmpty, gesture.rawValue.nonzeroBitCount >= 2, gesture.isDisjoint(with: .function),
+           let own = DictationShortcut.modifier(for: UInt32(keyCode)), gesture.contains(own),
+           let key = Self.keyNames[keyCode],
+           let chord = DictationShortcut(keyCode: UInt32(keyCode), modifiers: gesture.subtracting(own), key: key) {
+            change(chord)
+            return stop()
+        }
         if held.isEmpty, !modifiers.isEmpty {
             feedback = nil
             if modifiers == DictationShortcut.modifier(for: UInt32(keyCode)), let key = Self.keyNames[keyCode] {
                 modifierCandidate = DictationShortcut(keyCode: UInt32(keyCode), modifiers: [], key: key)
             }
-        } else if !modifiers.isSuperset(of: held), feedback == nil {
+        } else if !modifiers.isSuperset(of: held), !takesChord || held.rawValue.nonzeroBitCount < 2, feedback == nil {
             feedback = L10n.tr("Press and release one modifier alone, or hold the modifiers and press another key.")
         }
         held = modifiers
