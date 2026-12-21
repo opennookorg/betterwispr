@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var permissionCheck = 0
     @State private var terminals: [ScriptableTerminal] = []
     @State private var pendingRetention: HistoryRetention?
+    @State private var pendingCleanAll = false
     @State private var choosesDictationLanguages = false
 
     private static let voiceCommands = [
@@ -152,6 +153,8 @@ struct SettingsView: View {
                 }
 
                 SettingsSection(L10n.tr("After you speak")) {
+                    SettingToggle(L10n.tr("Remove final period"), caption: L10n.tr("Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation."), isOn: setting(\.removeFinalPeriod))
+                    RowDivider()
                     SettingToggle(L10n.tr("Write numbers as digits"), caption: L10n.tr("“Two PRs for the ticket sixty-seven” becomes “2 PRs for the ticket 67”, in any language. Turn off to keep numbers as spoken words."), isOn: setting(\.writesNumbersAsDigits))
                     RowDivider()
                     SettingToggle(L10n.tr("Paste into the active app"), caption: L10n.tr("Needs Accessibility. Otherwise, text is copied."), isOn: setting(\.autoPaste))
@@ -230,10 +233,34 @@ struct SettingsView: View {
                         }
                     }
                     RowDivider()
-                    SettingToggle(L10n.tr("Pause music while dictating"), caption: L10n.tr("Pauses Music and Spotify while you speak, then resumes them. On by default. macOS asks for permission for each of these apps that is open when BetterWispr starts or when you turn this on."), isOn: pauseMediaWhileDictating)
+                    SettingToggle(L10n.tr("Music mode"), caption: L10n.tr("Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on; during a call it pauses or mutes them the way those settings did. Nothing is lowered during a meeting recording. On in a new workspace, and off in one saved before Music mode existed, so an upgrade keeps the music setting you had. On macOS 14.2 and later it lowers every app, and macOS asks to use system audio the first time it runs; before that, only Music and Spotify are lowered."), isOn: musicModeWhileDictating)
+                    if model.settings.musicModeWhileDictating {
+                        RowDivider()
+                        SettingRow(L10n.tr("Volume while dictating"), caption: L10n.tr("How loud other apps’ audio stays while you speak.")) {
+                            HStack(spacing: 10) {
+                                Slider(value: setting(\.musicModeVolumeLevel), in: AppSettings.musicModeVolumeRange, step: 0.05) {
+                                    Text(L10n.tr("Volume while dictating"))
+                                }
+                                .labelsHidden()
+                                .frame(width: 140)
+                                Text(model.settings.musicModeVolumeLevel, format: .percent.precision(.fractionLength(0)))
+                                    .font(.callout.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .frame(minWidth: 38, alignment: .trailing)
+                            }
+                        }
+                    }
+                    RowDivider()
+                    SettingToggle(L10n.tr("Pause music while dictating"), caption: model.settings.musicModeWhileDictating
+                                      ? L10n.tr("Music mode replaces this. Turn it off to use it instead.")
+                                      : L10n.tr("Pauses Music and Spotify while you speak, then resumes them. On by default. macOS asks for permission for each of these apps that is open when BetterWispr starts or when you turn this on."), isOn: pauseMediaWhileDictating)
+                        .disabled(model.settings.musicModeWhileDictating)
                     if #available(macOS 14.2, *) {
                         RowDivider()
-                        SettingToggle(L10n.tr("Mute other apps while dictating"), caption: L10n.tr("Silences other apps, such as a video in your browser, while you speak. Videos keep playing silently, and your volume and mute settings don’t change. Nothing is muted if meeting notes are recording, or if a browser or a known call app such as Zoom, Teams or FaceTime is using the microphone when you start. Any other call goes silent while you speak. On by default. macOS asks to use system audio the first time it mutes. Whether other apps come back on their own if BetterWispr crashes during a dictation hasn’t been tested."), isOn: muteOtherAppsWhileDictating)
+                        SettingToggle(L10n.tr("Mute other apps while dictating"), caption: model.settings.musicModeWhileDictating
+                                          ? L10n.tr("Music mode replaces this. Turn it off to use it instead.")
+                                          : L10n.tr("Silences other apps, such as a video in your browser, while you speak. Videos keep playing silently, and your volume and mute settings don’t change. Nothing is muted if meeting notes are recording, or if a browser or a known call app such as Zoom, Teams or FaceTime is using the microphone when you start. Any other call goes silent while you speak. On by default. macOS asks to use system audio the first time it mutes. Whether other apps come back on their own if BetterWispr crashes during a dictation hasn’t been tested."), isOn: muteOtherAppsWhileDictating)
+                            .disabled(model.settings.musicModeWhileDictating)
                     }
                     RowDivider()
                     SettingToggle(L10n.tr("Floating recording capsule"), caption: L10n.tr("A small voice control at the bottom of your screen."), isOn: setting(\.showCapsule))
@@ -284,20 +311,25 @@ struct SettingsView: View {
                     if model.settings.saveHistory {
                         RowDivider()
                         SettingRow(L10n.tr("Keep history"), caption: L10n.tr("Older dictations are deleted from this Mac when BetterWispr opens and after each dictation. Usage totals and Insights count only the dictations kept. Audio kept from failed dictations follows the same age limit.")) {
-                            Picker(L10n.tr("Keep history"), selection: Binding(
-                                get: { model.settings.historyRetention },
-                                set: { retention in
-                                    if model.historyRemoved(by: retention) > 0 { pendingRetention = retention } else { model.setHistoryRetention(retention) }
+                            HStack(spacing: 8) {
+                                Picker(L10n.tr("Keep history"), selection: Binding(
+                                    get: { model.settings.historyRetention },
+                                    set: { retention in
+                                        if model.historyRemoved(by: retention) > 0 { pendingRetention = retention } else { model.setHistoryRetention(retention) }
+                                    }
+                                )) {
+                                    Text(L10n.tr("Forever")).tag(HistoryRetention.forever)
+                                    Text(L10n.tr("Latest 100")).tag(HistoryRetention.latest100)
+                                    Text(L10n.tr("3 days")).tag(HistoryRetention.threeDays)
+                                    Text(L10n.tr("2 weeks")).tag(HistoryRetention.twoWeeks)
+                                    Text(L10n.tr("3 months")).tag(HistoryRetention.threeMonths)
                                 }
-                            )) {
-                                Text(L10n.tr("Forever")).tag(HistoryRetention.forever)
-                                Text(L10n.tr("Latest 100")).tag(HistoryRetention.latest100)
-                                Text(L10n.tr("3 days")).tag(HistoryRetention.threeDays)
-                                Text(L10n.tr("2 weeks")).tag(HistoryRetention.twoWeeks)
-                                Text(L10n.tr("3 months")).tag(HistoryRetention.threeMonths)
+                                .labelsHidden()
+                                .fixedSize()
+                                Button(L10n.tr("Clean now…"), role: .destructive) { pendingCleanAll = true }
+                                    .disabled(model.history.isEmpty && model.failedDictations.isEmpty)
+                                    .help(L10n.tr("Delete every saved dictation right away"))
                             }
-                            .labelsHidden()
-                            .fixedSize()
                         }
                     }
                     RowDivider()
@@ -384,6 +416,12 @@ struct SettingsView: View {
             let count = model.historyRemoved(by: retention)
             Text(L10n.tr("%ld dictations will be deleted from this Mac. Usage totals and Insights will shrink, because they count saved dictations. This can’t be undone.", count))
         }
+        .alert(L10n.tr("Delete all dictations?"), isPresented: $pendingCleanAll) {
+            Button(L10n.tr("Clean now"), role: .destructive) { model.deleteAllHistory() }
+            Button(L10n.tr("Cancel"), role: .cancel) {}
+        } message: {
+            Text(model.cleanAllHistoryMessage)
+        }
     }
 
     static let spokenLanguages = [
@@ -466,6 +504,19 @@ struct SettingsView: View {
             found.append(ScriptableTerminal(bundleID: bundleID, name: name, isOpen: allowed != nil, allowed: allowed == true))
         }
         terminals = found
+    }
+
+    private var musicModeWhileDictating: Binding<Bool> {
+        Binding(get: { model.settings.musicModeWhileDictating }, set: { isOn in
+            model.settings.musicModeWhileDictating = isOn
+            model.saveSettings()
+            guard isOn else { return }
+            if #available(macOS 14.2, *) {
+                Task { await SystemAudioMute.requestPermission() }
+            } else {
+                Task { await AppleEventMediaPlayers.requestPermission() }
+            }
+        })
     }
 
     private var pauseMediaWhileDictating: Binding<Bool> {

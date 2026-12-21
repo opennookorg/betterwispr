@@ -7,6 +7,9 @@ All notable changes to BetterWispr are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Remove final period, an optional switch in Settings > After you speak. Removes the final sentence-ending period from dictation in any language, including Russian, after cleanup and vocabulary replacements. Internal periods, ellipses, dotted abbreviations and other punctuation stay unchanged. Off by default; History keeps the original transcription.
+- Clean now, a button beside the Keep history picker in Settings and on the History page. It deletes every saved dictation and the audio of failed ones from this Mac right away, after asking, and says how many went in a toast. Usage totals and Insights shrink with them, since they count saved dictations. Learned writing examples, meetings and transcribed files are untouched.
+- Music mode, in Settings > App, on in a new workspace and off in a workspace saved before Music mode existed, so an upgrade keeps the music setting you chose, and your pausing and muting choices are left alone. Lowers other apps’ audio (such as YouTube Music, Spotify and Music) smoothly while you dictate with a two-stage fade in log-gain space, then swells it back up afterward, without touching your Mac’s volume or mute settings. Includes a Volume while dictating slider (5%–75%, default 30%). Replaces Pause music while dictating and Mute other apps while dictating while on, leaving their saved settings intact when turned off. During a call it stays out of the way and those settings run instead, so music is still paused mid-call if you had Pause music on. On macOS 14.2 and later it uses a private Core Audio process tap (doing nothing while meeting notes record, and asking for System Audio Recording permission); on older macOS versions it lowers Music and Spotify volume via Apple Events.
 - Cohere Transcribe 2 Nano and Cohere Transcribe 2, two on-device speech models in Models for the 14 languages of Cohere Transcribe, with punctuation. Both detect the spoken language, so Spoken language can stay on Detect automatically; a language chosen there is still given to the model. Nano is a 585 MB download. Cohere Transcribe 2 is a 4.3 GB download, uses about 4 GB of memory while loaded and is slower than Nano. Both need macOS 15 or later, so they aren't listed on macOS 14. An installed Cohere Transcribe keeps using the files it already downloaded.
 
 ### Changed
@@ -14,6 +17,7 @@ All notable changes to BetterWispr are listed here. The format follows
 
 ### Fixed
 - Detect Google Meet calls whose browser window title uses a nonbreaking space in "Google Meet". Meeting detection now treats Unicode whitespace as ordinary spaces when matching window titles.
+- Offer the notetaker when a Teams call starts even if Core Audio only announces a change in general audio activity. BetterWispr checks that the app is using the microphone before offering to take notes.
 
 ## [0.1.6] - 2026-11-13
 

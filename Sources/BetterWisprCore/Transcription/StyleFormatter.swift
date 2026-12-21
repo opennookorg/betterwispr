@@ -1,6 +1,14 @@
 import Foundation
 
 public enum StyleFormatter {
+    /// Removes a sentence-ending period at the end of dictation, independently of language or tone.
+    public static func removingFinalPeriod(from text: String) -> String {
+        guard let period = endingPeriod(of: text) else { return text }
+        var result = text
+        result.remove(at: period)
+        return result
+    }
+
     /// Applies an English writing tone; formal leaves the recognized text unchanged.
     public static func apply(_ tone: StyleTone, to text: String) -> String {
         switch tone {
@@ -41,6 +49,23 @@ public enum StyleFormatter {
         let word = text[..<end].reversed().prefix { !$0.isWhitespace }
         return word.first?.isLetter == true || word.first?.isNumber == true ? (word.contains(".") ? nil : end) : nil
     }
+
+    /// The period or full stop ending the last sentence, skipping trailing whitespace and closing quotes or
+    /// brackets, and keeping ellipses, abbreviations like "p.m.", decimals and list markers.
+    private static func endingPeriod(of text: String) -> String.Index? {
+        guard let end = text.lastIndex(where: { !$0.isWhitespace && !closingMarks.contains($0) }),
+              sentencePeriods.contains(text[end]) else { return nil }
+        let before = text[..<end]
+        let line = before.reversed().prefix { !$0.isNewline }
+        guard !line.allSatisfy(\.isNumber) else { return nil }
+        guard let wordEnd = before.lastIndex(where: { !$0.isWhitespace && !closingMarks.contains($0) }),
+              before[wordEnd] != "." else { return nil }
+        let word = before[...wordEnd].reversed().prefix { !$0.isWhitespace && !closingMarks.contains($0) }
+        return word.contains(".") ? nil : end
+    }
+
+    private static let sentencePeriods: Set<Character> = [".", "。", "．", "｡", "﹒"]
+    private static let closingMarks: Set<Character> = ["\"", "'", "“", "”", "‘", "’", "»", ")", "]", "）", "」", "』", "】"]
 
     private static func joiningGreeting(_ text: String) -> String {
         guard let match = text.firstMatch(of: /\A([^\n.!?,]{1,40}),\n+(\p{L}[\p{L}'’]*)/),
