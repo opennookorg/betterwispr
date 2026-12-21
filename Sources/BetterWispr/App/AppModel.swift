@@ -963,9 +963,18 @@ final class AppModel {
                     recording.uploadApproved = true
                     self.transcribe(recording)
                 } else {
-                    (self.provider as? APISpeechProvider)?.discardLiveUpload()
+                    let api = self.provider as? APISpeechProvider
+                    let sentWhileRecording = api?.sentLiveAudio == true
+                    api?.discardLiveUpload()
                     self.keepFailedDictation(recording)
-                    self.fail(DictationFailure(title: L10n.tr("Not sent."), message: self.settings.saveHistory ? L10n.tr("The recording stayed on your Mac and is kept in History.") : L10n.tr("The recording stayed on your Mac. You can try it again now.")))
+                    let destination = String(recording.model.audioDestination ?? recording.model.localizedName)
+                    let message = switch (sentWhileRecording, self.settings.saveHistory) {
+                    case (true, true): L10n.tr("The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac and is kept in History.", destination)
+                    case (true, false): L10n.tr("The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac, and you can try it again now.", destination)
+                    case (false, true): L10n.tr("The recording stayed on your Mac and is kept in History.")
+                    case (false, false): L10n.tr("The recording stayed on your Mac. You can try it again now.")
+                    }
+                    self.fail(DictationFailure(title: L10n.tr("Not sent."), message: message))
                 }
             }
             return

@@ -95,6 +95,8 @@ public final class APISpeechProvider: SpeechProvider {
     private let compressesUploads: Bool
     private let sessions = SpeechSessionBox()
     private var live: LiveUpload?
+    /// Whether pieces of the current dictation already went to the endpoint, so a declined long dictation can say so.
+    public private(set) var sentLiveAudio = false
 
     private struct LiveUpload {
         let buffer: LiveAudioBuffer
@@ -140,6 +142,7 @@ public final class APISpeechProvider: SpeechProvider {
     /// Only OpenAI-compatible endpoints use it, and any problem falls back to uploading the saved recording.
     public func beginLiveUpload(_ buffer: LiveAudioBuffer, language: String?) {
         endLiveUpload()
+        sentLiveAudio = false
         guard let connection, connection.api == .openAICompatible else { return }
         live = LiveUpload(buffer: buffer, language: language, connection: connection)
         live?.poller = Task { @MainActor [weak self] in
@@ -194,6 +197,7 @@ public final class APISpeechProvider: SpeechProvider {
     }
 
     private func upload(_ samples: [Float], language: String?, connection: SpeechConnection) -> Task<String, any Error> {
+        sentLiveAudio = true
         let apiKey = (try? key(connection)) ?? ""
         let session = currentSession()
         let timeout = requestTimeout
