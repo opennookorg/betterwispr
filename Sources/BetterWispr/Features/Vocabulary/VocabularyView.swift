@@ -11,18 +11,23 @@ struct VocabularyView: View {
     var body: some View {
         Form {
             Section {
-                TextField(L10n.tr("Spoken phrase"), text: $phrase, prompt: Text(L10n.tr("better whisper")))
-                TextField(L10n.tr("Write as"), text: $replacement, prompt: Text(L10n.tr("Optional, e.g. BetterWispr")))
+                HStack(spacing: 10) {
+                    TextField(L10n.tr("Spoken phrase"), text: $phrase, prompt: Text(L10n.tr("better whisper")))
+                        .accessibilityLabel(L10n.tr("Spoken phrase"))
+                    Image(systemName: "arrow.right").foregroundStyle(.tertiary).accessibilityHidden(true)
+                    TextField(L10n.tr("Write as"), text: $replacement, prompt: Text(L10n.tr("Optional, e.g. BetterWispr")))
+                        .accessibilityLabel(L10n.tr("Write as"))
+                    Button(L10n.tr("Add Word"), action: addEntry)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!canAdd)
+                }
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
             } header: {
                 Text(L10n.tr("Add a Word"))
             } footer: {
-                HStack(alignment: .top) {
-                    Text(L10n.tr("Leave “Write as” empty to add a spelling hint. To fix a misheard command, write the command, such as “Kocia mark” as “question mark”. Replacements apply to whole phrases, so unrelated words stay intact."))
-                        .foregroundStyle(.secondary)
-                    Spacer(minLength: 20)
-                    Button(L10n.tr("Add Word"), action: addEntry)
-                        .disabled(!canAdd)
-                }
+                Text(L10n.tr("Leave “Write as” empty to add a spelling hint. To fix a misheard command, write the command, such as “Kocia mark” as “question mark”. Replacements apply to whole phrases, so unrelated words stay intact."))
+                    .foregroundStyle(.secondary)
             }
             .onSubmit { if canAdd { addEntry() } }
 
@@ -46,29 +51,22 @@ struct VocabularyView: View {
                 }
                 ForEach(model.vocabulary) { entry in
                     LabeledContent {
-                        HStack(spacing: 10) {
-                            Text(entry.replacement.isEmpty ? entry.phrase : entry.replacement)
-                                .foregroundStyle(.primary)
-                            Button { model.deleteVocabulary(entry) } label: {
-                                Image(systemName: "minus.circle.fill")
-                            }
-                            .buttonStyle(.borderless)
-                            .foregroundStyle(.secondary)
-                            .help(L10n.tr("Remove %@", String(entry.phrase)))
-                            .accessibilityLabel(L10n.tr("Remove %@", String(entry.phrase)))
+                        if entry.learned {
+                            TagChip(title: L10n.tr("Learned"), color: .accentColor)
+                                .help(L10n.tr("Added from a correction you made"))
                         }
+                        Button { model.deleteVocabulary(entry) } label: {
+                            Image(systemName: "minus.circle.fill")
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.secondary)
+                        .help(L10n.tr("Remove %@", String(entry.phrase)))
+                        .accessibilityLabel(L10n.tr("Remove %@", String(entry.phrase)))
                     } label: {
-                        HStack(spacing: 6) {
-                            Text(entry.phrase)
-                            if entry.learned {
-                                Text(L10n.tr("Learned"))
-                                    .font(.caption2.weight(.medium))
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 1)
-                                    .background(.tint.opacity(0.15), in: Capsule())
-                                    .foregroundStyle(.tint)
-                                    .help(L10n.tr("Added from a correction you made"))
-                            }
+                        Text(entry.replacement.isEmpty ? entry.phrase : entry.replacement)
+                            .fontWeight(.semibold)
+                        if !entry.replacement.isEmpty {
+                            Text(L10n.tr("Heard as “%@”", String(entry.phrase)))
                         }
                     }
                 }
@@ -87,7 +85,7 @@ struct VocabularyView: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .cardFormStyle()
     }
 
     private var phraseBoosterSection: some View {

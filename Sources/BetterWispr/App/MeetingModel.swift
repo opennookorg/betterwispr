@@ -53,6 +53,8 @@ final class MeetingModel {
     var message: String?
     var allMeetingsThread: [AskExchange] = []
     var voicesMessage: String?
+    /// Set by `AppModel`; nil in tests, which keeps meetings silent.
+    @ObservationIgnored var telemetry: TelemetryReporter?
     private(set) var hasMyVoice = false
     private(set) var isRecordingMyVoice = false
     private(set) var myVoiceMessage: String?
@@ -162,6 +164,7 @@ final class MeetingModel {
                 self.systemAudioIssue = self.recorder.systemAudioIssue
                 self.startedAt = Date()
                 run.phase = .recording
+                self.telemetry?.record(.meetingStarted(engine: model.engine, modelID: model.id))
                 self.startTicker(run)
                 try await provider.prepare(model: model, download: false)
                 try Task.checkCancellation()
@@ -185,6 +188,7 @@ final class MeetingModel {
         ticker?.cancel()
         let duration = Date().timeIntervalSince(startedAt)
         elapsed = duration
+        telemetry?.record(.meetingStopped(duration: duration))
         edit(id, save: false) { $0.duration = duration }
         saveNow(id)
         run.phase = .finishing

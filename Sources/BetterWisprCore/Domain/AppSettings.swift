@@ -51,9 +51,22 @@ public enum MeetingPromptPosition: String, Codable, CaseIterable, Sendable {
     case top, bottom
 }
 
-/// Where the floating capsule rests along the bottom of the screen.
-public enum CapsulePosition: String, Codable, CaseIterable, Sendable {
-    case bottomCenter, bottomLeft, bottomRight
+/// Where the floating capsule rests: along the bottom of the screen or centred on a side edge.
+public enum CapsulePlacement: String, Codable, CaseIterable, Sendable {
+    case bottomCenter, bottomLeft, bottomRight, leftEdge, rightEdge
+
+    /// Whether the capsule rests along the bottom of the screen rather than on a side edge.
+    public var restsAtBottom: Bool {
+        switch self {
+        case .bottomCenter, .bottomLeft, .bottomRight: true
+        case .leftEdge, .rightEdge: false
+        }
+    }
+}
+
+/// Where `capsulePlacement` was saved before it was named for placement.
+private enum LegacyCapsuleKey: String, CodingKey {
+    case capsulePosition
 }
 
 /// Seconds the meeting-detected prompt waits for an answer before it closes for that call.
@@ -123,6 +136,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Languages automatic detection chooses from with a Whisper model, or whose alphabet Parakeet keeps to; empty allows every language.
     public var dictationLanguages: Set<String> = []
     public var autoPaste: Bool = true
+    /// Brings back the app and window where dictation started when focus moved elsewhere before pasting.
+    public var returnToStartingWindow: Bool = true
     /// Presses Return after pasting into a recognized Claude prompt; see `ClaudePrompt`.
     public var sendToClaude: Bool = false
     /// Apps the user chose a keystroke for, posted after pasting whatever the focused field is; see `SendAfterPaste`.
@@ -139,7 +154,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var writesNumbersAsDigits: Bool = true
     public var removeFinalPeriod: Bool = false
     public var showCapsule: Bool = true
-    public var capsulePosition: CapsulePosition = .bottomCenter
+    public var capsulePlacement: CapsulePlacement = .bottomCenter
     /// Shows Parakeet's provisional words in the capsule while recording.
     public var showLiveText: Bool = true
     public var hideCapsuleWhileDictating: Bool = false
@@ -178,11 +193,24 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var launchAtLogin: Bool = false
     public var showInDock: Bool = false
     public var silenceThreshold: Float = 0.002
-    public var dictationMode: DictationMode = .hold
     public var unloadModelWhenIdle: ModelIdleUnload = .never
     /// Maximum length of a single dictation before it stops automatically so a forgotten toggle cannot run overnight.
     public var maximumRecordingDuration: DictationDurationLimit = .thirtyMinutes
+    /// Triggers that dictate while held and finish when released. Hold the trigger to speak; let go to finish.
+    public var pushToTalkTriggers: [DictationTrigger] = [.keyboard(.optionSpace)]
+    /// Triggers that start hands-free dictation with a press and finish it with the next press. The fixed double-tap
+    /// function-key trigger is always on and is not stored here.
+    public var handsFreeTriggers: [DictationTrigger] = []
+    /// The shortcut a workspace saved in the old Hold or tap mode dictated with: a quick tap keeps listening hands-free
+    /// instead of finishing. Only the upgrade writes it, so the behaviour can't be chosen as a new trigger.
+    public var tapToHandsFreeShortcut: DictationShortcut?
+    /// The single dictation shortcut workspaces saved before triggers had, kept in sync so older app versions can
+    /// still read a workspace this version saves. The app itself starts dictation through the trigger lists.
     public var shortcut: DictationShortcut = .optionSpace
+    /// The dictation mode saved the same way; see `shortcut`.
+    public var dictationMode: DictationMode = .hold
+    /// Whether the firmware microphone key is currently remapped to the dictation shortcut by a keyboard rule.
+    public var usesInternalMicrophoneKey = false
     /// Optional extra shortcut that cancels a dictation without pasting it; Escape always cancels.
     public var cancelShortcut: DictationShortcut?
     public var selectedTextShortcut: DictationShortcut?
@@ -218,11 +246,16 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Nil asks questions with the notes model.
     public var askSelection: NotesModelSelection?
     public var cleanupSelection: NotesModelSelection?
+    public var translationSelection: NotesModelSelection?
+    public var preferredTranslationLanguage = "en"
+    public var voiceTranslationCommands = false
     public var notesBuiltIn: Bool = false
     /// The newest onboarding the user finished or skipped; 0 shows it again.
     public var completedOnboardingVersion: Int = 0
     /// The onboarding page to resume after quitting midway.
     public var onboardingStep: Int = 0
+    /// Anonymous usage counts, on by default; off stops every send and clears the queue.
+    public var telemetryEnabled: Bool = true
 
     public var notesSelection: NotesModelSelection {
         get {
@@ -245,6 +278,64 @@ public struct AppSettings: Codable, Equatable, Sendable {
         }
     }
 
+    /// The keyboard shortcut that carries modifier-key behaviour such as the Esc cancel chord: the first configured
+    /// keyboard trigger, push to talk first.
+    public var primaryShortcut: DictationShortcut {
+        let keyboards = dictationKeyboardShortcuts
+        return keyboards.first ?? .optionSpace
+    }
+
+    /// The trigger hints name, so they never point at a shortcut nothing listens for. A keyboard shortcut is named
+    /// before a mouse button, which has no name on screen; the fixed double-tap of the function key is always there.
+    private var primaryTrigger: DictationTrigger? {
+        dictationKeyboardShortcuts.first.map(DictationTrigger.keyboard) ?? pushToTalkTriggers.first ?? handsFreeTriggers.first
+    }
+
+    public var primaryTriggerName: String { primaryTrigger?.displayName ?? L10n.tr("Double-tap fn") }
+
+    /// The primary trigger for VoiceOver, with the same fallback as `primaryTriggerName`.
+    public var primaryTriggerSpokenName: String { primaryTrigger?.spokenName ?? L10n.tr("Double-tap the function key") }
+
+    /// Whether hints should say Hold instead of Press for the primary trigger. Only a keyboard shortcut can be held,
+    /// so a mouse button only answers this when nothing else dictates.
+    public var primaryShortcutIsHeld: Bool {
+        let held = pushToTalkTriggers.compactMap { trigger -> DictationShortcut? in
+            if case .keyboard(let shortcut) = trigger { return shortcut }
+            return nil
+        }
+        let keyboards = dictationKeyboardShortcuts
+        guard let first = keyboards.first else { return !pushToTalkTriggers.isEmpty }
+        return held.contains { $0.overlaps(first) }
+    }
+
+    /// Whether an F5 rule is a dictation trigger, which the microphone key stands in for. A toggle workspace that
+    /// upgrades to F5 hands-free keeps the capability it had, so both lists count.
+    public var hasMicrophoneKeyTrigger: Bool { dictationTriggers.contains { $0 == .keyboard(.f5) } }
+
+    /// Every trigger that can start a dictation, in the order the dialog lists them.
+    public var dictationTriggers: [DictationTrigger] { pushToTalkTriggers + handsFreeTriggers }
+
+    /// Whether letting go of this trigger quickly keeps listening hands-free, which the Hold or tap upgrade preserves.
+    public func tapsToHandsFree(_ trigger: DictationTrigger) -> Bool {
+        guard let legacy = tapToHandsFreeShortcut, case .keyboard(let shortcut) = trigger else { return false }
+        return shortcut.overlaps(legacy)
+    }
+
+    /// Every keyboard shortcut configured for dictation, push to talk first.
+    public var dictationKeyboardShortcuts: [DictationShortcut] {
+        (pushToTalkTriggers + handsFreeTriggers).compactMap {
+            if case .keyboard(let shortcut) = $0 { return shortcut }
+            return nil
+        }
+    }
+
+    /// Refreshes the legacy single-shortcut fields from the trigger lists, so older app versions still read this
+    /// workspace: a hands-free-only setup reads as toggle, everything else as hold.
+    public mutating func syncLegacyShortcut() {
+        shortcut = primaryShortcut
+        dictationMode = pushToTalkTriggers.isEmpty && !handsFreeTriggers.isEmpty ? .toggle : .hold
+    }
+
     public var askSettings: AppSettings {
         var settings = self
         if let askSelection { settings.notesSelection = askSelection }
@@ -261,6 +352,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         if notesConnectionID == id { notesSelection = .apple }
         if askSelection == .connection(id) { askSelection = nil }
         if cleanupSelection == .connection(id) { cleanupSelection = nil }
+        if translationSelection == .connection(id) { translationSelection = nil }
     }
 
     public init() {}
@@ -311,6 +403,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         chineseScript = try container.decodeIfPresent(ChineseScript.self, forKey: .chineseScript)
         dictationLanguages = try container.decodeIfPresent(Set<String>.self, forKey: .dictationLanguages) ?? []
         autoPaste = try container.decode(Bool.self, forKey: .autoPaste)
+        returnToStartingWindow = try container.decodeIfPresent(Bool.self, forKey: .returnToStartingWindow) ?? true
         sendToClaude = try container.decodeIfPresent(Bool.self, forKey: .sendToClaude) ?? false
         sendRules = try container.decodeIfPresent([AppSendRule].self, forKey: .sendRules) ?? []
         sendDelayMilliseconds = try container.decodeIfPresent(Int.self, forKey: .sendDelayMilliseconds)
@@ -322,7 +415,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
         writesNumbersAsDigits = try container.decodeIfPresent(Bool.self, forKey: .writesNumbersAsDigits) ?? true
         removeFinalPeriod = try container.decodeIfPresent(Bool.self, forKey: .removeFinalPeriod) ?? false
         showCapsule = try container.decode(Bool.self, forKey: .showCapsule)
-        capsulePosition = (try? container.decodeIfPresent(CapsulePosition.self, forKey: .capsulePosition)) ?? .bottomCenter
+        let legacy = try decoder.container(keyedBy: LegacyCapsuleKey.self)
+        capsulePlacement = (try? container.decodeIfPresent(CapsulePlacement.self, forKey: .capsulePlacement))
+            ?? (try? legacy.decodeIfPresent(CapsulePlacement.self, forKey: .capsulePosition))
+            ?? .bottomCenter
         showLiveText = try container.decodeIfPresent(Bool.self, forKey: .showLiveText) ?? true
         hideCapsuleWhileDictating = try container.decodeIfPresent(Bool.self, forKey: .hideCapsuleWhileDictating) ?? false
         showNoSpeechNotice = try container.decodeIfPresent(Bool.self, forKey: .showNoSpeechNotice) ?? true
@@ -350,10 +446,29 @@ public struct AppSettings: Codable, Equatable, Sendable {
         launchAtLogin = try container.decode(Bool.self, forKey: .launchAtLogin)
         showInDock = try container.decodeIfPresent(Bool.self, forKey: .showInDock) ?? false
         silenceThreshold = try container.decode(Float.self, forKey: .silenceThreshold)
-        dictationMode = (try? container.decodeIfPresent(DictationMode.self, forKey: .dictationMode)) ?? .hold
         unloadModelWhenIdle = try container.decodeIfPresent(ModelIdleUnload.self, forKey: .unloadModelWhenIdle) ?? .never
         maximumRecordingDuration = (try? container.decodeIfPresent(DictationDurationLimit.self, forKey: .maximumRecordingDuration)) ?? .thirtyMinutes
+        dictationMode = (try? container.decodeIfPresent(DictationMode.self, forKey: .dictationMode)) ?? .hold
         shortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .shortcut) ?? .optionSpace
+        // Workspaces saved before dictation triggers kept one shortcut and a dictation mode: a toggle shortcut becomes
+        // hands-free, everything else becomes push to talk. A toggle on fn alone becomes push to talk, because the
+        // fixed double-tap already owns fn in hands-free and a hands-free fn trigger would never fire.
+        tapToHandsFreeShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .tapToHandsFreeShortcut)
+        if let pushToTalk = try container.decodeIfPresent([DictationTrigger].self, forKey: .pushToTalkTriggers) {
+            pushToTalkTriggers = pushToTalk
+        } else if dictationMode == .toggle, !DictationTrigger.keyboard(shortcut).isFunctionTap {
+            pushToTalkTriggers = []
+            handsFreeTriggers = [.keyboard(shortcut)]
+        } else {
+            pushToTalkTriggers = [.keyboard(shortcut)]
+            // Hold or tap, and the mode a workspace saved before there was one, kept listening hands-free on a quick
+            // tap. fn is left out, since its presses go through the double-tap tracker instead.
+            if dictationMode != .holdOnly, !DictationTrigger.keyboard(shortcut).isFunctionTap, tapToHandsFreeShortcut == nil {
+                tapToHandsFreeShortcut = shortcut
+            }
+        }
+        handsFreeTriggers = try container.decodeIfPresent([DictationTrigger].self, forKey: .handsFreeTriggers) ?? handsFreeTriggers
+        usesInternalMicrophoneKey = try container.decodeIfPresent(Bool.self, forKey: .usesInternalMicrophoneKey) ?? false
         cancelShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .cancelShortcut)
         selectedTextShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .selectedTextShortcut)
         formatShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .formatShortcut) ?? .fnControl
@@ -374,8 +489,15 @@ public struct AppSettings: Codable, Equatable, Sendable {
         summaryLanguage = try? container.decodeIfPresent(String.self, forKey: .summaryLanguage)
         askSelection = try? container.decodeIfPresent(NotesModelSelection.self, forKey: .askSelection)
         cleanupSelection = try? container.decodeIfPresent(NotesModelSelection.self, forKey: .cleanupSelection)
+        translationSelection = try? container.decodeIfPresent(NotesModelSelection.self, forKey: .translationSelection)
+        if let language = try? container.decodeIfPresent(String.self, forKey: .preferredTranslationLanguage),
+           DictationTranslator.targetLanguages.contains(language) {
+            preferredTranslationLanguage = language
+        }
+        voiceTranslationCommands = (try? container.decodeIfPresent(Bool.self, forKey: .voiceTranslationCommands)) ?? false
         notesBuiltIn = try container.decodeIfPresent(Bool.self, forKey: .notesBuiltIn) ?? false
         completedOnboardingVersion = try container.decodeIfPresent(Int.self, forKey: .completedOnboardingVersion) ?? 0
         onboardingStep = try container.decodeIfPresent(Int.self, forKey: .onboardingStep) ?? 0
+        telemetryEnabled = try container.decodeIfPresent(Bool.self, forKey: .telemetryEnabled) ?? true
     }
 }
