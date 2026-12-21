@@ -791,6 +791,9 @@ final class AppModel {
         }
     }
 
+    /// The user declined sending a dictation to a remote translator.
+    private struct TranslationDeclined: Error {}
+
     private struct MicrophoneKeyPreferenceSaveError: LocalizedError {
         let message: String
         var errorDescription: String? { message }
@@ -888,18 +891,6 @@ final class AppModel {
     /// Triggers another app owns warn through the usual status message while the rest still work.
     func applyDictationTriggers(pushToTalk: [DictationTrigger], handsFree: [DictationTrigger]) {
         guard !isBusy else { return }
-        // The microphone key is remapped only while a push-to-talk trigger is the F5 rule: losing that trigger gives
-        // the key back before anything else touches the keyboard, and the change is refused if it can't.
-        if !pushToTalk.contains(.keyboard(.f5)) {
-            if microphoneKeyRemapped || microphoneKeyRecoveryNeeded {
-                guard restoreMicrophoneKey(disabling: true) else {
-                    ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t restore the microphone key"),
-                                                  MicrophoneKeyPreferenceSaveError(message: microphoneKeyError ?? "")))
-                    return
-                }
-            }
-            settings.usesInternalMicrophoneKey = false
-        }
         let previous = (settings.pushToTalkTriggers, settings.handsFreeTriggers, settings.tapToHandsFreeShortcut)
         settings.pushToTalkTriggers = pushToTalk
         settings.handsFreeTriggers = handsFree
@@ -915,7 +906,6 @@ final class AppModel {
         if statusMessage == shortcutWarning { statusMessage = "" }
         do {
             try validateDictationTriggers()
-            registerDictationTriggers()
         } catch {
             (settings.pushToTalkTriggers, settings.handsFreeTriggers, settings.tapToHandsFreeShortcut) = previous
             settings.syncLegacyShortcut()
@@ -923,6 +913,20 @@ final class AppModel {
             ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t use the shortcut"), error))
             return
         }
+        // The microphone key is remapped only while a push-to-talk trigger is the F5 rule. Losing that trigger gives
+        // the key back before anything else touches the keyboard, and the change is refused if it can't be given back,
+        // so a rejected or dangerous change never reaches the disk.
+        if !pushToTalk.contains(.keyboard(.f5)) {
+            if (microphoneKeyRemapped || microphoneKeyRecoveryNeeded), !restoreMicrophoneKey(disabling: true) {
+                (settings.pushToTalkTriggers, settings.handsFreeTriggers, settings.tapToHandsFreeShortcut) = previous
+                settings.syncLegacyShortcut()
+                ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t restore the microphone key"),
+                                              MicrophoneKeyPreferenceSaveError(message: microphoneKeyError ?? "")))
+                return
+            }
+            settings.usesInternalMicrophoneKey = false
+        }
+        registerDictationTriggers()
         saveSettings()
     }
 
@@ -1201,6 +1205,8 @@ final class AppModel {
 
     private func startRecording(held: Bool, formatting: Bool = false, trigger: DictationTrigger? = nil) {
         guard !isBusy else { return }
+        // A trigger press must not answer the translation question on the user's behalf.
+        if case .asking(.translate) = phase { return }
         activeTrigger = trigger
         answerQuestion(false)
         cancelledRecording = nil
