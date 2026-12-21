@@ -27,15 +27,11 @@ struct AboutView: View {
             }
 
             Section {
-                Toggle(isOn: $updater.automaticallyChecksForUpdates) {
-                    Text(L10n.tr("Check for updates automatically"))
-                    Text(L10n.tr("Looks for a new release on GitHub once a day."))
-                }
-                Toggle(isOn: $updater.automaticallyDownloadsUpdates) {
-                    Text(L10n.tr("Download and install automatically"))
-                    Text(L10n.tr("New versions install the next time BetterWispr quits."))
-                }
-                .disabled(!updater.automaticallyChecksForUpdates)
+                SettingToggle(L10n.tr("Check for updates automatically"), caption: L10n.tr("Looks for a new release on GitHub once a day."),
+                              isOn: $updater.automaticallyChecksForUpdates)
+                SettingToggle(L10n.tr("Download and install automatically"), caption: L10n.tr("New versions install the next time BetterWispr quits."),
+                              isOn: $updater.automaticallyDownloadsUpdates)
+                    .disabled(!updater.automaticallyChecksForUpdates)
                 Button(L10n.tr("Check for Updates…"), action: updater.checkForUpdates)
                     .disabled(!updater.canCheckForUpdates)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -49,29 +45,17 @@ struct AboutView: View {
             }
 
             Section {
-                LabeledContent {
+                SettingRow(L10n.tr("Source code"), caption: L10n.tr("Browse the code and every release.")) {
                     Link(L10n.tr("View on GitHub"), destination: repository)
-                } label: {
-                    Text(L10n.tr("Source code"))
-                    Text(L10n.tr("Browse the code and every release."))
                 }
-                LabeledContent {
+                SettingRow(L10n.tr("Feedback"), caption: L10n.tr("Report a bug or suggest a feature.")) {
                     Link(L10n.tr("Open an Issue"), destination: repository.appending(path: "issues"))
-                } label: {
-                    Text(L10n.tr("Feedback"))
-                    Text(L10n.tr("Report a bug or suggest a feature."))
                 }
-                LabeledContent {
+                SettingRow(L10n.tr("Changelog"), caption: L10n.tr("See what changed in each release.")) {
                     Link(L10n.tr("What’s New"), destination: Self.changelog)
-                } label: {
-                    Text(L10n.tr("Changelog"))
-                    Text(L10n.tr("See what changed in each release."))
                 }
-                LabeledContent {
+                SettingRow(L10n.tr("Support"), caption: L10n.tr("Help fund BetterWispr’s development.")) {
                     Link(L10n.tr("Buy Me a Coffee"), destination: URL(string: "https://buymeacoffee.com/code_kartik")!)
-                } label: {
-                    Text(L10n.tr("Support"))
-                    Text(L10n.tr("Help fund BetterWispr’s development."))
                 }
             } header: {
                 Text(L10n.tr("Open Source"))
@@ -90,6 +74,6 @@ struct AboutView: View {
             }
         }
         .formStyle(.grouped)
-        .toggleStyle(.switch)
+        .environment(\.inSettingsForm, true)
     }
 }

@@ -24,7 +24,10 @@ struct AskPanel: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     TextField(placeholder, text: $draft)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.plain)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .cardSurface(cornerRadius: 8)
                         .onSubmit(ask)
                         .disabled(unavailable != nil)
                         .accessibilityLabel(placeholder)

@@ -5,8 +5,8 @@ import SwiftUI
 struct MeetingDetailView: View {
     let model: AppModel
     let id: UUID
-    var citation: Binding<MeetingLine?> = .constant(nil)
-    @State private var tab = Tab.transcript
+    let citation: Binding<MeetingLine?>
+    @State private var tab: Tab
     @State private var asking: AskQuestion?
     @State private var citedID: UUID?
     @State private var transcriptQuery = ""
@@ -29,6 +29,17 @@ struct MeetingDetailView: View {
         }
     }
 
+    init(model: AppModel, id: UUID, citation: Binding<MeetingLine?> = .constant(nil)) {
+        self.model = model
+        self.id = id
+        self.citation = citation
+        if let line = citation.wrappedValue, line.meetingID == id {
+            _tab = State(initialValue: line.segmentID == nil ? .thoughts : .transcript)
+        } else {
+            _tab = State(initialValue: model.meetings.isActive(id) || model.meetings.meeting(id)?.summary == nil ? .transcript : .summary)
+        }
+    }
+
     var body: some View {
         if let meeting = meetings.meeting(id) {
             VStack(spacing: 0) {
@@ -36,9 +47,9 @@ struct MeetingDetailView: View {
                     header(meeting)
                     tabs
                 }
-                .padding(.horizontal, 32)
+                .padding(.horizontal, 28)
                 .padding(.top, 26)
-                .frame(maxWidth: 820, alignment: .leading)
+                .frame(maxWidth: 760, alignment: .leading)
                 .frame(maxWidth: .infinity)
                 Divider()
                 ScrollViewReader { proxy in
@@ -54,9 +65,9 @@ struct MeetingDetailView: View {
                                          asking: $asking, onCite: show)
                             }
                         }
-                        .padding(.horizontal, 32)
+                        .padding(.horizontal, 28)
                         .padding(.vertical, 24)
-                        .frame(maxWidth: 820, alignment: .leading)
+                        .frame(maxWidth: 760, alignment: .leading)
                         .frame(maxWidth: .infinity)
                     }
                     .mask {
@@ -73,7 +84,7 @@ struct MeetingDetailView: View {
                         guard let citedID else { return }
                         try? await Task.sleep(for: .milliseconds(50))
                         guard !Task.isCancelled else { return }
-                        withAnimation(reduceMotion ? nil : .ui) { proxy.scrollTo(citedID, anchor: .center) }
+                        withAnimation(.ui) { proxy.scrollTo(citedID, anchor: .center) }
                     }
                 }
                 footer(meeting)
@@ -82,8 +93,6 @@ struct MeetingDetailView: View {
                 if let line = citation.wrappedValue, line.meetingID == id {
                     show(line)
                     citation.wrappedValue = nil
-                } else {
-                    tab = meetings.isActive(id) || meeting.summary == nil ? .transcript : .summary
                 }
             }
             .onChange(of: meeting.summary?.generatedAt) { if meeting.summary != nil, tab != .ask { tab = .summary } }
@@ -139,7 +148,7 @@ struct MeetingDetailView: View {
                 .accessibilityAddTraits(tab == item ? .isSelected : [])
             }
         }
-        .animation(reduceMotion ? nil : .ui, value: tab)
+        .animation(.ui, value: tab)
     }
 
     private func footer(_ meeting: Meeting) -> some View {
@@ -220,7 +229,7 @@ struct MeetingDetailView: View {
         .padding(.horizontal, 16)
         .padding(.top, 4)
         .padding(.bottom, 14)
-        .animation(reduceMotion ? nil : .ui, value: run?.phase)
+        .animation(.ui, value: run?.phase)
     }
 
     private func controlBar(@ViewBuilder _ content: () -> some View) -> some View {
@@ -228,8 +237,7 @@ struct MeetingDetailView: View {
             .padding(.leading, 14)
             .padding(.trailing, 8)
             .frame(minHeight: 48)
-            .background(.cardFill, in: .rect(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.cardStroke))
+            .cardSurface()
             .shadow(color: .black.opacity(0.06), radius: 10, y: 3)
             .accessibilityElement(children: .contain)
     }
@@ -396,24 +404,23 @@ struct MeetingDetailView: View {
             : MeetingNotesError.nothingToSummarize.localizedDescription
         case .unavailable(let reason): reason
         }
-        return VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.tr("Bring it all together")).font(.system(size: 24, design: .serif))
-            Text(L10n.tr("%@ turns your transcript and thoughts into a summary, key points, decisions, and action items.", String(meetings.notesSettings.localizedNotesModelName)))
-                .foregroundStyle(.secondary)
-            NotesModelPicker(model: model)
-                .pickerStyle(.menu)
-                .fixedSize()
-                .disabled(!meetings.runs.isEmpty)
-            Button { meetings.generateNotes(id) } label: {
-                Label(L10n.tr("Generate summary"), systemImage: "sparkles")
+        return Card(padding: 20) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L10n.tr("Bring it all together")).font(.system(size: 24, design: .serif))
+                Text(L10n.tr("%@ turns your transcript and thoughts into a summary, key points, decisions, and action items.", String(meetings.notesSettings.localizedNotesModelName)))
+                    .foregroundStyle(.secondary)
+                NotesModelPicker(model: model)
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .disabled(!meetings.runs.isEmpty)
+                Button { meetings.generateNotes(id) } label: {
+                    Label(L10n.tr("Generate summary"), systemImage: "sparkles")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(unavailable != nil || isActive)
+                if let unavailable { Text(unavailable).font(.callout).foregroundStyle(.secondary) }
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(unavailable != nil || isActive)
-            if let unavailable { Text(unavailable).font(.callout).foregroundStyle(.secondary) }
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
     }
 
     @ViewBuilder private func transcript(_ meeting: Meeting) -> some View {
@@ -437,8 +444,7 @@ struct MeetingDetailView: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             if showsSearch {
-                TextField(L10n.tr("Find in transcript"), text: $transcriptQuery)
-                    .textFieldStyle(.roundedBorder)
+                PageSearchField(prompt: L10n.tr("Find in transcript"), text: $transcriptQuery)
             }
             if !meeting.participants.isEmpty { speakers(meeting) }
             speakerDetectionOffer(meeting)
@@ -507,7 +513,7 @@ struct MeetingDetailView: View {
     }
 
     private func speakers(_ meeting: Meeting) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), alignment: .leading)], alignment: .leading, spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), alignment: .leading)], alignment: .leading, spacing: 8) {
             ForEach(meeting.participants, id: \.self) { number in
                 HStack(spacing: 6) {
                     Circle().fill(voiceColor(number)).frame(width: 6, height: 6)
@@ -618,17 +624,13 @@ struct MeetingDetailView: View {
                         .buttonStyle(.borderless)
                     }
                 }
-                if let installation {
-                    if installing { ProgressView(value: installation.progress) }
-                    Text(installation.failure.map { L10n.tr("Download stopped: %@", String($0)) } ?? installation.progressLabel)
-                        .font(.caption)
-                        .foregroundStyle(installing ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
-                }
+                if let installation { InstallationStatus(installation: installation) }
             }
             .font(.callout)
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+            .cardSurface()
+            .animation(.ui, value: installation?.id)
         }
     }
 
@@ -733,7 +735,8 @@ struct SegmentRow<SpeakerChoices: View>: View {
                         .accessibilityHidden(true)
                     if canChangeSpeaker {
                         Menu(content: speakerChoices) { Text(label).fontWeight(.semibold) }
-                            .menuStyle(.borderlessButton)
+                            .menuStyle(.button)
+                            .buttonStyle(.plain)
                             .fixedSize()
                             .help(L10n.tr("Change who said this"))
                             .accessibilityLabel(L10n.tr("Speaker"))

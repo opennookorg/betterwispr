@@ -13,6 +13,8 @@ struct ModelsView: View {
     @State private var subscriptionSignedIn = false
     @State private var appleSpeechAvailable = true
 
+    private static let onDeviceInfo = L10n.tr("These models process audio on your Mac. Parakeet, Whisper and Cohere need an internet connection only for installation. Parakeet sizes include the 100 MB phrase booster, which downloads once and is shared.")
+
     private var onDeviceModels: [SpeechModel] { SpeechModel.catalog }
     private var downloadedModels: [SpeechModel] { onDeviceModels.filter { model.isModelInstalled($0) && $0.id != model.selectedModel.id } }
     private var availableModels: [SpeechModel] { onDeviceModels.filter { !model.isModelInstalled($0) } }
@@ -23,12 +25,14 @@ struct ModelsView: View {
                 currentModel
             }
 
-            Section {
-                ForEach(downloadedModels) { speechModel in
-                    modelRow(speechModel)
+            if !downloadedModels.isEmpty {
+                Section {
+                    ForEach(downloadedModels) { speechModel in
+                        modelRow(speechModel)
+                    }
+                } header: {
+                    sectionHeader(L10n.tr("Downloaded"), info: Self.onDeviceInfo)
                 }
-            } header: {
-                sectionHeader(L10n.tr("Downloaded"), info: L10n.tr("These models process audio on your Mac. Parakeet, Whisper and Cohere need an internet connection only for installation. Parakeet sizes include the 100 MB phrase booster, which downloads once and is shared."))
             }
 
             if !availableModels.isEmpty {
@@ -37,7 +41,7 @@ struct ModelsView: View {
                         modelRow(speechModel)
                     }
                 } header: {
-                    sectionHeader(L10n.tr("Available to download"))
+                    sectionHeader(L10n.tr("Available to download"), info: downloadedModels.isEmpty ? Self.onDeviceInfo : nil)
                 }
             }
 
@@ -129,6 +133,9 @@ struct ModelsView: View {
         }
         .cardFormStyle()
         .environment(\.inSettingsForm, true)
+        .animation(.ui, value: model.installation?.id)
+        .animation(.ui, value: model.installation?.failure)
+        .animation(.ui, value: downloadedModels.map(\.id))
         .task { subscriptionSignedIn = CodexSpeechProvider.isSignedIn }
         .task(id: model.settings.language) { appleSpeechAvailable = model.appleSpeechAvailable }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -148,17 +155,11 @@ struct ModelsView: View {
         let speechModel = model.selectedModel
         let location = speechModel.processingLocation
         return HStack(alignment: .center, spacing: 18) {
-            Image(systemName: symbol(for: speechModel.engine))
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 58, height: 58)
-                .background(tint(for: speechModel.engine).gradient, in: Circle())
-                .shadow(color: tint(for: speechModel.engine).opacity(0.3), radius: 8, y: 3)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 5) {
+            HeroBadge(symbol: symbol(for: speechModel.engine), color: tint(for: speechModel.engine))
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Text(speechModel.localizedName)
-                        .font(.system(size: 19, weight: .semibold))
+                        .font(.heroTitle)
                     if model.isModelInstalled(speechModel) {
                         TagChip(title: L10n.tr("Active"), color: .green)
                     } else {
@@ -183,7 +184,8 @@ struct ModelsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 8)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 10)
     }
 
     @ViewBuilder private var builtInModelRow: some View {
@@ -206,7 +208,7 @@ struct ModelsView: View {
             }
         }
         if let installation {
-            installationStatus(installation, installing: installing)
+            InstallationStatus(installation: installation)
         }
     }
 
@@ -260,17 +262,8 @@ struct ModelsView: View {
                 }
             }
             if let installation {
-                installationStatus(installation, installing: installing)
+                InstallationStatus(installation: installation)
             }
-        }
-    }
-
-    @ViewBuilder private func installationStatus(_ installation: ModelInstallation, installing: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if installing { ProgressView(value: installation.progress) }
-            Text(installation.failure.map { L10n.tr("Download stopped: %@", String($0)) } ?? installation.progressLabel)
-                .font(.caption)
-                .foregroundStyle(installing ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
         }
     }
 
@@ -336,7 +329,7 @@ struct ModelsView: View {
                         .foregroundStyle(.orange)
                 }
                 if let installation {
-                    installationStatus(installation, installing: installing)
+                    InstallationStatus(installation: installation)
                         .padding(.top, 4)
                 }
             }

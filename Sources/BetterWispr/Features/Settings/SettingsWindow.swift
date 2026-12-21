@@ -77,8 +77,6 @@ private struct SettingsPage: View {
                 .padding(.top, 12)
                 .padding(.bottom, 10)
                 .frame(maxWidth: .infinity)
-                .background(.bar)
-                .overlay(alignment: .bottom) { Divider() }
             if searching {
                 SettingsSearchResults(query: query, open: open)
             } else {
@@ -258,7 +256,7 @@ struct SettingsEntry: Identifiable {
             SettingsEntry(id: "digits", tab: .output, section: insert, title: L10n.tr("Write numbers as digits"), detail: L10n.tr("“Two PRs for the ticket sixty-seven” becomes “2 PRs for the ticket 67”, in any language. Turn off to keep numbers as spoken words.")),
             SettingsEntry(id: "sendToClaude", tab: .output, section: send, title: L10n.tr("Send to Claude"), detail: L10n.tr("Press Return after pasting into Claude Desktop, or into Claude Code in the VS Code panel, Terminal or iTerm2. Elsewhere, text is only pasted. Hold Shift to paste only. Return also answers a Claude Code question, such as a permission prompt.")),
             SettingsEntry(id: "sendDelay", tab: .output, section: send, title: L10n.tr("Wait before sending"), detail: L10n.tr("The capsule counts down before the send key. Dictate again during it to add more, and the next dictation sends both, or click Don’t send."), revealedBy: "sendToClaude"),
-            SettingsEntry(id: "sendKeys", tab: .output, section: sendKeys, title: sendKeys, detail: L10n.tr("Add App…")),
+            SettingsEntry(id: "sendKeys", tab: .output, section: sendKeys, title: sendKeys, detail: L10n.tr("Add App")),
 
             SettingsEntry(id: "showCapsule", tab: .feedback, section: capsule, title: L10n.tr("Floating recording capsule"), detail: L10n.tr("A small voice control at the edge of your screen.")),
             SettingsEntry(id: "capsulePosition", tab: .feedback, section: capsule, title: L10n.tr("Capsule position"), detail: L10n.tr("Where the capsule rests: along the bottom or on the side of your screen. You can also right-click the capsule to move or hide it.")),

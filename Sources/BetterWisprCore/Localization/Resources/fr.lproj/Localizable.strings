@@ -47,7 +47,7 @@
 "%@ tone" = "ton %@";
 "%@ took too long to respond. Try again; your meeting is still saved." = "%@ a mis trop de temps à répondre. Réessayez ; votre réunion reste enregistrée.";
 "%@ turns your transcript and thoughts into a summary, key points, decisions, and action items." = "%@ transforme la transcription et vos notes en résumé, points clés, décisions et actions à mener.";
-"%@ vs %@" = "%@ par rapport à %@";
+"%@ vs %@" = "%@ vs %@";
 "%@ · Subscription" = "%@ · Abonnement";
 "%@, %@" = "%@, %@";
 "%@, waiting for keys" = "%@, en attente des touches";
@@ -94,8 +94,7 @@
 "Add App" = "Ajouter une app";
 "Add Mode" = "Ajouter un mode";
 "Add Mode…" = "Ajouter un mode…";
-"Add Word" = "Ajouter un mot";
-"Add a Word" = "Ajouter un mot";
+"Add a word" = "Ajouter un mot";
 "Add a name that often gets misspelled, a technical term or a phrase you use every day." = "Ajoutez un nom souvent mal orthographié, un terme technique ou une expression du quotidien.";
 "Add a shortcut" = "Ajouter un raccourci";
 "Add a space after pasting" = "Ajouter une espace après le collage";
@@ -117,7 +116,7 @@
 "After you speak" = "Après avoir parlé";
 "All languages" = "Toutes les langues";
 "All notes" = "Toutes les notes";
-"All time" = "Depuis le début";
+"All time" = "Tout";
 "All transcripts" = "Toutes les transcriptions";
 "Allow" = "Autoriser";
 "Allow Accessibility" = "Autoriser l’accessibilité";
@@ -483,7 +482,7 @@
 "Include your latest thoughts in the summary." = "Inclure vos dernières notes dans le résumé.";
 "Input sensitivity" = "Sensibilité d’entrée";
 "Insights" = "Statistiques";
-"Insights are built from saved dictations. Turn on Save history in Settings to see them." = "Les statistiques reposent sur les dictées enregistrées. Activez l’enregistrement de l’historique dans les Réglages pour les consulter.";
+"Insights are built from saved dictations. Turn on Save dictation history in Settings to see them." = "Les statistiques reposent sur les dictées enregistrées. Activez Enregistrer l’historique des dictées dans les Réglages pour les consulter.";
 "Install %@ and sign in from Terminal with %@, then try again." = "Installez %@ et connectez-vous depuis Terminal avec %@, puis réessayez.";
 "Install %@, then sign in with %@ in Terminal." = "Installez %@, puis connectez-vous avec %@ dans Terminal.";
 "Install BetterWispr %@…" = "Installer BetterWispr %@…";
@@ -603,7 +602,6 @@
 "No Dictations" = "Aucune dictée";
 "No Insights Yet" = "Pas encore de statistiques";
 "No caps, fewer commas and no final period." = "Sans majuscules, moins de virgules et aucun point final.";
-"No dictations in this period" = "Aucune dictée sur cette période";
 "No dictations in this period." = "Aucune dictée sur cette période.";
 "No filter" = "Aucun filtre";
 "No matching notes" = "Aucune note correspondante";
@@ -616,7 +614,7 @@
 "No speech was found in “%@”." = "Aucune parole détectée dans « %@ ».";
 "No transcript yet" = "Pas encore de transcription";
 "None" = "Aucun";
-"None in %@" = "Valeur nulle pour %@";
+"None in %@" = "Rien sur %@";
 "Not done" = "Non terminé";
 "Not downloaded yet" = "Pas encore téléchargé";
 "Not now" = "Plus tard";
@@ -658,7 +656,7 @@
 "OpenAI-compatible chat completions" = "API Chat Completions compatible OpenAI";
 "Opens settings" = "Ouvre les réglages";
 "Option" = "Option";
-"Optional, e.g. BetterWispr" = "Facultatif, par exemple BetterWispr";
+"Optional, e.g. BetterWispr" = "Facultatif : BetterWispr";
 "Optional. Tells the voices in your meetings apart, on this Mac." = "Facultatif. Distingue les voix de vos réunions, sur ce Mac.";
 "Optional. Turns on Use Calendar for meeting notes." = "Facultatif. Active Utiliser Calendrier pour les notes de réunion.";
 "Optional. Without it, text is copied to your clipboard." = "Facultatif. Sans cette autorisation, le texte est copié dans le presse-papiers.";
@@ -764,7 +762,7 @@
 "Return to starting window" = "Revenir à la fenêtre de départ";
 "Run in Terminal." = "À exécuter dans Terminal.";
 "Runs on this Mac" = "S’exécute sur ce Mac";
-"Same as %@" = "Identique à %@";
+"Same as %@" = "Comme %@";
 "Same as app" = "Comme l’app";
 "Same as default (%@)" = "Comme le réglage par défaut (%@)";
 "Same as default (Off)" = "Comme le réglage par défaut (Désactivé)";
@@ -1067,7 +1065,7 @@
 "Writing summary… part %@ of %@" = "Rédaction du résumé… partie %@ sur %@";
 "Yesterday, %@" = "Hier, %@";
 "Your Keep history setting removes them from this Mac. Meetings and transcribed files stay." = "Le réglage Conserver l’historique les supprime de ce Mac. Les réunions et les fichiers transcrits sont conservés.";
-"Your Vocabulary" = "Votre Vocabulaire";
+"Your vocabulary" = "Votre vocabulaire";
 "Your current note appears here." = "Votre note en cours apparaît ici.";
 "Your microphone is Me. People in the room with you stay part of Me unless speaker detection tells them apart." = "Votre microphone correspond à « Moi ». Les personnes dans la pièce avec vous font partie de « Moi », sauf si la détection des intervenants les distingue.";
 "Your original words are never lost. In History, open Original transcription and choose Use Original." = "Vos mots d’origine ne sont jamais perdus. Dans l’Historique, ouvrez Transcription d’origine et choisissez Utiliser l’original.";
@@ -1080,7 +1078,7 @@
 "Your words will appear where you were typing." = "Votre texte apparaîtra à l’endroit où vous écriviez.";
 "You’re using %@. Parakeet Ultra is recommended." = "Vous utilisez %@. Parakeet Ultra est recommandé.";
 "avg %@" = "moy. %@";
-"better whisper" = "Exemple en anglais : better whisper";
+"better whisper" = "ex. better whisper";
 "beyond the latest 100" = "au-delà des 100 dernières";
 "casual mode" = "mode décontracté";
 "create the system audio device" = "créer le périphérique audio système";
@@ -1134,7 +1132,6 @@
 "Send keys" = "Touches d’envoi";
 "Send in %@" = "Envoyer dans %@";
 "Stop sending in this app" = "Ne plus envoyer dans cette app";
-"Add App…" = "Ajouter une app…";
 "BetterWispr presses the key you record after pasting into these apps, so a dictation submits instead of sitting in the field. Lists apps that are open or that you dictated into recently. Unlike Send to Claude, a send key fires wherever you are in the app, so pick one that can’t do damage in the app’s other fields, and hold Shift while dictating to paste only. Terminal and iTerm2 aren’t listed, because a key there could run a shell command; Send to Claude covers Claude Code in them. Needs Accessibility." = "BetterWispr appuie sur la touche que vous enregistrez après avoir collé le texte dans ces apps, pour envoyer la dictée au lieu de la laisser dans le champ. La liste comprend les apps ouvertes et celles dans lesquelles vous avez dicté récemment. Contrairement à Envoyer à Claude, une touche d’envoi agit partout dans l’app : choisissez une touche sans risque dans ses autres champs et maintenez Maj pendant la dictée pour coller uniquement. Terminal et iTerm2 ne figurent pas dans la liste, car une touche pourrait y exécuter une commande shell ; Envoyer à Claude prend en charge Claude Code dans ces apps. Nécessite l’accès à Accessibilité.";
 "%@ Press another key, or Esc to cancel." = "%@ Appuyez sur une autre touche, ou sur Échap pour annuler.";
 "Nothing is pressed here, because a key could run a shell command. Send to Claude covers Claude Code here." = "Aucune touche n’est pressée ici, car elle pourrait exécuter une commande shell. Envoyer à Claude prend en charge Claude Code ici.";

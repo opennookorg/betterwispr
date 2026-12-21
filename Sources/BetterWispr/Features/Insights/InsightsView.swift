@@ -44,7 +44,7 @@ struct InsightsView: View {
                         systemImage: "chart.bar",
                         description: Text(savesHistory
                             ? L10n.tr("Dictate a few times and your pace, time saved and top apps appear here.")
-                            : L10n.tr("Insights are built from saved dictations. Turn on Save history in Settings to see them."))
+                            : L10n.tr("Insights are built from saved dictations. Turn on Save dictation history in Settings to see them."))
                     )
                 }
         } else {
@@ -53,38 +53,26 @@ struct InsightsView: View {
     }
 
     private func content(_ insights: UsageInsights) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header(insights)
-                if !savesHistory {
-                    Label(L10n.tr("History is off, so new dictations are not counted."), systemImage: "info.circle")
-                        .foregroundStyle(.secondary)
-                }
-                MetricTiles(insights: insights)
-                ActivityCard(insights: insights)
-                row {
-                    TopAppsCard(insights: insights)
-                    TimeOfDayCard(insights: insights)
-                }
-                row {
-                    CleanupCard(insights: insights)
-                    StreakCard(insights: insights)
-                }
+        PageColumn(spacing: 16) {
+            header(insights)
+                .onGeometryChange(for: Bool.self) { $0.size.width >= 640 } action: { isWide = $0 }
+            if !savesHistory {
+                Label(L10n.tr("History is off, so new dictations are not counted."), systemImage: "info.circle")
+                    .foregroundStyle(.secondary)
             }
-            .onGeometryChange(for: Bool.self) { $0.size.width >= 640 } action: { isWide = $0 }
-            .padding(24)
-            .frame(maxWidth: 960, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .animation(.ui, value: period)
+            MetricTiles(insights: insights)
+            ActivityCard(insights: insights)
+            row {
+                TopAppsCard(insights: insights)
+                TimeOfDayCard(insights: insights)
+            }
+            row {
+                CleanupCard(insights: insights)
+                StreakCard(insights: insights)
+            }
         }
+        .animation(.ui, value: period)
         .defaultScrollAnchor(.top)
-        .toolbar {
-            ToolbarItem {
-                ShareLink(item: shareText(insights)) {
-                    Label(L10n.tr("Share Insights"), systemImage: "square.and.arrow.up")
-                }
-            }
-        }
     }
 
     private func header(_ insights: UsageInsights) -> some View {
@@ -92,6 +80,8 @@ struct InsightsView: View {
             Text((insights.start..<Date.now).formatted(.interval.month(.abbreviated).day().year()))
                 .font(.title3.weight(.semibold))
                 .contentTransition(.opacity)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Spacer(minLength: 12)
             Picker(L10n.tr("Period"), selection: $period) {
                 ForEach(InsightsPeriod.allCases) { Text($0.title).tag($0) }
@@ -99,6 +89,11 @@ struct InsightsView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
+            ShareLink(item: shareText(insights)) {
+                Label(L10n.tr("Share Insights"), systemImage: "square.and.arrow.up")
+            }
+            .labelStyle(.iconOnly)
+            .help(L10n.tr("Share Insights"))
         }
     }
 
@@ -144,6 +139,7 @@ private struct BigFigure: View {
             Text(value)
                 .font(.system(size: 26, weight: .semibold))
                 .tracking(-0.4)
+                .monospacedDigit()
                 .contentTransition(.numericText())
             Text(caption).foregroundStyle(.secondary)
         }
@@ -217,6 +213,7 @@ private struct MetricTile: View {
                     Text(value)
                         .font(.system(size: 26, weight: .semibold))
                         .tracking(-0.4)
+                        .monospacedDigit()
                         .contentTransition(.numericText())
                     if let unit { Text(unit).foregroundStyle(.secondary) }
                 }
@@ -224,7 +221,8 @@ private struct MetricTile: View {
                 .minimumScaleFactor(0.7)
                 change
                     .font(.callout)
-                    .lineLimit(1)
+                    .monospacedDigit()
+                    .lineLimit(2, reservesSpace: true)
             }
         }
         .help(help ?? "")
@@ -237,7 +235,7 @@ private struct MetricTile: View {
             if abs(delta) < 0.005 {
                 Text(L10n.tr("Same as %@", String(comparison))).foregroundStyle(.secondary)
             } else {
-                HStack(spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Image(systemName: delta > 0 ? "arrow.up.right" : "arrow.down.right")
                         .font(.caption.weight(.bold))
                     Text(L10n.tr("%@ vs %@", String(abs(delta).formatted(.percent.precision(.fractionLength(0)))), String(comparison)))
@@ -262,7 +260,7 @@ private struct ActivityCard: View {
         let busiest = buckets.max { $0.words < $1.words }
         let selected = selection.flatMap { date in buckets.last { $0.start <= date } }
         let step = buckets.count <= 12 ? 1 : Int((Double(buckets.count) / 6).rounded(.up))
-        Card(padding: 18) {
+        Card {
             VStack(alignment: .leading, spacing: 14) {
                 CardTitle(title: L10n.tr("Words per %@", String(unitName))) {
                     if let selected {
@@ -286,11 +284,6 @@ private struct ActivityCard: View {
                         RuleMark(y: .value(L10n.tr("Average"), average))
                             .foregroundStyle(Color.secondary.opacity(0.6))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                            .annotation(position: .top, alignment: .leading, spacing: 2) {
-                                Text(L10n.tr("avg %@", String(Int(average.rounded()).formatted())))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
                     }
                 }
                 .chartXSelection(value: $selection)
@@ -304,11 +297,14 @@ private struct ActivityCard: View {
                         AxisGridLine()
                         AxisValueLabel()
                     }
+                    AxisMarks(position: .trailing, values: average > 0 ? [average] : []) { _ in
+                        AxisValueLabel { Text(L10n.tr("avg %@", String(Int(average.rounded()).formatted()))) }
+                    }
                 }
                 .frame(height: 180)
                 .overlay {
                     if insights.current.dictations == 0 {
-                        Text(L10n.tr("No dictations in this period")).foregroundStyle(.secondary)
+                        Text(L10n.tr("No dictations in this period.")).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -347,7 +343,7 @@ private struct TopAppsCard: View {
         let total = Double(max(insights.apps.reduce(0) { $0 + $1.words }, 1))
         let others = insights.apps.dropFirst(4)
         let otherWords = others.reduce(0) { $0 + $1.words }
-        Card(padding: 18) {
+        Card {
             VStack(alignment: .leading, spacing: 12) {
                 CardTitle(title: L10n.tr("Top apps")) {
                     if !insights.apps.isEmpty { Text(L10n.tr("%ld apps", insights.apps.count)) }
@@ -380,16 +376,15 @@ private struct AppRow: View {
     let words: Int
     let share: Double
     var fallbackName: String?
-    @State private var app: (name: String, icon: NSImage)?
 
-    private var name: String { app?.name ?? fallbackName ?? bundleID ?? "" }
+    private var name: String { AppIconCache.name(for: bundleID) ?? fallbackName ?? bundleID ?? "" }
     private var percent: String { share.formatted(.percent.precision(.fractionLength(0))) }
 
     var body: some View {
         HStack(spacing: 10) {
             Group {
-                if let app {
-                    Image(nsImage: app.icon).resizable()
+                if let icon = AppIconCache.icon(for: bundleID) {
+                    Image(nsImage: icon).resizable()
                 } else {
                     Image(systemName: bundleID == nil ? "square.grid.2x2" : "app.dashed")
                         .font(.caption.weight(.semibold))
@@ -422,11 +417,6 @@ private struct AppRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.tr("%@, %ld words, %@", name, words, percent))
-        .task(id: bundleID) {
-            guard let bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
-            app = (FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""),
-                   NSWorkspace.shared.icon(forFile: url.path))
-        }
     }
 }
 
@@ -463,7 +453,7 @@ private struct TimeOfDayCard: View {
         let total = hours.reduce(0, +)
         let peak = hours.indices.max { hours[$0] < hours[$1] } ?? 0
         let part = DayPart.allCases.max { $0.words(hours) < $1.words(hours) } ?? .morning
-        Card(padding: 18) {
+        Card {
             VStack(alignment: .leading, spacing: 12) {
                 CardTitle(title: L10n.tr("When you dictate")) {
                     if total > 0 { Text(L10n.tr("Peak around %@", String(hour(peak).formatted(.dateTime.hour())))) }
@@ -508,7 +498,7 @@ private struct CleanupCard: View {
 
     var body: some View {
         let share = Double(insights.wordsCleaned) / Double(max(insights.spokenWords, 1))
-        Card(padding: 18) {
+        Card {
             VStack(alignment: .leading, spacing: 12) {
                 CardTitle(title: L10n.tr("Cleanup")) { EmptyView() }
                 VStack(alignment: .leading, spacing: 2) {
@@ -570,7 +560,7 @@ private struct StreakCard: View {
         let today = calendar.startOfDay(for: .now)
         let week = (0..<7).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
         let streak = insights.currentStreak
-        Card(padding: 18) {
+        Card {
             VStack(alignment: .leading, spacing: 12) {
                 CardTitle(title: L10n.tr("Streak")) {
                     Text(L10n.tr("Longest: %ld days", insights.longestStreak))

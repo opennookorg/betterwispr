@@ -11,8 +11,8 @@ struct MeetingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            banner(\.message, dismissal: L10n.tr("Dismiss meeting message"))
-            banner(\.voicesMessage, dismissal: L10n.tr("Dismiss remembered voices message"))
+            MessageBanner(message: Bindable(meetings).message, dismissal: L10n.tr("Dismiss meeting message"))
+            MessageBanner(message: Bindable(meetings).voicesMessage, dismissal: L10n.tr("Dismiss remembered voices message"))
             if let meeting = meetings.selectedID.flatMap(meetings.meeting) {
                 noteBar(meeting)
                 MeetingDetailView(model: model, id: meeting.id, citation: $citation).id(meeting.id)
@@ -20,6 +20,7 @@ struct MeetingsView: View {
                 NotesHome(model: model, onDelete: { meetingToDelete = $0 }, asking: $asking, onCite: cite)
             }
         }
+        .animation(.ui, value: [meetings.message, meetings.voicesMessage])
         .background(.pageFill)
         .answering($asking, in: .allMeetings, model: model)
         .alert(L10n.tr("Delete this meeting?"), isPresented: Binding(
@@ -35,22 +36,6 @@ struct MeetingsView: View {
             Text(meetings.remembersVoices
                 ? L10n.tr("This removes the meeting, its notes and transcript from this Mac and forgets the voices named in it. It cannot be undone.")
                 : L10n.tr("This removes the meeting, its notes and transcript from this Mac. It cannot be undone."))
-        }
-    }
-
-    @ViewBuilder private func banner(_ field: ReferenceWritableKeyPath<MeetingModel, String?>, dismissal: String) -> some View {
-        if let message = meetings[keyPath: field] {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                Text(message).textSelection(.enabled)
-                Spacer(minLength: 0)
-                Button { meetings[keyPath: field] = nil } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(dismissal)
-            }
-            .font(.callout)
-            .padding(12)
-            .background(.orange.opacity(0.1))
         }
     }
 
@@ -130,7 +115,7 @@ private struct NotesHome: View {
     }
 
     var body: some View {
-        PageColumn(spacing: 24) {
+        PageColumn {
             hero
             if !meetings.meetings.isEmpty {
                 PageSearchField(prompt: L10n.tr("Search notes"), text: $query)
@@ -145,7 +130,7 @@ private struct NotesHome: View {
                 .padding(.horizontal, 4)
             } else {
                 ForEach(MeetingSection.group(filtered), id: \.title) { section in
-                    VStack(alignment: .leading, spacing: 7) {
+                    VStack(alignment: .leading, spacing: 8) {
                         SectionHeader(section.title)
                         GroupCard {
                             ForEach(Array(section.meetings.enumerated()), id: \.element.id) { index, meeting in
@@ -157,62 +142,62 @@ private struct NotesHome: View {
                 }
             }
         }
+        .animation(.ui, value: meetings.meetings.map(\.id))
+        .animation(.ui, value: meetings.capturingID)
+        .animation(.ui, value: asking?.id)
     }
 
     /// The meeting being recorded, or an invitation to start one, with the notetaker's controls.
     private var hero: some View {
         let capturing = meetings.capturingID.flatMap(meetings.meeting)
-        return HStack(alignment: .center, spacing: 18) {
-            Image(systemName: capturing == nil ? "note.text" : "waveform")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(.white)
-                .symbolEffect(.variableColor.iterative, isActive: capturing != nil)
-                .frame(width: 58, height: 58)
-                .background(Color.red.gradient, in: Circle())
-                .shadow(color: .red.opacity(0.28), radius: 8, y: 3)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                if let capturing {
-                    Button { meetings.selectedID = capturing.id } label: {
-                        Text(capturing.localizedDisplayTitle)
-                            .font(.system(size: 19, weight: .semibold))
-                            .multilineTextAlignment(.leading)
-                    }
-                    .buttonStyle(.plain)
-                    .help(L10n.tr("Open note"))
-                    HStack(spacing: 8) {
-                        Circle().fill(.red).frame(width: 7, height: 7).accessibilityHidden(true)
-                        Text(L10n.tr("Recording · %@", String(durationLabel(meetings.elapsed)))).monospacedDigit()
-                        Button(L10n.tr("Open beside your call")) { model.onShowNotetaker?(capturing.id) }
-                            .buttonStyle(.link)
-                    }
-                    .foregroundStyle(.secondary)
-                } else {
-                    Text(L10n.tr("Be in the conversation."))
-                        .font(.system(size: 19, weight: .semibold))
-                    Text(L10n.tr("Keep your thoughts, follow the transcript, and leave with a summary."))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        return HeroCard(stroke: capturing != nil ? .red.opacity(0.35) : .cardStroke) {
+            HeroBadge(symbol: capturing == nil ? "note.text" : "waveform", color: .red, isActive: capturing != nil)
+        } content: {
+            ZStack(alignment: .leading) {
+                invitation.opacity(capturing == nil ? 1 : 0).accessibilityHidden(capturing != nil)
+                if let capturing { recording(capturing).transition(.opacity) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        } actions: {
             NotetakerSettings(model: model)
             Button {
                 if capturing != nil { meetings.stop() } else { model.startNotetaker() }
             } label: {
-                Label(capturing != nil ? L10n.tr("Stop Notetaker") : L10n.tr("Start Notetaker"),
-                      systemImage: capturing != nil ? "stop.fill" : "record.circle")
+                SteadyLabel(states: [(L10n.tr("Start Notetaker"), "record.circle"), (L10n.tr("Stop Notetaker"), "stop.fill")], current: capturing == nil ? 0 : 1)
             }
             .buttonStyle(.borderedProminent)
             .tint(.red)
             .controlSize(.large)
-            .fixedSize()
             .disabled(capturing == nil && model.isBusy)
         }
-        .padding(20)
-        .background(.cardFill, in: .rect(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(capturing != nil ? Color.red.opacity(0.35) : .cardStroke))
-        .animation(.ui, value: capturing?.id)
+    }
+
+    private var invitation: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L10n.tr("Be in the conversation."))
+                .font(.heroTitle)
+            Text(L10n.tr("Keep your thoughts, follow the transcript, and leave with a summary."))
+                .foregroundStyle(.secondary)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func recording(_ meeting: Meeting) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button { meetings.selectedID = meeting.id } label: {
+                Text(meeting.localizedDisplayTitle)
+                    .font(.heroTitle)
+                    .multilineTextAlignment(.leading)
+            }
+            .buttonStyle(.plain)
+            .help(L10n.tr("Open note"))
+            HStack(spacing: 8) {
+                Circle().fill(.red).frame(width: 7, height: 7).accessibilityHidden(true)
+                Text(L10n.tr("Recording · %@", String(durationLabel(meetings.elapsed)))).monospacedDigit()
+                Button(L10n.tr("Open beside your call")) { model.onShowNotetaker?(meeting.id) }
+                    .buttonStyle(.link)
+            }
+            .foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -249,7 +234,6 @@ private struct NotetakerSettings: View {
             SummaryLanguagePicker(model: model)
                 .pickerStyle(.menu)
             Button(L10n.tr("Configure and test notes models…")) { model.selectedPage = .models }
-
         } label: {
             Image(systemName: "gearshape")
         }
@@ -260,50 +244,26 @@ private struct NotetakerSettings: View {
         .help(L10n.tr("Transcription model, microphone and notes model"))
         .accessibilityLabel(L10n.tr("Notetaker settings"))
     }
-
-
 }
 
 private struct NoteRow: View {
     let meetings: MeetingModel
     let meeting: Meeting
     let onDelete: (UUID) -> Void
-    @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            SymbolTile(symbol: "doc.text.fill", color: .indigo, size: 30)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(meeting.localizedDisplayTitle).fontWeight(.medium).lineLimit(1)
-                if let status {
-                    Text(status)
-                        .font(.callout)
-                        .foregroundStyle(meetings.capturingID == meeting.id ? .red : .secondary)
-                } else if !meeting.snippet.isEmpty {
-                    Text(meeting.snippet)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                } else if canSummarize {
-                    Button(L10n.tr("Generate summary")) { meetings.generateNotes(meeting.id) }
-                        .buttonStyle(.link)
-                        .font(.callout)
-                }
+        DocumentRow(symbol: "doc.text.fill", color: .indigo, title: meeting.localizedDisplayTitle, date: meeting.createdAt) {
+            meetings.selectedID = meeting.id
+        } detail: {
+            if let status {
+                Text(status).foregroundStyle(meetings.capturingID == meeting.id ? .red : .secondary)
+            } else if !meeting.snippet.isEmpty {
+                Text(meeting.snippet).lineLimit(1)
+            } else if canSummarize {
+                Button(L10n.tr("Generate summary")) { meetings.generateNotes(meeting.id) }
+                    .buttonStyle(.link)
             }
-            Spacer(minLength: 8)
-            Text(meeting.createdAt.formatted(date: .omitted, time: .shortened))
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.tertiary)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(hovering ? Color.primary.opacity(0.035) : .clear)
-        .contentShape(Rectangle())
-        .onHover { hovering = $0 }
-        .onTapGesture { meetings.selectedID = meeting.id }
         .contextMenu {
             Button(L10n.tr("Open")) { meetings.selectedID = meeting.id }
             Button(L10n.tr("Copy notes and transcript")) { meetings.copy(meeting.id) }
@@ -311,9 +271,6 @@ private struct NoteRow: View {
             Button(L10n.tr("Delete meeting…"), role: .destructive) { onDelete(meeting.id) }
                 .disabled(meetings.isActive(meeting.id))
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { meetings.selectedID = meeting.id }
     }
 
     private var status: String? {

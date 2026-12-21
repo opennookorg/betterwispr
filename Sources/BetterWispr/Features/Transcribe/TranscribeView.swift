@@ -11,19 +11,7 @@ struct TranscribeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let error = transcriptions.error {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    Text(error).textSelection(.enabled)
-                    Spacer(minLength: 0)
-                    Button { transcriptions.error = nil } label: { Image(systemName: "xmark") }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(L10n.tr("Dismiss transcription message"))
-                }
-                .font(.callout)
-                .padding(12)
-                .background(.orange.opacity(0.1))
-            }
+            MessageBanner(message: Bindable(transcriptions).error, dismissal: L10n.tr("Dismiss transcription message"))
             if let transcript = transcriptions.selectedID.flatMap(transcriptions.transcript) {
                 TranscriptDetail(transcriptions: transcriptions, transcript: transcript) { transcriptToDelete = $0 }
                     .id(transcript.id)
@@ -31,6 +19,7 @@ struct TranscribeView: View {
                 TranscribeHome(model: model) { transcriptToDelete = $0 }
             }
         }
+        .animation(.ui, value: transcriptions.error)
         .background(.pageFill)
         .alert(L10n.tr("Delete this transcript?"), isPresented: Binding(
             get: { transcriptToDelete != nil },
@@ -59,10 +48,10 @@ private struct TranscribeHome: View {
     private var busy: Bool { transcriptions.job != nil }
 
     var body: some View {
-        PageColumn(spacing: 24) {
+        PageColumn {
             if let job = transcriptions.job { JobCard(job: job) { transcriptions.cancel() } }
             dropZone
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 8) {
                 SectionHeader(L10n.tr("Video link"))
                 GroupCard {
                     linkField
@@ -194,7 +183,7 @@ private struct TranscribeHome: View {
                 .padding(.horizontal, 4)
         } else {
             ForEach(MeetingSection.group(transcriptions.transcripts), id: \.title) { section in
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: 8) {
                     SectionHeader(section.title)
                     GroupCard {
                         ForEach(Array(section.meetings.enumerated()), id: \.element.id) { index, transcript in
@@ -261,41 +250,19 @@ private struct TranscriptionRow: View {
     let transcriptions: TranscriptionModel
     let transcript: Meeting
     let onDelete: (UUID) -> Void
-    @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            SymbolTile(symbol: "waveform", color: .red, size: 30)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(transcript.localizedDisplayTitle).lineLimit(1)
-                Text("\(durationLabel(transcript.duration)) · \(transcript.modelName)")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            Spacer(minLength: 8)
-            Text(transcript.createdAt.formatted(date: .omitted, time: .shortened))
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.tertiary)
+        DocumentRow(symbol: "waveform", color: .red, title: transcript.localizedDisplayTitle, date: transcript.createdAt) {
+            transcriptions.selectedID = transcript.id
+        } detail: {
+            Text("\(durationLabel(transcript.duration)) · \(transcript.modelName)").monospacedDigit()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(hovering ? Color.primary.opacity(0.035) : .clear)
-        .contentShape(Rectangle())
-        .onHover { hovering = $0 }
-        .onTapGesture { transcriptions.selectedID = transcript.id }
         .contextMenu {
             Button(L10n.tr("Open")) { transcriptions.selectedID = transcript.id }
             Button(L10n.tr("Copy transcript")) { transcriptions.copy(transcript.id) }
             Divider()
             Button(L10n.tr("Delete transcript…"), role: .destructive) { onDelete(transcript.id) }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { transcriptions.selectedID = transcript.id }
     }
 }
 
@@ -325,9 +292,9 @@ private struct TranscriptDetail: View {
                         }
                     }
                 }
-                .padding(.horizontal, 32)
+                .padding(.horizontal, 28)
                 .padding(.vertical, 26)
-                .frame(maxWidth: 820, alignment: .leading)
+                .frame(maxWidth: 760, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
         }

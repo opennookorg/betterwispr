@@ -51,9 +51,11 @@ final class ToastWindow {
     private init() {}
 
     func show(_ toast: Toast) {
-        dismiss(animated: false)
+        guard let screen = NSApp.keyWindow?.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
+        dismissTask?.cancel()
+        let replaced = panel
 
-        let hostingView = ToastHostingView(rootView: ToastView(toast: toast) { [weak self] in self?.dismiss(animated: true) })
+        let hostingView = ToastHostingView(rootView: ToastView(toast: toast) { [weak self] in self?.dismiss() })
         let size = hostingView.fittingSize
         hostingView.sizingOptions = []
         hostingView.setFrameSize(size)
@@ -70,11 +72,11 @@ final class ToastWindow {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.contentView = hostingView
 
-        guard let screen = NSApp.keyWindow?.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
         let origin = NSPoint(x: screen.visibleFrame.midX - size.width / 2, y: screen.visibleFrame.maxY - size.height)
-        panel.setFrameOrigin(NSPoint(x: origin.x, y: origin.y + slide))
-        panel.alphaValue = 0
+        panel.setFrameOrigin(NSPoint(x: origin.x, y: replaced == nil ? origin.y + slide : origin.y))
+        panel.alphaValue = replaced?.alphaValue ?? 0
         panel.orderFrontRegardless()
+        replaced?.orderOut(nil)
         self.panel = panel
 
         NSAnimationContext.runAnimationGroup { context in
@@ -91,18 +93,17 @@ final class ToastWindow {
         dismissTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(toast.action != nil ? 10 : toast.isError ? 4 : 2.5))
             guard !Task.isCancelled else { return }
-            self?.dismiss(animated: true)
+            self?.dismiss()
         }
     }
 
     private var slide: CGFloat { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 10 }
 
-    private func dismiss(animated: Bool) {
+    private func dismiss() {
         dismissTask?.cancel()
         dismissTask = nil
         guard let panel else { return }
         self.panel = nil
-        guard animated else { panel.orderOut(nil); return }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.2
             context.timingFunction = CAMediaTimingFunction(name: .easeIn)

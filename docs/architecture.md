@@ -52,12 +52,15 @@ Transcribe, Notetaker, Insights) and the Personalize pages (Models, Style,
 Vocabulary). Notetaker switches between meeting notes and the calendar from the
 toolbar (`AppModel.meetingsShowsCalendar`, reset to notes whenever the page is
 opened). The toolbar also shows the dictation phase and selected model, and
-starts or finishes dictation.
+starts or finishes dictation. In a narrow window the model name goes first, then
+the phase on Notetaker, so its buttons stay out of the overflow menu.
 
 Main-window pages share the components in `Design/Theme.swift`: `MainPage`
 puts the soft grey `pageFill` behind every page, `PageColumn` centres content
-in a 760-point column, and `GroupCard` draws rows with inset dividers on one
-card. Models and Vocabulary keep their `Form` code and use `cardFormStyle()`,
+in a 760-point column, `cardSurface` draws every card and field, `HeroCard` is
+the large card that opens a page, and `GroupCard` draws rows with inset dividers
+on one card. State changes that move content use `Animation.ui`, which is nil
+while Reduce Motion is on. Models and Vocabulary keep their `Form` code and use `cardFormStyle()`,
 a custom `FormStyle` that draws each section as a card on macOS 15 and later
 (macOS 14 falls back to the grouped form). `AppIconView` and `AppIconCache`
 show the app a dictation went to. History keeps each row a direct child of its

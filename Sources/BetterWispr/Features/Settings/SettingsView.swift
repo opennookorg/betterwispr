@@ -45,16 +45,15 @@ struct SettingsView: View {
             case .feedback: feedback
             case .meetings: meetings
             case .privacy: privacy
-            case .about: EmptyView()            }
+            case .about: EmptyView()
+            }
         }
         .formStyle(.grouped)
         .toggleStyle(.switch)
         .environment(\.inSettingsForm, true)
-        .animation(.ui, value: model.microphoneGranted)
-        .animation(.ui, value: model.accessibilityGranted)
-        .animation(.ui, value: model.calendarGranted)
-        .animation(.ui, value: model.settings.useCalendar)
+        .animation(.ui, value: shownRows)
         .animation(.ui, value: model.calendarAccounts)
+        .animation(.ui, value: model.settings.sendRules.count)
         .sheet(isPresented: $showsShortcutsDialog) {
             ShortcutsDialog(model: model)
         }
@@ -73,6 +72,14 @@ struct SettingsView: View {
             Text(model.cleanAllHistoryMessage)
         }
         .sheet(isPresented: $showsVoiceCommands) { VoiceCommandsSheet(commands: Self.voiceCommands) }
+    }
+
+    /// Every state that shows, hides or replaces a row, so the rows below move instead of jumping.
+    private var shownRows: [Bool] {
+        let settings = model.settings
+        return [model.microphoneGranted, model.accessibilityGranted, model.calendarGranted, settings.useCalendar,
+                settings.language == "auto", showsChineseScript, settings.sendToClaude, settings.sendsAfterPaste, settings.soundEffects,
+                settings.musicModeWhileDictating, settings.detectMeetings, settings.mcpServer, settings.saveHistory, settings.learnCorrections]
     }
 
     // MARK: General
@@ -261,10 +268,7 @@ struct SettingsView: View {
                 ForEach(terminals, id: \.bundleID) { terminal in
                     SettingRow(terminal.name, caption: terminal.allowed ? L10n.tr("Allowed to tell BetterWispr which tab is in front.") : L10n.tr("BetterWispr asks %@ which tab is in front, to send only where Claude Code runs. Open %@ to allow it.", String(terminal.name), String(terminal.name))) {
                         if terminal.allowed {
-                            Label(L10n.tr("Allowed"), systemImage: "checkmark.circle.fill")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .symbolRenderingMode(.multicolor)
+                            GrantedLabel(title: L10n.tr("Allowed")).font(.callout)
                         } else {
                             Button(L10n.tr("Allow…")) { Task { await ClaudePrompt.requestTerminalPermission(); permissionCheck += 1 } }
                                 .disabled(!terminal.isOpen)
@@ -966,8 +970,8 @@ struct SettingRow<Control: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             control
         }
-        .padding(.horizontal, inForm ? 0 : 16)
-        .padding(.vertical, inForm ? 0 : 11)
+        .padding(.horizontal, inForm ? 0 : 14)
+        .padding(.vertical, inForm ? 0 : 10)
         .frame(minHeight: inForm ? nil : 44)
         .animation(.ui, value: caption)
     }
@@ -989,6 +993,7 @@ struct SettingToggle: View {
     var body: some View {
         SettingRow(title, caption: caption, info: info) {
             Toggle(title, isOn: $isOn)
+                .toggleStyle(.switch)
                 .labelsHidden()
                 .controlSize(.small)
         }
@@ -1026,7 +1031,7 @@ struct RowDivider: View {
     @Environment(\.inSettingsForm) private var inForm
 
     var body: some View {
-        if !inForm { Divider().padding(.leading, 16) }
+        if !inForm { Divider().padding(.leading, 14) }
     }
 }
 
@@ -1041,10 +1046,8 @@ struct PermissionStatusRow: View {
         SettingRow(title, caption: caption) {
             HStack {
                 if granted {
-                    Label(L10n.tr("Allowed"), systemImage: "checkmark.circle.fill")
+                    GrantedLabel(title: L10n.tr("Allowed"))
                         .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .symbolRenderingMode(.multicolor)
                         .transition(.opacity)
                 } else {
                     Button(L10n.tr("Allow…"), action: action)

@@ -88,6 +88,7 @@ struct OnboardingView: View {
             VStack(spacing: 10) {
                 Text(step.title)
                     .font(.largeTitle.bold())
+                    .multilineTextAlignment(.center)
                 Text(step.subtitle)
                     .font(.title3)
                     .foregroundStyle(.secondary)
@@ -232,14 +233,7 @@ struct OnboardingView: View {
         return L10n.tr("Optional. Tells the voices in your meetings apart, on this Mac.")
     }
 
-    private var ready: some View {
-        Label {
-            Text(L10n.tr("Ready"))
-        } icon: {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-        }
-        .foregroundStyle(.secondary)
-    }
+    private var ready: some View { GrantedLabel(title: L10n.tr("Ready")) }
 
     private func modelDetail(for speechModel: SpeechModel, installation: ModelInstallation?) -> String {
         if let installation {

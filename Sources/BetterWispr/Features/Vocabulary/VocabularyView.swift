@@ -17,14 +17,15 @@ struct VocabularyView: View {
                     Image(systemName: "arrow.right").foregroundStyle(.tertiary).accessibilityHidden(true)
                     TextField(L10n.tr("Write as"), text: $replacement, prompt: Text(L10n.tr("Optional, e.g. BetterWispr")))
                         .accessibilityLabel(L10n.tr("Write as"))
-                    Button(L10n.tr("Add Word"), action: addEntry)
+                    Button(L10n.tr("Add"), action: addEntry)
+                        .accessibilityLabel(L10n.tr("Add a word"))
                         .buttonStyle(.borderedProminent)
                         .disabled(!canAdd)
                 }
                 .textFieldStyle(.roundedBorder)
                 .labelsHidden()
             } header: {
-                Text(L10n.tr("Add a Word"))
+                Text(L10n.tr("Add a word"))
             } footer: {
                 Text(L10n.tr("Leave “Write as” empty to add a spelling hint. To fix a misheard command, write the command, such as “Kocia mark” as “question mark”. Replacements apply to whole phrases, so unrelated words stay intact."))
                     .foregroundStyle(.secondary)
@@ -37,10 +38,9 @@ struct VocabularyView: View {
 
             if model.settings.learnCorrections || model.vocabulary.contains(where: \.learned) {
                 Section {
-                    Toggle(isOn: setting(\.replaceLearnedWords)) {
-                        Text(L10n.tr("Replace with learned words"))
-                        Text(L10n.tr("When off, learned entries only help the speech model hear them, and words you said are no longer swapped for them afterwards."))
-                    }
+                    SettingToggle(L10n.tr("Replace with learned words"),
+                                  caption: L10n.tr("When off, learned entries only help the speech model hear them, and words you said are no longer swapped for them afterwards."),
+                                  isOn: setting(\.replaceLearnedWords))
                 }
             }
 
@@ -72,7 +72,7 @@ struct VocabularyView: View {
                 }
             } header: {
                 if model.vocabulary.isEmpty {
-                    Text(L10n.tr("Your Vocabulary"))
+                    Text(L10n.tr("Your vocabulary"))
                 } else {
                     Text(L10n.tr("%ld entries", model.vocabulary.count))
                 }
@@ -86,35 +86,29 @@ struct VocabularyView: View {
             }
         }
         .cardFormStyle()
+        .environment(\.inSettingsForm, true)
+        .animation(.ui, value: model.installation?.id)
+        .animation(.ui, value: model.vocabulary.map(\.id))
     }
 
     private var phraseBoosterSection: some View {
         Section {
             if model.phraseBoosterInstalled {
-                Toggle(isOn: setting(\.usePhraseBooster)) {
-                    Text(L10n.tr("Use phrase booster"))
-                    Text(L10n.tr("When you speak English, it listens for these words and fixes the spelling where your voice matches one. It runs on this Mac."))
-                }
+                SettingToggle(L10n.tr("Use phrase booster"),
+                              caption: L10n.tr("When you speak English, it listens for these words and fixes the spelling where your voice matches one. It runs on this Mac."),
+                              isOn: setting(\.usePhraseBooster))
             } else {
                 let installation = model.installation?.id == AppModel.phraseBoosterID ? model.installation : nil
                 let installing = installation != nil && installation?.failure == nil
-                LabeledContent {
+                SettingRow(L10n.tr("Phrase booster"), caption: L10n.tr("Helps Parakeet spell the words in this list. About 100 MB. New Parakeet downloads include it.")) {
                     if installing {
                         Button(L10n.tr("Cancel"), action: model.cancelInstallation)
                     } else {
                         Button(installation == nil ? L10n.tr("Download") : L10n.tr("Retry")) { model.installPhraseBooster() }
                             .disabled(model.isInstalling)
                     }
-                } label: {
-                    Text(L10n.tr("Phrase booster"))
-                    Text(L10n.tr("Helps Parakeet spell the words in this list. About 100 MB. New Parakeet downloads include it."))
                 }
-                if let installation {
-                    if installing { ProgressView(value: installation.progress) }
-                    Text(installation.failure.map { L10n.tr("Download stopped: %@", String($0)) } ?? installation.progressLabel)
-                        .font(.caption)
-                        .foregroundStyle(installing ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
-                }
+                if let installation { InstallationStatus(installation: installation) }
             }
         }
     }

@@ -27,7 +27,7 @@ struct SendKeysSection: View {
                 RowDivider()
             }
             HStack {
-                Menu(L10n.tr("Add App…")) {
+                Menu(L10n.tr("Add App")) {
                     ForEach(choices.filter { choice in !model.settings.sendRules.contains { $0.bundleID == choice.id } }) { choice in
                         Button { add(choice.id) } label: { choice.label }
                     }

@@ -85,19 +85,13 @@ struct ShortcutsDialog: View {
                 VStack(spacing: 0) {
                     if showsDoubleTap {
                         doubleTapRow
-                        if !triggers.isEmpty || capturingAdds(to: list) { RowDivider() }
+                        RowDivider()
                     }
                     ForEach(Array(triggers.enumerated()), id: \.offset) { index, trigger in
-                        if index > 0 || showsDoubleTap { RowDivider() }
                         triggerRow(trigger, list: list, index: index)
-                    }
-                    if capturingAdds(to: list) {
                         RowDivider()
-                        captureRow
-                    } else {
-                        RowDivider()
-                        addRow(list)
                     }
+                    if capturingAdds(to: list) { captureRow } else { addRow(list) }
                 }
             }
             if showsDoubleTap {
@@ -135,13 +129,11 @@ struct ShortcutsDialog: View {
     /// The toggle that lets the internal keyboard's microphone key stand in for the F5 trigger in this list.
     @ViewBuilder private var microphoneKeyOption: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Toggle(L10n.tr("Use the internal keyboard’s microphone key"),
-                   isOn: Binding(get: { model.microphoneKeyOptionEnabled }, set: { model.setMicrophoneKeyRemapped($0) }))
+            SettingToggle(L10n.tr("Use the internal keyboard’s microphone key"),
+                          caption: L10n.tr("Press the microphone key without Fn. Turning this off or quitting BetterWispr restores its Apple action."),
+                          isOn: Binding(get: { model.microphoneKeyOptionEnabled }, set: { model.setMicrophoneKeyRemapped($0) }))
                 .disabled(model.isBusy || model.microphoneKeyRecoveryNeeded)
-            Text(L10n.tr("Press the microphone key without Fn. Turning this off or quitting BetterWispr restores its Apple action."))
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .environment(\.inSettingsForm, true)
             if model.microphoneKeyRecoveryNeeded {
                 Button(L10n.tr("Retry restoring the microphone key")) { model.retryMicrophoneKeyRecovery() }
                     .disabled(model.isBusy)
@@ -175,8 +167,8 @@ struct ShortcutsDialog: View {
             TriggerChip(label: L10n.tr("Double-tap fn"), spoken: L10n.tr("Double-tap the function key"))
             Spacer()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
         .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
     }
@@ -184,12 +176,8 @@ struct ShortcutsDialog: View {
     private func triggerRow(_ trigger: DictationTrigger, list: Target.List, index: Int) -> some View {
         HStack(spacing: 8) {
             if capturingReplaces(list: list, index: index) {
-                Text(held.isEmpty ? L10n.tr("Type shortcut…") : held.symbols + " …")
-                    .font(.callout.weight(.medium))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.accentColor.opacity(0.15), in: .rect(cornerRadius: 6, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.accentColor.opacity(0.4)))
+                captureChip
+                Spacer()
             } else {
                 TriggerChip(trigger: trigger)
                 Spacer()
@@ -209,27 +197,31 @@ struct ShortcutsDialog: View {
                     .disabled(model.isBusy)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
         .frame(minHeight: 44)
+    }
+
+    private var captureChip: some View {
+        Text(held.isEmpty ? L10n.tr("Type shortcut…") : held.symbols + " …")
+            .font(.callout.weight(.medium))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Color.accentColor.opacity(0.15), in: .rect(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.accentColor.opacity(0.4)))
     }
 
     private var captureRow: some View {
         HStack(spacing: 8) {
-            Text(held.isEmpty ? L10n.tr("Type shortcut…") : held.symbols + " …")
-                .font(.callout.weight(.medium))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Color.accentColor.opacity(0.15), in: .rect(cornerRadius: 6, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.accentColor.opacity(0.4)))
+            captureChip
                 .accessibilityLabel(L10n.tr("%@, waiting for keys", L10n.tr("Add a shortcut")))
             Text(L10n.tr("A key combination, a modifier alone, two modifiers together or a side mouse button. Esc cancels."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
             Spacer()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
         .frame(minHeight: 44)
     }
 
@@ -242,9 +234,11 @@ struct ShortcutsDialog: View {
                 .help(L10n.tr("Add a shortcut"))
                 .accessibilityLabel(L10n.tr("Add a shortcut"))
                 .disabled(model.isBusy)
+            Spacer()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(minHeight: 44)
     }
 
     private func capturingAdds(to list: Target.List) -> Bool { target?.list == list && target?.index == nil }

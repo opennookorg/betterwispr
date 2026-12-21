@@ -41,6 +41,7 @@ struct DashboardView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var widthsReached = 2
 
     var body: some View {
         NavigationSplitView {
@@ -77,18 +78,31 @@ struct DashboardView: View {
                     ))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(.ui, value: model.selectedPage)
+            .animation(reduceMotion ? .easeOut(duration: 0.2) : .ui, value: model.selectedPage)
             .modifier(MainPage())
             .navigationTitle(model.selectedPage.title)
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    DictationStatus(model: model)
+                    if model.selectedPage == .meetings {
+                        Picker(L10n.tr("Notetaker"), selection: $model.meetingsShowsCalendar) {
+                            Text(L10n.tr("Notes")).tag(false)
+                            Text(L10n.tr("Calendar")).tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                    if toolbarRoom > 0 { DictationStatus(model: model, showsModel: toolbarRoom > 1) }
                     DictationButton(model: model)
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !model.statusMessage.isEmpty { statusBar }
+                if !model.statusMessage.isEmpty {
+                    statusBar.transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
+            .animation(.ui, value: model.statusMessage.isEmpty)
+            .onGeometryChange(for: Int.self) { proxy in [660, 780].count { proxy.size.width >= $0 } } action: { widthsReached = $0 }
         }
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 760, minHeight: 520)
@@ -107,7 +121,7 @@ struct DashboardView: View {
         switch model.selectedPage {
         case .overview: HomeView(model: model)
         case .insights: InsightsView(history: model.history, savesHistory: model.settings.saveHistory)
-        case .meetings: NotetakerPage(model: model)
+        case .meetings: if model.meetingsShowsCalendar { CalendarView(model: model) } else { MeetingsView(model: model) }
         case .transcribe: TranscribeView(model: model)
         case .history: HistoryView(model: model)
         case .models: ModelsView(model: model)
@@ -115,6 +129,9 @@ struct DashboardView: View {
         case .style: StyleView(model: model)
         }
     }
+
+    /// How much of the dictation status fits beside the page's own toolbar items: 0 nothing, 1 the state, 2 the model too.
+    private var toolbarRoom: Int { widthsReached + (model.selectedPage == .meetings ? 0 : 1) }
 
     private var statusBar: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -132,35 +149,10 @@ struct DashboardView: View {
     }
 }
 
-/// Meeting notes and the calendar they come from, switched from the toolbar.
-private struct NotetakerPage: View {
-    @Bindable var model: AppModel
-
-    var body: some View {
-        Group {
-            if model.meetingsShowsCalendar {
-                CalendarView(model: model)
-            } else {
-                MeetingsView(model: model)
-            }
-        }
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker(L10n.tr("Notetaker"), selection: $model.meetingsShowsCalendar) {
-                    Text(L10n.tr("Notes")).tag(false)
-                    Text(L10n.tr("Calendar")).tag(true)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-            }
-        }
-    }
-}
-
 /// What dictation is doing and which speech model it uses, at a glance in the toolbar.
 private struct DictationStatus: View {
     let model: AppModel
+    let showsModel: Bool
 
     var body: some View {
         HStack(spacing: 6) {
@@ -169,9 +161,11 @@ private struct DictationStatus: View {
                 .frame(width: 7, height: 7)
                 .accessibilityHidden(true)
             Text(title)
-            Text(verbatim: "·").accessibilityHidden(true)
-            Text(model.selectedModel.localizedName)
-                .lineLimit(1)
+            if showsModel {
+                Text(verbatim: "·").accessibilityHidden(true)
+                Text(model.selectedModel.localizedName)
+                    .lineLimit(1)
+            }
         }
         .font(.callout)
         .foregroundStyle(.secondary)
@@ -207,9 +201,7 @@ private struct DictationButton: View {
     var body: some View {
         let recording = model.phase == .recording
         Button { model.toggleRecording() } label: {
-            Label(recording ? L10n.tr("Finish Dictation") : L10n.tr("Start Dictation"),
-                  systemImage: recording ? "stop.fill" : "mic.fill")
-                .labelStyle(.titleAndIcon)
+            SteadyLabel(states: [(L10n.tr("Start Dictation"), "mic.fill"), (L10n.tr("Finish Dictation"), "stop.fill")], current: recording ? 1 : 0)
         }
         .buttonStyle(.borderedProminent)
         .tint(recording ? .red : .accentColor)

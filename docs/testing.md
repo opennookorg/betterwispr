@@ -31,7 +31,12 @@ passed. The checks below have not been exercised in the running app yet.
 - [ ] Notetaker's toolbar switches between Notes and Calendar; starting a
   meeting or opening a note returns to Notes.
 - [ ] The dashboard toolbar shows Ready and the model, Listening… while
-  recording, and its button starts and finishes dictation.
+  recording, and its button starts and finishes dictation. At the smallest
+  window size the model name is hidden, and Notetaker hides Ready too.
+- [ ] With Reduce Motion on, turning on Music mode, dismissing a notice and
+  starting a model download show their rows at once, with no slide.
+- [ ] Point at a note, a transcript and a setup tile: each highlights without
+  moving.
 - [ ] Shortcut recorders, Send keys recorders, Keep history's delete warning and
   permission Allow… buttons behave as before.
 - [ ] In French, tab names, section headers and the search placeholder are translated.
@@ -422,7 +427,7 @@ the event sequence but not real delivery, so these need a live run.
   previous key and says why in the row, and nothing quits or closes.
 - [ ] Start recording in one row, then click another row's key or a shortcut under
   Settings > Dictation > Shortcuts: the first stops and only the second captures.
-- [ ] Settings > Output > Send keys > Add App… doesn't list Terminal or iTerm2 while they are
+- [ ] Settings > Output > Send keys > Add App doesn't list Terminal or iTerm2 while they are
   open. Send to Claude still sends to Claude Code in them.
 - [ ] Add a rule's key as a dictation trigger in the Shortcuts dialog: the row says
   it clashes, and a dictation into that app is pasted, not sent.
@@ -1452,7 +1457,7 @@ speakers.
   `boostedReplacementsNeverSwallowNeighbouringWords` failed.
 - The running build was quit and the rebuilt bundle launched. Vocabulary showed
   "Phrase booster is on", and "Supabase" and "Vercel" were added through the
-  Add a Word form.
+  Add a word form.
 - With an empty TextEdit document focused, a script held Left Option, played
   "We deploy the frontend on Vercel and keep the data in Supabase." through the
   speakers with `say -v Samantha` and released. TextEdit received "We deploy the

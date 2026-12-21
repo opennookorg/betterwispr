@@ -12,6 +12,7 @@ struct ModesSection: View {
                 SettingRow(mode.name.isEmpty ? L10n.tr("Untitled mode") : mode.name, caption: summary(mode)) {
                     Button(L10n.tr("Edit…")) { editing = mode }
                     Toggle(L10n.tr("Use %@", String(mode.name)), isOn: enabled(mode))
+                        .toggleStyle(.switch)
                         .labelsHidden()
                         .controlSize(.small)
                 }
@@ -21,8 +22,8 @@ struct ModesSection: View {
                 Button(L10n.tr("Add Mode…"), systemImage: "plus") { editing = WritingMode() }
                 Spacer()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 11)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
         } footer: {
             Text(L10n.tr("A mode changes cleanup and tone in the apps and websites it lists, or when you start or end a dictation with its trigger word. A trigger word wins over a website, and a website wins over an app. Websites are detected through Accessibility in supported browsers, and the address is used only on this Mac."))
         }

@@ -94,8 +94,7 @@
 "Add App" = "Add App";
 "Add Mode" = "Add Mode";
 "Add Mode…" = "Add Mode…";
-"Add Word" = "Add Word";
-"Add a Word" = "Add a Word";
+"Add a word" = "Add a word";
 "Add a name that often gets misspelled, a technical term or a phrase you use every day." = "Add a name that often gets misspelled, a technical term or a phrase you use every day.";
 "Add a shortcut" = "Add a shortcut";
 "Add a space after pasting" = "Add a space after pasting";
@@ -483,7 +482,7 @@
 "Include your latest thoughts in the summary." = "Include your latest thoughts in the summary.";
 "Input sensitivity" = "Input sensitivity";
 "Insights" = "Insights";
-"Insights are built from saved dictations. Turn on Save history in Settings to see them." = "Insights are built from saved dictations. Turn on Save history in Settings to see them.";
+"Insights are built from saved dictations. Turn on Save dictation history in Settings to see them." = "Insights are built from saved dictations. Turn on Save dictation history in Settings to see them.";
 "Install %@ and sign in from Terminal with %@, then try again." = "Install %@ and sign in from Terminal with %@, then try again.";
 "Install %@, then sign in with %@ in Terminal." = "Install %@, then sign in with %@ in Terminal.";
 "Install BetterWispr %@…" = "Install BetterWispr %@…";
@@ -603,7 +602,6 @@
 "No Dictations" = "No Dictations";
 "No Insights Yet" = "No Insights Yet";
 "No caps, fewer commas and no final period." = "No caps, fewer commas and no final period.";
-"No dictations in this period" = "No dictations in this period";
 "No dictations in this period." = "No dictations in this period.";
 "No filter" = "No filter";
 "No matching notes" = "No matching notes";
@@ -1067,7 +1065,7 @@
 "Writing summary… part %@ of %@" = "Writing summary… part %@ of %@";
 "Yesterday, %@" = "Yesterday, %@";
 "Your Keep history setting removes them from this Mac. Meetings and transcribed files stay." = "Your Keep history setting removes them from this Mac. Meetings and transcribed files stay.";
-"Your Vocabulary" = "Your Vocabulary";
+"Your vocabulary" = "Your vocabulary";
 "Your current note appears here." = "Your current note appears here.";
 "Your microphone is Me. People in the room with you stay part of Me unless speaker detection tells them apart." = "Your microphone is Me. People in the room with you stay part of Me unless speaker detection tells them apart.";
 "Your original words are never lost. In History, open Original transcription and choose Use Original." = "Your original words are never lost. In History, open Original transcription and choose Use Original.";
@@ -1134,7 +1132,6 @@
 "Send keys" = "Send keys";
 "Send in %@" = "Send in %@";
 "Stop sending in this app" = "Stop sending in this app";
-"Add App…" = "Add App…";
 "BetterWispr presses the key you record after pasting into these apps, so a dictation submits instead of sitting in the field. Lists apps that are open or that you dictated into recently. Unlike Send to Claude, a send key fires wherever you are in the app, so pick one that can’t do damage in the app’s other fields, and hold Shift while dictating to paste only. Terminal and iTerm2 aren’t listed, because a key there could run a shell command; Send to Claude covers Claude Code in them. Needs Accessibility." = "BetterWispr presses the key you record after pasting into these apps, so a dictation submits instead of sitting in the field. Lists apps that are open or that you dictated into recently. Unlike Send to Claude, a send key fires wherever you are in the app, so pick one that can’t do damage in the app’s other fields, and hold Shift while dictating to paste only. Terminal and iTerm2 aren’t listed, because a key there could run a shell command; Send to Claude covers Claude Code in them. Needs Accessibility.";
 "%@ Press another key, or Esc to cancel." = "%@ Press another key, or Esc to cancel.";
 "Nothing is pressed here, because a key could run a shell command. Send to Claude covers Claude Code here." = "Nothing is pressed here, because a key could run a shell command. Send to Claude covers Claude Code here.";

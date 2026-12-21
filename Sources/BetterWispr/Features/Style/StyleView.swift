@@ -70,91 +70,84 @@ extension CleanupLevel {
 
 struct StyleView: View {
     @Bindable var model: AppModel
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let recentApps = recentAppsByContext
         let preview = StylePreview()
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                SettingsSection(L10n.tr("Cleanup in every app")) {
-                    SettingRow(L10n.tr("Auto cleanup"), caption: model.settings.cleanup.detail) {
-                        Picker(L10n.tr("Auto cleanup"), selection: setting(\.cleanup).animation(reveal)) {
-                            ForEach(CleanupLevel.allCases, id: \.self) { Text($0.title).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .fixedSize()
+        PageColumn {
+            SettingsSection(L10n.tr("Cleanup in every app")) {
+                SettingRow(L10n.tr("Auto cleanup"), caption: model.settings.cleanup.detail) {
+                    Picker(L10n.tr("Auto cleanup"), selection: setting(\.cleanup).animation(.ui)) {
+                        ForEach(CleanupLevel.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    VStack(alignment: .leading, spacing: 10) {
-                        example(preview.spokenTitle, preview.spokenSample, emphasized: false)
-                        Image(systemName: "arrow.down")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
-                        example(preview.cleanedTitle, preview.cleanedSample(for: model.settings.cleanup), emphasized: true)
-                        if preview.isFrench && model.settings.cleanup != .none {
-                            Text(preview.frenchCleanupNote)
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.primary.opacity(0.04), in: .rect(cornerRadius: 8, style: .continuous))
-                    .padding([.horizontal, .bottom], 16)
-                    RowDivider()
-                    VStack(alignment: .leading, spacing: 8) {
-                        NotesModelPicker(model: model, title: L10n.tr("Cleanup provider"), overrideSelection: \.cleanupSelection)
-                        if case .unavailable(let reason) = MeetingNotesGenerator.availability(settings: model.settings.cleanupSettings) {
-                            Label(model.settings.cleanup == .medium ? L10n.tr("%@ Until then, Medium dictations get Light cleanup.", String(reason)) : reason,
-                                  systemImage: "exclamationmark.triangle")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                        }
-                        if !model.settings.cleanupSettings.notesSelection.formats {
-                            Label(L10n.tr("Dictate and format needs Claude Code, Codex, an API connection or Ollama. Choose one as the cleanup provider in Style."),
-                                  systemImage: "exclamationmark.triangle")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 11)
-                    RowDivider()
-                    SettingToggle(L10n.tr("Use screen context"), caption: Self.screenContextCaption, isOn: setting(\.useScreenContext).animation(reveal))
-                    if model.settings.useScreenContext {
-                        RowDivider()
-                        SettingToggle(L10n.tr("Read window text from the screen"), caption: screenTextCaption, isOn: recognizeScreenText)
-                            .transition(.opacity)
-                    }
-                } footer: {
-                    Text(cleanupFooter)
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
                 }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(L10n.tr("Tone by app"))
-                    if preview.isFrench {
-                        Text(preview.frenchToneNote)
+                VStack(alignment: .leading, spacing: 10) {
+                    example(preview.spokenTitle, preview.spokenSample, emphasized: false)
+                    Image(systemName: "arrow.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                    example(preview.cleanedTitle, preview.cleanedSample(for: model.settings.cleanup), emphasized: true)
+                    if preview.isFrench && model.settings.cleanup != .none {
+                        Text(preview.frenchCleanupNote)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    VStack(spacing: 12) {
-                        ForEach(StyleContext.allCases, id: \.self) { context in
-                            toneCard(context, recentApps: recentApps[context])
-                        }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.primary.opacity(0.04), in: .rect(cornerRadius: 8, style: .continuous))
+                .padding([.horizontal, .bottom], 14)
+                RowDivider()
+                VStack(alignment: .leading, spacing: 8) {
+                    NotesModelPicker(model: model, title: L10n.tr("Cleanup provider"), overrideSelection: \.cleanupSelection)
+                    if case .unavailable(let reason) = MeetingNotesGenerator.availability(settings: model.settings.cleanupSettings) {
+                        Label(model.settings.cleanup == .medium ? L10n.tr("%@ Until then, Medium dictations get Light cleanup.", String(reason)) : reason,
+                              systemImage: "exclamationmark.triangle")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    if !model.settings.cleanupSettings.notesSelection.formats {
+                        Label(L10n.tr("Dictate and format needs Claude Code, Codex, an API connection or Ollama. Choose one as the cleanup provider in Style."),
+                              systemImage: "exclamationmark.triangle")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
                     }
                 }
-
-                ModesSection(model: model)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                RowDivider()
+                SettingToggle(L10n.tr("Use screen context"), caption: Self.screenContextCaption, isOn: setting(\.useScreenContext).animation(.ui))
+                if model.settings.useScreenContext {
+                    RowDivider()
+                    SettingToggle(L10n.tr("Read window text from the screen"), caption: screenTextCaption, isOn: recognizeScreenText)
+                        .transition(.opacity)
+                }
+            } footer: {
+                Text(cleanupFooter)
             }
-            .padding(.horizontal, 28)
-            .padding(.vertical, 24)
-            .frame(maxWidth: 680)
-            .frame(maxWidth: .infinity)
+
+            VStack(alignment: .leading, spacing: 8) {
+                SectionHeader(L10n.tr("Tone by app"))
+                if preview.isFrench {
+                    Text(preview.frenchToneNote)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(spacing: 12) {
+                    ForEach(StyleContext.allCases, id: \.self) { context in
+                        toneCard(context, recentApps: recentApps[context])
+                    }
+                }
+            }
+
+            ModesSection(model: model)
         }
         .task { await model.meetings.refreshOllamaModels() }
     }
@@ -180,7 +173,7 @@ struct StyleView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Picker(L10n.tr("%@ tone", String(context.title), table: "WritingContext"), selection: tone(context).animation(reveal)) {
+                    Picker(L10n.tr("%@ tone", String(context.title), table: "WritingContext"), selection: tone(context).animation(.ui)) {
                         ForEach(context.tones, id: \.self) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
@@ -199,8 +192,6 @@ struct StyleView: View {
             }
         }
     }
-
-    private var reveal: Animation? { reduceMotion ? nil : .smooth(duration: 0.25) }
 
     private var recentAppsByContext: [StyleContext: String] {
         Dictionary(grouping: Set(model.history.compactMap(\.appBundleID)), by: { AppCategory(bundleID: $0).style }).compactMapValues { ids in

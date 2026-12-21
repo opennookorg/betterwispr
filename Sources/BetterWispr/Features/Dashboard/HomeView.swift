@@ -7,37 +7,37 @@ struct HomeView: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        PageColumn(spacing: 26) {
-                DictationPanel(model: model)
+        PageColumn {
+            DictationPanel(model: model)
 
-                if !model.partialTranscript.isEmpty && !model.isBusy && !model.settings.saveHistory {
-                    latestDictation.transition(.opacity.combined(with: .move(edge: .top)))
-                }
+            if !model.partialTranscript.isEmpty && !model.isBusy && !model.settings.saveHistory {
+                latestDictation.transition(.opacity.combined(with: .move(edge: .top)))
+            }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: L10n.tr("Usage")) {
-                        if !model.history.isEmpty { PageLink(title: L10n.tr("Insights")) { model.selectedPage = .insights } }
-                    }
-                    UsageStats(history: model.history)
-                    if !model.settings.saveHistory && !model.history.isEmpty {
-                        Text(L10n.tr("History is off, so new dictations are not counted."))
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 4)
-                    }
+            VStack(alignment: .leading, spacing: 8) {
+                SectionHeader(title: L10n.tr("Usage")) {
+                    if !model.history.isEmpty { PageLink(title: L10n.tr("Insights")) { model.selectedPage = .insights } }
                 }
+                UsageStats(history: model.history)
+                if !model.settings.saveHistory && !model.history.isEmpty {
+                    Text(L10n.tr("History is off, so new dictations are not counted."))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+                }
+            }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: L10n.tr("Recent")) {
-                        if !model.history.isEmpty { PageLink(title: L10n.tr("View all %@", String(model.history.count.formatted()))) { model.selectedPage = .history } }
-                    }
-                    recent
+            VStack(alignment: .leading, spacing: 8) {
+                SectionHeader(title: L10n.tr("Recent")) {
+                    if !model.history.isEmpty { PageLink(title: L10n.tr("View all %@", String(model.history.count.formatted()))) { model.selectedPage = .history } }
                 }
+                recent
+            }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(L10n.tr("Setup"))
-                    SetupTiles(model: model)
-                }
+            VStack(alignment: .leading, spacing: 8) {
+                SectionHeader(L10n.tr("Setup"))
+                SetupTiles(model: model)
+            }
         }
         .animation(.ui, value: model.history.first?.id)
         .animation(.ui, value: model.isBusy)
@@ -112,23 +112,31 @@ private struct DictationPanel: View {
     private var modelMissing: Bool { !model.isModelInstalled(model.selectedModel) }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 18) {
+        HeroCard(stroke: recording ? .red.opacity(0.35) : .cardStroke) {
             MicButton(symbol: micSymbol, tint: recording ? .red : .accentColor, working: working, title: micTitle, action: micAction)
-            VStack(alignment: .leading, spacing: 6) {
-                headline
-                    .font(.system(size: 19, weight: .semibold))
-                    .tracking(-0.2)
-                    .contentTransition(.opacity)
-                detail
-                    .transition(.opacity)
-                    .id(detailID)
+        } content: {
+            ZStack(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 6) {
+                    readyHeadline.font(.heroTitle)
+                    ZStack(alignment: .topLeading) {
+                        modelSummary
+                        workingDetail(animated: false)
+                    }
+                }
+                .hidden()
+                VStack(alignment: .leading, spacing: 6) {
+                    headline.font(.heroTitle)
+                    detail
+                }
+                .id(detailID)
+                .transition(.opacity)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            actions
+        } actions: {
+            Button { model.isBusy ? model.cancelRecording() : (model.selectedPage = .transcribe) } label: {
+                SteadyLabel(states: [(L10n.tr("Transcribe a File"), "square.and.arrow.up"), (L10n.tr("Cancel"), "xmark")], current: model.isBusy ? 1 : 0)
+            }
+            .controlSize(.large)
         }
-        .padding(20)
-        .background(.cardFill, in: .rect(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(recording ? Color.red.opacity(0.35) : .cardStroke))
         .animation(.ui, value: model.phase)
         .animation(.ui, value: model.microphoneGranted)
     }
@@ -161,16 +169,16 @@ private struct DictationPanel: View {
         case .preparing: Text(L10n.tr("Getting ready…"))
         case .transcribing: Text(L10n.tr("Transcribing…"))
         case .idle, .failed, .unpasted, .translationFailed, .cancelled, .completed, .sending, .asking:
-            if !model.microphoneGranted || modelMissing {
-                Text(greeting)
-            } else {
-                ShortcutSentence(
-                    format: model.settings.primaryShortcutIsHeld
-                        ? L10n.tr("Hold %@ to dictate anywhere")
-                        : L10n.tr("Press %@ to dictate anywhere"),
-                    label: model.settings.primaryTriggerName, spoken: model.settings.primaryTriggerSpokenName, spacing: 6)
-            }
+            if !model.microphoneGranted || modelMissing { Text(greeting) } else { readyHeadline }
         }
+    }
+
+    private var readyHeadline: some View {
+        ShortcutSentence(
+            format: model.settings.primaryShortcutIsHeld
+                ? L10n.tr("Hold %@ to dictate anywhere")
+                : L10n.tr("Press %@ to dictate anywhere"),
+            label: model.settings.primaryTriggerName, spoken: model.settings.primaryTriggerSpokenName, spacing: 5)
     }
 
     private var greeting: String {
@@ -200,12 +208,7 @@ private struct DictationPanel: View {
                     .contentTransition(.numericText())
             }
         } else if working {
-            HStack(spacing: 12) {
-                Waveform(mode: .processing, animated: !reduceMotion, color: .secondary, count: 24)
-                    .accessibilityHidden(true)
-                Text(L10n.tr("Your words will appear where you were typing."))
-                    .foregroundStyle(.secondary)
-            }
+            workingDetail(animated: !reduceMotion)
         } else if !model.microphoneGranted {
             Text(L10n.tr("BetterWispr needs your microphone to hear you."))
                 .foregroundStyle(.secondary)
@@ -213,28 +216,26 @@ private struct DictationPanel: View {
             Text(L10n.tr("Download %@ once, then dictate offline.", String(model.selectedModel.localizedName)))
                 .foregroundStyle(.secondary)
         } else {
-            let location = model.selectedModel.processingLocation
-            (Text(model.selectedModel.localizedName).fontWeight(.semibold).foregroundColor(.primary)
-                + Text(verbatim: " · ")
-                + Text(location.isOnDevice ? L10n.tr("Runs on this Mac") : location.disclosure))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)        }
+            modelSummary
+        }
     }
 
-    @ViewBuilder private var actions: some View {
-        Group {
-            if model.isBusy {
-                Button(L10n.tr("Cancel"), action: model.cancelRecording)
-                    .controlSize(.large)
-            } else {
-                Button { model.selectedPage = .transcribe } label: {
-                    Label(L10n.tr("Transcribe a File"), systemImage: "square.and.arrow.up")
-                }
-                .controlSize(.large)
-            }
+    private func workingDetail(animated: Bool) -> some View {
+        HStack(spacing: 12) {
+            Waveform(mode: .processing, animated: animated, color: .secondary, count: 24)
+                .accessibilityHidden(true)
+            Text(L10n.tr("Your words will appear where you were typing."))
+                .foregroundStyle(.secondary)
         }
-        .fixedSize()
-        .transition(.opacity)
+    }
+
+    private var modelSummary: some View {
+        let location = model.selectedModel.processingLocation
+        return (Text(model.selectedModel.localizedName).fontWeight(.semibold).foregroundColor(.primary)
+            + Text(verbatim: " · ")
+            + Text(location.isOnDevice ? L10n.tr("Runs on this Mac") : location.disclosure))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -253,16 +254,14 @@ private struct MicButton: View {
                 Circle()
                     .fill(working ? AnyShapeStyle(Color.secondary.opacity(0.25)) : AnyShapeStyle(tint.gradient))
                     .shadow(color: working ? .clear : tint.opacity(hovering ? 0.45 : 0.3), radius: hovering ? 12 : 8, y: 3)
-                if working {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: symbol)
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .contentTransition(.symbolEffect(.replace))
-                }
+                Image(systemName: symbol)
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .contentTransition(.symbolEffect(.replace))
+                    .opacity(working ? 0 : 1)
+                if working { ProgressView().controlSize(.small) }
             }
-            .frame(width: 58, height: 58)
+            .frame(width: HeroBadge.size, height: HeroBadge.size)
             .brightness(hovering && !working ? 0.05 : 0)
             .contentShape(Circle())
         }
@@ -481,11 +480,7 @@ private struct SetupTile: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(.cardFill, in: .rect(cornerRadius: 12, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(hovering ? Color.accentColor.opacity(0.45) : Color.cardStroke)
-            }
+            .cardSurface(stroke: hovering ? .accentColor.opacity(0.45) : .cardStroke)
             .contentShape(.rect(cornerRadius: 12))
         }
         .buttonStyle(PressableButtonStyle())

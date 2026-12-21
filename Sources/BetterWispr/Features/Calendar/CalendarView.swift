@@ -95,37 +95,41 @@ struct CalendarView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
                 Text(title)
                     .font(.title2.weight(.semibold))
-                HStack(spacing: 6) {
-                    Text(status)
-                        .foregroundStyle(.secondary)
-                    Button(L10n.tr("Choose calendars")) { model.showSettings(.meetings, focus: "useCalendar", using: openSettings) }
-                        .buttonStyle(.link)
-                    Button(L10n.tr("Add Account…"), action: model.addCalendarAccount)
-                        .buttonStyle(.link)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                Picker(L10n.tr("Calendar"), selection: $scope) {
+                    ForEach(CalendarScope.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                .font(.callout)
-                .lineLimit(1)
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                ControlGroup {
+                    Button { step(-1) } label: { Label(L10n.tr("Previous"), systemImage: "chevron.left") }
+                        .keyboardShortcut(.leftArrow, modifiers: .command)
+                    Button(L10n.tr("Today")) { date = .now }
+                        .keyboardShortcut("t", modifiers: .command)
+                    Button { step(1) } label: { Label(L10n.tr("Next"), systemImage: "chevron.right") }
+                        .keyboardShortcut(.rightArrow, modifiers: .command)
+                }
+                .fixedSize()
             }
-            Spacer(minLength: 12)
-            Picker(L10n.tr("Calendar"), selection: $scope) {
-                ForEach(CalendarScope.allCases, id: \.self) { Text($0.title).tag($0) }
+            HStack(spacing: 6) {
+                Text(status)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Button(L10n.tr("Choose calendars")) { model.showSettings(.meetings, focus: "useCalendar", using: openSettings) }
+                    .buttonStyle(.link)
+                    .fixedSize()
+                Button(L10n.tr("Add Account…"), action: model.addCalendarAccount)
+                    .buttonStyle(.link)
+                    .fixedSize()
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            ControlGroup {
-                Button { step(-1) } label: { Label(L10n.tr("Previous"), systemImage: "chevron.left") }
-                    .keyboardShortcut(.leftArrow, modifiers: .command)
-                Button(L10n.tr("Today")) { date = .now }
-                    .keyboardShortcut("t", modifiers: .command)
-                Button { step(1) } label: { Label(L10n.tr("Next"), systemImage: "chevron.right") }
-                    .keyboardShortcut(.rightArrow, modifiers: .command)
-            }
-            .fixedSize()
+            .font(.callout)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
@@ -330,34 +334,33 @@ private struct TimeGrid: View {
                 }
                 .padding(.vertical, 6)
             }
-            if allDay.contains(where: { !$0.isEmpty }) {
-                Divider()
-                HStack(alignment: .top, spacing: 0) {
-                    Text(L10n.tr("All day"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .frame(width: gutter - 6, alignment: .trailing)
-                        .padding(.trailing, 6)
-                    ForEach(Array(zip(days, allDay)), id: \.0) { _, dayEvents in
-                        VStack(spacing: 2) {
-                            ForEach(dayEvents, id: \.occurrenceID) { event in
-                                EventButton(model: model, event: event, now: now) {
-                                    Text(event.displayTitle)
-                                        .font(.caption)
-                                        .lineLimit(1)
-                                        .padding(.horizontal, 5)
-                                        .padding(.vertical, 2)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .background(event.color.opacity(0.25), in: .rect(cornerRadius: 4))
-                                }
+            Divider()
+            HStack(alignment: .top, spacing: 0) {
+                Text(L10n.tr("All day"))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .frame(width: gutter - 6, alignment: .trailing)
+                    .padding(.trailing, 6)
+                ForEach(Array(zip(days, allDay)), id: \.0) { _, dayEvents in
+                    VStack(spacing: 2) {
+                        ForEach(dayEvents, id: \.occurrenceID) { event in
+                            EventButton(model: model, event: event, now: now) {
+                                Text(event.displayTitle)
+                                    .font(.caption)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(event.color.opacity(0.25), in: .rect(cornerRadius: 4))
                             }
                         }
-                        .padding(.horizontal, 2)
-                        .frame(maxWidth: .infinity, alignment: .top)
                     }
+                    .padding(.horizontal, 2)
+                    .frame(maxWidth: .infinity, alignment: .top)
                 }
-                .padding(.vertical, 4)
             }
+            .frame(minHeight: 18, alignment: .top)
+            .padding(.vertical, 4)
             Divider()
             ScrollViewReader { proxy in
                 ScrollView {

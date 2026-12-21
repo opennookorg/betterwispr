@@ -106,6 +106,14 @@ struct PageColumn<Content: View>: View {
     }
 }
 
+extension View {
+    /// The filled, hairline-bordered surface behind every card and field on a page.
+    func cardSurface(cornerRadius: CGFloat = 12, stroke: Color = .cardStroke) -> some View {
+        background(.cardFill, in: .rect(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(stroke))
+    }
+}
+
 /// Rows separated by inset hairlines inside one rounded card, like a grouped list.
 struct GroupCard<Content: View>: View {
     @ViewBuilder let content: Content
@@ -113,9 +121,8 @@ struct GroupCard<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.cardFill)
-            .clipShape(.rect(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.cardStroke))
+            .clipShape(.rect(cornerRadius: 12, style: .continuous))
+            .cardSurface()
     }
 }
 
@@ -203,8 +210,7 @@ struct PageSearchField<Accessory: View>: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(.cardFill, in: .rect(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.cardStroke))
+            .cardSurface(cornerRadius: 8)
             accessory
         }
     }
@@ -235,9 +241,9 @@ extension View {
 @available(macOS 15, *)
 private struct CardFormStyle: FormStyle {
     func makeBody(configuration: Configuration) -> some View {
-        PageColumn(spacing: 22) {
+        PageColumn {
             ForEach(sections: configuration.content) { section in
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: 8) {
                     if !section.header.isEmpty {
                         section.header
                             .font(.callout.weight(.semibold))
@@ -297,7 +303,10 @@ private struct CardRowStyle: LabeledContentStyle {
 }
 
 extension Animation {
-    static let ui = Animation.smooth(duration: 0.3)
+    /// The app's standard motion, or none while Reduce Motion is on.
+    static var ui: Animation? {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .smooth(duration: 0.3)
+    }
 }
 
 struct Card<Content: View>: View {
@@ -308,8 +317,143 @@ struct Card<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(.cardFill, in: .rect(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.cardStroke))
+            .cardSurface()
+    }
+}
+
+/// The round coloured symbol that starts a hero card.
+struct HeroBadge: View {
+    static let size: CGFloat = 58
+    let symbol: String
+    let color: Color
+    var isActive = false
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 22, weight: .semibold))
+            .foregroundStyle(.white)
+            .symbolEffect(.variableColor.iterative, isActive: isActive)
+            .frame(width: Self.size, height: Self.size)
+            .background(color.gradient, in: Circle())
+            .shadow(color: color.opacity(0.3), radius: 8, y: 3)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The large card that opens a page. Its actions move under the text when the card is too narrow for both.
+struct HeroCard<Badge: View, Content: View, Actions: View>: View {
+    var stroke = Color.cardStroke
+    @ViewBuilder let badge: Badge
+    @ViewBuilder let content: Content
+    @ViewBuilder let actions: Actions
+    private let spacing: CGFloat = 18
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: spacing) {
+                badge
+                text.frame(minWidth: 260, idealWidth: 260, maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: spacing) { actions }.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: spacing) {
+                    badge
+                    text.frame(maxWidth: .infinity, alignment: .leading)
+                }
+                HStack(spacing: spacing) { actions }
+                    .padding(.leading, HeroBadge.size + spacing)
+            }
+        }
+        .padding(20)
+        .cardSurface(stroke: stroke)
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 6) { content }
+    }
+}
+
+extension Font {
+    static let heroTitle = Font.system(size: 19, weight: .semibold)
+}
+
+/// A button label as wide as its widest state, so the button doesn't resize when its state changes.
+struct SteadyLabel: View {
+    let states: [(title: String, symbol: String)]
+    let current: Int
+
+    var body: some View {
+        ZStack {
+            ForEach(states.indices, id: \.self) { index in
+                Label(states[index].title, systemImage: states[index].symbol)
+                    .labelStyle(.titleAndIcon)
+                    .opacity(index == current ? 1 : 0)
+                    .accessibilityHidden(index != current)
+            }
+        }
+    }
+}
+
+/// A dismissible notice across the top of a page.
+struct MessageBanner: View {
+    @Binding var message: String?
+    let dismissal: String
+
+    var body: some View {
+        if let message {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Text(message).textSelection(.enabled)
+                Spacer(minLength: 0)
+                Button { self.message = nil } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(dismissal)
+            }
+            .font(.callout)
+            .padding(12)
+            .background(.orange.opacity(0.1))
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+}
+
+/// A saved note or transcript in a list, which opens when clicked.
+struct DocumentRow<Detail: View>: View {
+    let symbol: String
+    let color: Color
+    let title: String
+    let date: Date
+    let open: () -> Void
+    @ViewBuilder let detail: Detail
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            SymbolTile(symbol: symbol, color: color, size: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).fontWeight(.medium).lineLimit(1)
+                detail
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Text(date.formatted(date: .omitted, time: .shortened))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(hovering ? Color.primary.opacity(0.035) : .clear)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .animation(.ui, value: hovering)
+        .onTapGesture(perform: open)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, open)
     }
 }
 
@@ -373,28 +517,74 @@ struct KeyCap: View {
     }
 }
 
-/// A localized sentence that draws its `%@` placeholder as the trigger's key cap.
+/// A localized sentence that draws its `%@` placeholder as the trigger's key cap and wraps like text.
 struct ShortcutSentence: View {
     let format: String
     let label: String
     let spoken: String
     var spacing: CGFloat = 4
+    @Environment(\.multilineTextAlignment) private var alignment
 
     var body: some View {
-        if let marker = format.range(of: "%@") {
-            HStack(spacing: spacing) {
-                part(format[..<marker.lowerBound])
-                KeyCap(label: label, spoken: spoken)
-                part(format[marker.upperBound...])
+        WordFlow(spacing: spacing, isCentered: alignment == .center) {
+            ForEach(Array(format.split(separator: " ").enumerated()), id: \.offset) { _, word in
+                if let marker = word.range(of: "%@") {
+                    HStack(spacing: 0) {
+                        Text(verbatim: String(word[..<marker.lowerBound]))
+                        KeyCap(label: label, spoken: spoken).fixedSize()
+                        Text(verbatim: String(word[marker.upperBound...]))
+                    }
+                } else {
+                    Text(verbatim: String(word))
+                }
             }
-        } else {
-            Text(verbatim: format)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(format.replacingOccurrences(of: "%@", with: spoken))
+        .accessibilityAddTraits(.isStaticText)
+    }
+}
+
+/// Places its views one after another and starts a new line when the next one doesn't fit.
+struct WordFlow: Layout {
+    let spacing: CGFloat
+    var isCentered = false
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let lines = lines(of: subviews.map { $0.sizeThatFits(.unspecified) }, in: proposal.width ?? .infinity)
+        return CGSize(width: lines.map(\.width).max() ?? 0, height: lines.map(\.height).reduce(0, +))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        var y = bounds.minY
+        for line in lines(of: sizes, in: bounds.width) {
+            var x = bounds.minX + (isCentered ? (bounds.width - line.width) / 2 : 0)
+            for index in line.indices {
+                subviews[index].place(at: CGPoint(x: x, y: y + line.height / 2), anchor: .leading, proposal: .unspecified)
+                x += sizes[index].width + spacing
+            }
+            y += line.height
         }
     }
 
-    @ViewBuilder private func part(_ text: Substring) -> some View {
-        let text = text.trimmingCharacters(in: .whitespaces)
-        if !text.isEmpty { Text(verbatim: text) }
+    struct Line: Equatable {
+        var indices: Range<Int>
+        var width: CGFloat
+        var height: CGFloat
+    }
+
+    func lines(of sizes: [CGSize], in width: CGFloat) -> [Line] {
+        var lines: [Line] = []
+        for (index, size) in sizes.enumerated() {
+            if let line = lines.last, line.width + spacing + size.width <= width + 0.5 {
+                lines[lines.count - 1] = Line(indices: line.indices.lowerBound..<index + 1,
+                                              width: line.width + spacing + size.width, height: max(line.height, size.height))
+            } else {
+                lines.append(Line(indices: index..<index + 1, width: size.width, height: size.height))
+            }
+        }
+        return lines
     }
 }
 
@@ -410,6 +600,20 @@ struct PressableButtonStyle: ButtonStyle {
     }
 }
 
+/// A green check beside a short state such as "Allowed" or "Ready".
+struct GrantedLabel: View {
+    let title: String
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        }
+        .foregroundStyle(.secondary)
+    }
+}
+
 struct PermissionRow: View {
     let title: String
     let detail: String
@@ -419,18 +623,27 @@ struct PermissionRow: View {
     var body: some View {
         LabeledContent {
             if granted {
-                Label {
-                    Text(L10n.tr("Allowed"))
-                } icon: {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                }
-                .foregroundStyle(.secondary)
+                GrantedLabel(title: L10n.tr("Allowed"))
             } else {
                 Button(L10n.tr("Allow…"), action: action)
             }
         } label: {
             Text(title)
             Text(detail)
+        }
+    }
+}
+
+/// A model download's progress, or why it stopped.
+struct InstallationStatus: View {
+    let installation: ModelInstallation
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if installation.failure == nil { ProgressView(value: installation.progress) }
+            Text(installation.failure.map { L10n.tr("Download stopped: %@", String($0)) } ?? installation.progressLabel)
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(installation.failure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
         }
     }
 }
