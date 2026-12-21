@@ -1707,11 +1707,20 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   a second late, and with the dashboard open its timer advances a second at a time
   without skipping one. The recording and the whole transcript are unaffected, and
   a dictation under 5:00 looks as it did before.
-- [ ] Toggle-record past one hour. A short toast reminds you it is still recording
-  and names the limit, without taking focus or changing the capsule, and comes
-  back each hour. The hard stop (4,278,190,080 frames, about 24 hours 45 minutes at
-  48 kHz) is covered by `theWriterStopsAtItsFrameLimitAndKeepsWhatItCaptured` and
+- [ ] In Settings > Dictation, Stop long dictations after shows 30
+  minutes on a workspace saved before this change. Set it to 15 minutes and
+  toggle-record past 15:00: the recording finishes by itself, a Recording stopped
+  toast names the 15 minute limit, and what was captured is transcribed and pasted
+  as usual. A dictation stopped by the cap still delivers once, and Escape or the
+  cancel shortcut still cancels it. The frame ceiling of 4,278,190,080 frames
+  (about 24 hours 45 minutes at 48 kHz) and what reaches the file at the limit are
+  covered by `theWriterStopsAtItsFrameLimitAndKeepsWhatItCaptured` and
   `theHardStopFinishesTheRecordingInsteadOfDroppingIt`, not by a real recording.
+- [ ] Set Stop long dictations after to 2 hours and toggle-record past one hour. A
+  short toast reminds you it is still recording and names the limit, without taking
+  focus or changing the capsule, and comes back each hour. With 15 minutes or 30
+  minutes no reminder appears, because the cap ends the recording first. At 1 hour
+  the reminder and the stop land within one audio buffer, so either order is fine.
 - [ ] Unplug the only microphone during a long dictation. The failure card offers
   Try again on what was captured, and with history on History lists it.
 - [ ] Turn on Hide capsule while dictating, with the floating capsule both on

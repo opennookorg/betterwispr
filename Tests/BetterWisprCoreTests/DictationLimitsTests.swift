@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import os
 import Testing
 @testable import BetterWisprCore
 
@@ -77,12 +78,11 @@ import Testing
     for url in kept { #expect(FileManager.default.fileExists(atPath: url.path), "\(url.lastPathComponent)") }
 }
 
-@Test func voiceLevelBatcherPassesShortRecordingsThroughBatchesLongOnesAndNotifiesLimitOnce() {
+@Test func voiceLevelBatcherPassesShortRecordingsThroughBatchesLongOnesAndNeverHoldsTheLimit() {
     let batcher = VoiceLevelBatcher(startedAt: 0, extendedThreshold: 300)
 
     let first = batcher.push(loudness: [0.1], duration: 0.02, endTime: 0.02, uptime: 0.02, atLimit: false)
     #expect(first?.loudness == [0.1])
-    #expect(first?.notifyFrameLimit == false)
 
     #expect(batcher.push(loudness: [0.2], duration: 0.02, endTime: 0.04, uptime: 0.04, atLimit: false)?.loudness == [0.2])
     #expect(batcher.push(loudness: [0.3], duration: 0.02, endTime: 0.06, uptime: 0.06, atLimit: false)?.loudness == [0.3])
@@ -94,7 +94,62 @@ import Testing
     #expect(abs((extended?.duration ?? 0) - 0.04) < 0.0001)
     #expect(batcher.push(loudness: [], duration: 0.02, endTime: 301.2, uptime: 301.2, atLimit: false)?.loudness == [])
 
-    let limit = batcher.push(loudness: [], duration: 0.02, endTime: 301.22, uptime: 301.22, atLimit: true)
-    #expect(limit?.notifyFrameLimit == true)
-    #expect(batcher.push(loudness: [], duration: 0.02, endTime: 302, uptime: 302, atLimit: true) == nil)
+    #expect(batcher.push(loudness: [0.8], duration: 0.02, endTime: 301.22, uptime: 301.22, atLimit: false) == nil)
+    #expect(batcher.push(loudness: [], duration: 0.02, endTime: 301.24, uptime: 301.24, atLimit: true)?.loudness == [0.8])
+}
+
+@Test func configurableDurationLimitsStayBoundedUnderFrameOverflow() throws {
+    #expect(DictationLimits.defaultMaximumDuration == 30 * 60)
+    #expect(DictationLimits.frameLimit(for: 30 * 60, sampleRate: 48_000) == 86_400_000)
+    #expect(DictationLimits.frameLimit(for: 100_000, sampleRate: 48_000) == DictationLimits.maximumFrames)
+    #expect(DictationLimits.frameLimit(for: nil, sampleRate: 48_000) == DictationLimits.maximumFrames)
+    #expect(DictationLimits.frameLimit(for: 0, sampleRate: 48_000) == DictationLimits.maximumFrames)
+
+    let defaults = AppSettings()
+    #expect(defaults.maximumRecordingDuration == .thirtyMinutes)
+
+    var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(defaults)) as? [String: Any])
+    json["maximumRecordingDuration"] = nil
+    var decoded = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(decoded.maximumRecordingDuration == .thirtyMinutes)
+
+    json["maximumRecordingDuration"] = 999
+    decoded = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(decoded.maximumRecordingDuration == .thirtyMinutes)
+
+    json["maximumRecordingDuration"] = 60
+    decoded = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(decoded.maximumRecordingDuration == .oneHour)
+}
+
+@Test func liveSampleTapStopsDeliveringOnceSampleLimitIsCrossedOrStopped() throws {
+    let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 960))
+    buffer.frameLength = 960
+    buffer.floatChannelData?[0].update(repeating: 0.25, count: 960)
+
+    let delivered = OSAllocatedUnfairLock(initialState: [[Float]]())
+    let tap = LiveSampleTap(maximumSamples: 500) { samples in
+        delivered.withLock { $0.append(samples) }
+    }
+
+    tap.receive(buffer)
+    #expect(!tap.isStopped)
+    tap.receive(buffer)
+    #expect(tap.isStopped)
+    tap.receive(buffer)
+    tap.receive(buffer)
+
+    let chunks = delivered.withLock { $0 }
+    #expect(chunks.count == 2)
+    #expect(chunks.reduce(0) { $0 + $1.count } > 500)
+
+    let manualDelivered = OSAllocatedUnfairLock(initialState: 0)
+    let manualTap = LiveSampleTap(maximumSamples: 10_000) { samples in
+        manualDelivered.withLock { $0 += samples.count }
+    }
+    manualTap.stop()
+    #expect(manualTap.isStopped)
+    manualTap.receive(buffer)
+    #expect(manualDelivered.withLock { $0 } == 0)
 }
