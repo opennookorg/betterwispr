@@ -41,8 +41,27 @@ Sources/
     Transcription/    English filler/stutter cleanup, spoken email layout, optional notes-model polish, writing styles and vocabulary replacements
     Notes/            Meeting notes with Apple Intelligence, the built-in model, Ollama, signed-in CLIs and explicit API connections
     Integrations/     Clipboard and guarded paste delivery, Claude prompt recognition, the yt-dlp link downloader and the read-only MCP server
+    Telemetry/        Anonymous usage counts: events, bounded queue, transports, install identifier
   BetterWisprCLI/      Developer entry point for model and file smoke tests
 ```
+
+## Usage telemetry
+
+`AppSettings.telemetryEnabled` is on by default and drives Settings › Privacy.
+`AppModel.telemetry` (`TelemetryReporter`) pulls events from the app and hands
+them to `TelemetryClient`, an actor that queues them in
+`telemetry-queue.json` beside the workspace, sends them in batches of at most
+20, retries a dropped connection or a 5xx three times with backoff, and flushes
+for at most two seconds when the app quits. The queue holds at most 500 events.
+Nothing is written or sent while the setting is off; turning it off cancels an
+in-flight send, deletes the queue and removes the Keychain install identifier.
+
+Event properties are a closed list (`TelemetryProperty`), and every identifier
+is cut to the shape of an identifier, so no transcript, path or prompt can be
+sent. `TelemetryConfiguration` reads `BetterWisprTelemetryEndpoint` and
+`BetterWisprTelemetryWriteKey` from `Info.plist` (or the matching
+`BETTERWISPR_TELEMETRY_*` environment variables). While both are empty the
+no-op transport is active and nothing leaves the Mac. See [privacy](../PRIVACY.md).
 
 ## Dictation flow
 

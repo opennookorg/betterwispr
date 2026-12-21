@@ -1212,3 +1212,8 @@
 "Maybe" = "Maybe";
 "Awaiting reply" = "Awaiting reply";
 "Organizer" = "Organizer";
+"Privacy" = "Privacy";
+"Share anonymous usage data" = "Share anonymous usage data";
+"Counts, never content: app and macOS version, chip type, how long and how many words each dictation had, its speech model, whether formatting ran, whether transcription failed, models added or removed, when meeting notes start and stop, onboarding steps reached, and which settings you change, as the setting name and chosen option." = "Counts, never content: app and macOS version, chip type, how long and how many words each dictation had, its speech model, whether formatting ran, whether transcription failed, models added or removed, when meeting notes start and stop, onboarding steps reached, and which settings you change, as the setting name and chosen option.";
+"Never sent: recordings, transcripts, clipboard contents, window titles, file paths, meeting content, prompts or API keys. A random install ID in your Keychain stands in for an account and is replaced when you turn this off. Turning this off stops every send at once and deletes queued events; unsent events otherwise stay on this Mac, at most 500." = "Never sent: recordings, transcripts, clipboard contents, window titles, file paths, meeting content, prompts or API keys. A random install ID in your Keychain stands in for an account and is replaced when you turn this off. Turning this off stops every send at once and deletes queued events; unsent events otherwise stay on this Mac, at most 500.";
+"Anonymous usage counts help improve BetterWispr. Turn them off in Settings › Privacy." = "Anonymous usage counts help improve BetterWispr. Turn them off in Settings › Privacy.";

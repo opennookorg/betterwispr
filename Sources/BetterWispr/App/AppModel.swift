@@ -230,6 +230,9 @@ final class AppModel {
     var onShowNotetaker: ((UUID) -> Void)?
 
     @ObservationIgnored let mediaPauser: MediaPauser
+    @ObservationIgnored let telemetry: TelemetryReporter
+    /// Settings as last saved, so only keys the user changed are reported.
+    @ObservationIgnored private var telemetryBaseline: AppSettings?
     @ObservationIgnored private let store: LocalStore
     @ObservationIgnored private let failedDictationStore: FailedDictationStore
     @ObservationIgnored private let recorder = AudioRecorder()
@@ -321,9 +324,14 @@ final class AppModel {
             styleExamples = examples
             styleExampleStore = examplesStore
         }
+        telemetry = TelemetryReporter(store: store, enabled: settings.telemetryEnabled)
+        meetings.telemetry = telemetry
         meetingDetector.timeout = settings.meetingPromptTimeout.seconds
         if storageIsReadable, !settings.saveHistory { deleteKeptAudio() } else { pruneFailedDictations() }
-        guard startsServices else { return }
+        guard startsServices else {
+            telemetryBaseline = settings
+            return
+        }
         self.mediaPauser.onMuteFailure = { ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t mute other apps"), $0)) }
         if settings.pauseMediaWhileDictating { Task { await AppleEventMediaPlayers.requestPermission() } }
         AudioRecorder.removeLeftovers()
@@ -378,6 +386,7 @@ final class AppModel {
             MainActor.assumeIsolated { self?.holdBackReturn() }
         }
         _ = DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main, using: warmUpAfterWake)
+        telemetryBaseline = settings
     }
 
     func shortcutPressed(formatting: Bool = false) {
@@ -1071,6 +1080,10 @@ final class AppModel {
                 let transcript = Transcript(text: text, rawText: raw, duration: audio.duration,
                                             modelName: model.name, language: language ?? "auto",
                                             appBundleID: appBundleID, vocabularyFixes: fixes + heard.fixes + recognitionFixes)
+                self.telemetry.record(.dictationCompleted(duration: audio.duration,
+                                                          wordCount: text.split { $0.isWhitespace }.count,
+                                                          engine: model.engine, modelID: model.id,
+                                                          formatting: format != nil))
                 var persistenceWarning: String?
                 if writingSettings.saveHistory {
                     do { try self.addToHistory(transcript) } catch { persistenceWarning = error.localizedDescription }
@@ -1134,6 +1147,7 @@ final class AppModel {
                     self.keepFailedDictation(recording)
                     failure.message += L10n.tr(" You can try this same recording again.")
                 }
+                self.telemetry.record(.transcriptionFailed(TelemetryErrorCode.classify(error)))
                 self.fail(failure)
             }
         }
@@ -1533,8 +1547,12 @@ final class AppModel {
     func removeBuiltInModel() {
         guard !isInstalling, canEditConnections else { return }
         Task {
-            do { try await BuiltInModel.remove() }
-            catch { statusMessage = L10n.tr("Couldn’t remove %@: %@", String(BuiltInModel.displayName), String(error.localizedDescription)) }
+            do {
+                try await BuiltInModel.remove()
+                telemetry.record(.modelUninstalled(Self.builtInModelID))
+            } catch {
+                statusMessage = L10n.tr("Couldn’t remove %@: %@", String(BuiltInModel.displayName), String(error.localizedDescription))
+            }
             refreshModels()
         }
     }
@@ -1570,6 +1588,7 @@ final class AppModel {
                 self.installation = nil
                 self.installTask = nil
                 self.refreshModels()
+                self.telemetry.record(.modelInstalled(id))
                 completion()
                 if self.speakerDetectionQueued { self.installSpeakerDetection() }
             } catch {
@@ -1900,6 +1919,7 @@ final class AppModel {
     }
 
     func saveSettings() {
+        reportTelemetrySettings()
         if !settings.sendsAfterPaste { holdBackReturn() }
         if startsServices { applyDockVisibility() }
         syncShiftShortcut()
@@ -1920,6 +1940,21 @@ final class AppModel {
         meetingDetector.timeout = settings.meetingPromptTimeout.seconds
         meetings.remembersVoices = settings.rememberVoices
         onPresentationChange?()
+    }
+
+    /// Reports whitelisted setting keys as enum cases only, and applies the
+    /// telemetry switch at once, so turning it off stops sends and clears the queue.
+    private func reportTelemetrySettings() {
+        telemetry.setEnabled(settings.telemetryEnabled)
+        guard let baseline = telemetryBaseline else {
+            telemetryBaseline = settings
+            return
+        }
+        guard baseline != settings else { return }
+        telemetryBaseline = settings
+        for change in TelemetrySettingsDiff.changes(from: baseline, to: settings) {
+            telemetry.record(.settingChanged(change))
+        }
     }
 
     func applyDockVisibility() {

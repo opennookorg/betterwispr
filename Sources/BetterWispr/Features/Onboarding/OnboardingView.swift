@@ -130,6 +130,7 @@ struct OnboardingView: View {
                 : L10n.tr("Press %@ to start dictating", shortcut), systemImage: "keyboard")
             Label(L10n.tr("Built-in models keep your audio on this Mac"), systemImage: "lock.fill")
             Label(L10n.tr("Add names and terms in Vocabulary"), systemImage: "character.book.closed")
+            Label(L10n.tr("Anonymous usage counts help improve BetterWispr. Turn them off in Settings › Privacy."), systemImage: "chart.bar")
         }
         .font(.body)
         .foregroundStyle(.secondary)
@@ -329,6 +330,7 @@ struct OnboardingView: View {
         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.45)) { step = target }
         model.settings.onboardingStep = target.rawValue
         model.saveSettings()
+        model.telemetry.record(.onboardingStepReached(target.rawValue))
     }
 }
 
