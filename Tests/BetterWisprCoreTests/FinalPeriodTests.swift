@@ -17,6 +17,8 @@ import Testing
     ("「はい。」", "「はい」"),
     ("He said \"fine\".", "He said \"fine\""),
     ("Сделай так (как я сказал).", "Сделай так (как я сказал)"),
+    ("（完了。）", "（完了）"),
+    ("これはテストです｡", "これはテストです"),
 ])
 func finalPeriodRemovalKeepsTheRestOfTheDictation(input: String, expected: String) {
     #expect(StyleFormatter.removingFinalPeriod(from: input) == expected)
@@ -27,6 +29,7 @@ func finalPeriodRemovalKeepsTheRestOfTheDictation(input: String, expected: Strin
     "See you at 5 p.m.", "Версия 2.0", "Версия 2.0.", "Открой example.com.",
     "Первое предложение.\n\nПодпись", "1. Открыть приложение\n2. ",
     "\"See you at 5 p.m.\"", "これで終わり…", "Подожди..", "。",
+    "1. Открыть\n2.", "版本 2.0。", "5.",
 ])
 func finalPeriodRemovalPreservesOtherEndings(input: String) {
     #expect(StyleFormatter.removingFinalPeriod(from: input) == input)

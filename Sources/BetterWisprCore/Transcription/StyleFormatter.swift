@@ -56,7 +56,7 @@ public enum StyleFormatter {
         guard let end = text.lastIndex(where: { !$0.isWhitespace && !closingMarks.contains($0) }),
               sentencePeriods.contains(text[end]) else { return nil }
         let before = text[..<end]
-        if text[end] == ".", text.index(after: end) != text.endIndex {
+        if text[end] == "." {
             let line = before.reversed().prefix { !$0.isNewline }
             guard !line.allSatisfy(\.isNumber) else { return nil }
         }
@@ -66,8 +66,8 @@ public enum StyleFormatter {
         return word.contains(".") ? nil : end
     }
 
-    private static let sentencePeriods: Set<Character> = [".", "。", "．"]
-    private static let closingMarks: Set<Character> = ["\"", "'", "”", "’", "»", ")", "]", "」", "』"]
+    private static let sentencePeriods: Set<Character> = [".", "。", "．", "｡", "﹒"]
+    private static let closingMarks: Set<Character> = ["\"", "'", "”", "’", "»", ")", "]", "）", "」", "』", "】"]
 
     private static func joiningGreeting(_ text: String) -> String {
         guard let match = text.firstMatch(of: /\A([^\n.!?,]{1,40}),\n+(\p{L}[\p{L}'’]*)/),
