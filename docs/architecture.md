@@ -166,7 +166,9 @@ the policy immediately and persist through the existing workspace store.
    context is captured for the mode chosen at the start, so a trigger word can
    turn it off but not on. A saved mode with an unknown cleanup or tone makes the
    workspace unreadable and leaves the file untouched.
-   Vocabulary runs last so it can restore names a tone lowercased.
+   Vocabulary runs last so it can restore names a tone lowercased. With the
+   opt-in “Remove final period”, one closing period or full stop is then dropped
+   in any language, while the raw text stays as recognized.
    Keep both raw and final text, plus the destination bundle ID and vocabulary
    fix count for Insights; save a transcript only when history is enabled.
 6. Deliver through clipboard/guarded paste when enabled. Only paste if the
@@ -667,8 +669,10 @@ on by default and turned off by `AppSettings.detectMeetings`. It only reads
 local state and never records anything itself.
 
 1. `MicrophoneActivityObserver` listens to Core Audio's process object list and
-   to each process's `kAudioProcessPropertyIsRunningInput`. These are reported
-   from macOS 14.2. Older systems detect nothing.
+   to each process's `kAudioProcessPropertyIsRunningInput` and
+   `kAudioProcessPropertyIsRunning`. Teams can announce only the latter at a
+   call boundary. On either event the detector reads the actual input state.
+   These properties are available from macOS 14.2.
 2. `MeetingPlatform.app(recording:)` maps the recording processes to known apps.
    Helper processes such as `com.google.Chrome.helper` map to their app, and
    `com.apple.WebKit.GPU` maps to Safari. Unknown apps, BetterWispr included,
