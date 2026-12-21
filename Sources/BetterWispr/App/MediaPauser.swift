@@ -12,6 +12,14 @@ enum MediaApp: String, CaseIterable, Sendable {
         case .spotify: "spfy"
         }
     }
+
+    /// Music exposes `player volume`; Spotify only exposes `sound volume`.
+    var volumeProperty: String {
+        switch self {
+        case .music: "pVol"
+        case .spotify: "pSVo"
+        }
+    }
 }
 
 enum PlayerState: Sendable {
@@ -211,7 +219,7 @@ struct AppleEventMediaPlayers: MediaPlayers {
 
     @concurrent
     func volume(of app: MediaApp) async -> Int? {
-        guard let specifier = Self.propertySpecifier("pVol") else { return nil }
+        guard let specifier = Self.propertySpecifier(app.volumeProperty) else { return nil }
         let reply = Self.send("core", "getd", to: app, directObject: specifier)
         guard let descriptor = reply?.paramDescriptor(forKeyword: Self.code("----"))?.coerce(toDescriptorType: typeSInt32) else { return nil }
         let value = Int(descriptor.int32Value)
@@ -220,7 +228,7 @@ struct AppleEventMediaPlayers: MediaPlayers {
 
     @concurrent
     func setVolume(_ volume: Int, for app: MediaApp) async {
-        guard let specifier = Self.propertySpecifier("pVol") else { return }
+        guard let specifier = Self.propertySpecifier(app.volumeProperty) else { return }
         let bounded = Int32(min(max(volume, 0), 100))
         Self.send("core", "setd", to: app, directObject: specifier, data: NSAppleEventDescriptor(int32: bounded))
     }

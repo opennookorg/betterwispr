@@ -50,6 +50,7 @@ final class SystemAudioDuckTap: DuckingTap {
     private var procID: AudioDeviceIOProcID?
     private var outputDeviceID = AudioObjectID(kAudioObjectUnknown)
     private var starting = false
+    private var rebuildOnStart = false
     private var outputListener: AudioObjectPropertyListenerBlock?
     private let queue = DispatchQueue(label: "org.betterwispr.music-duck", qos: .userInitiated)
     private let gainState = OSAllocatedUnfairLock(initialState: GainState())
@@ -62,7 +63,13 @@ final class SystemAudioDuckTap: DuckingTap {
 
     func begin(targetGain: Float) async throws {
         starting = true
-        defer { starting = false }
+        var started = false
+        defer {
+            starting = false
+            guard started, rebuildOnStart else { return }
+            rebuildOnStart = false
+            Task { @MainActor in await self.rebuildForOutputDeviceChange() }
+        }
         let outputID = try Self.defaultOutputDevice()
         let outputUID = try Self.deviceUID(outputID)
         let outputFormat = try Self.streamFormat(outputID, scope: kAudioDevicePropertyScopeOutput, step: L10n.tr("read the output audio format"))
@@ -106,6 +113,7 @@ final class SystemAudioDuckTap: DuckingTap {
             try? await Task.sleep(for: Self.settleDelay)
             guard outputDeviceID != kAudioObjectUnknown else { return }
             setTargetGain(targetGain)
+            started = true
         } catch {
             stop()
             throw error
@@ -141,17 +149,26 @@ final class SystemAudioDuckTap: DuckingTap {
         )
         let block = Self.makeOutputListener { [weak self] in
             Task { @MainActor [weak self] in
-                guard let self, !self.starting, self.outputDeviceID != kAudioObjectUnknown else { return }
-                let latest = (try? Self.defaultOutputDevice()) ?? AudioObjectID(kAudioObjectUnknown)
-                guard latest != self.outputDeviceID else { return }
-                let target = self.gainState.withLock { $0.target }
-                self.stop()
-                try? await self.begin(targetGain: target)
+                guard let self else { return }
+                guard !self.starting else {
+                    self.rebuildOnStart = true
+                    return
+                }
+                await self.rebuildForOutputDeviceChange()
             }
         }
         if AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue, block) == noErr {
             outputListener = block
         }
+    }
+
+    /// Moves the tap to the current default output device unless it is already there.
+    private func rebuildForOutputDeviceChange() async {
+        let latest = (try? Self.defaultOutputDevice()) ?? AudioObjectID(kAudioObjectUnknown)
+        guard latest != outputDeviceID else { return }
+        let target = gainState.withLock { $0.target }
+        stop()
+        try? await begin(targetGain: target)
     }
 
     private nonisolated static func makeIOProc(state: OSAllocatedUnfairLock<GainState>,

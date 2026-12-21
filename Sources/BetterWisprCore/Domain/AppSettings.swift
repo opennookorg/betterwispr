@@ -145,7 +145,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Lowers other apps' audio while dictating instead of pausing or muting, then restores it.
     public var musicModeWhileDictating: Bool = true
     public static let musicModeVolumeRange: ClosedRange<Float> = 0.05...0.75
-    /// Fraction of the player's current volume kept while Music mode is active.
+    /// How loud other apps' audio stays while Music mode is active: a gain on the tapped audio, or before macOS 14.2 the factor applied to Music's and Spotify's own volume.
     public var musicModeVolumeLevel: Float = 0.30
     /// Pauses Music and Spotify while the microphone is open, then resumes only what it paused.
     public var pauseMediaWhileDictating: Bool = true
