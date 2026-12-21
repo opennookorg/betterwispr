@@ -1195,6 +1195,7 @@
 "A remote provider receives the finished dictation text after you approve sending it." = "A remote provider receives the finished dictation text after you approve sending it.";
 "Send this transcript to %@ for translation?" = "Send this transcript to %@ for translation?";
 "If you decline, the dictation is delivered without translation." = "If you decline, the dictation is delivered without translation.";
+"Don’t translate" = "Don’t translate";
 "Couldn’t copy the translation" = "Couldn’t copy the translation";
 "Translate" = "Translate";
 "Translating to %@…" = "Translating to %@…";

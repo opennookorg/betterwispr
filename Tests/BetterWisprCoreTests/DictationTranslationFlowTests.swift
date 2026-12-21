@@ -267,6 +267,7 @@ private func settle(_ model: AppModel, timeout: Duration = .seconds(3)) async th
         return "The build is ready."
     }, prepare: { settings in
         settings.voiceTranslationCommands = true
+        settings.translationSelection = .ollama("test-model")
     })
     recording.translationLanguage = "de"
 

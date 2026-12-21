@@ -1195,6 +1195,7 @@
 "A remote provider receives the finished dictation text after you approve sending it." = "Un fournisseur distant reçoit le texte final de la dictée après votre autorisation.";
 "Send this transcript to %@ for translation?" = "Envoyer cette transcription à %@ pour la traduire ?";
 "If you decline, the dictation is delivered without translation." = "Si vous refusez, la dictée est insérée sans traduction.";
+"Don’t translate" = "Ne pas traduire";
 "Couldn’t copy the translation" = "Impossible de copier la traduction";
 "Translate" = "Traduire";
 "Translating to %@…" = "Traduction en %@…";

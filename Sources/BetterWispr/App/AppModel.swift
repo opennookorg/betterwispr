@@ -54,7 +54,8 @@ enum DictationQuestion: Equatable {
     }
     var refusal: String {
         switch self {
-        case .send, .translate: L10n.tr("Don’t send")
+        case .send: L10n.tr("Don’t send")
+        case .translate: L10n.tr("Don’t translate")
         case .paste: L10n.tr("Copy instead")
         }
     }
@@ -1557,6 +1558,12 @@ final class AppModel {
             do {
                 result = try await self.translatedTranscript(recovery.transcript, to: recovery.language,
                                                              settings: self.settings, token: token)
+            } catch is TranslationDeclined {
+                guard self.generation == token, !Task.isCancelled else { return }
+                self.partialTranscript = recovery.transcript.text
+                self.statusMessage = recovery.message
+                self.phase = .translationFailed
+                return
             } catch {
                 guard self.generation == token, !Task.isCancelled else { return }
                 self.showTranslationFailure(recovery.transcript, language: recovery.language, error: error, save: false)
@@ -1704,7 +1711,8 @@ final class AppModel {
     /// Preserves unfinished dictation in History when the app quits and history is enabled.
     func keepDictationForQuit() {
         var savedSource = false
-        if let source = pendingTranslationSource.take(), settings.saveHistory {
+        if let source = pendingTranslationSource.take(), settings.saveHistory,
+           !history.contains(where: { $0.id == source.id }) {
             do {
                 try addToHistory(source)
                 savedSource = true
@@ -2297,7 +2305,8 @@ final class AppModel {
     }
 
     func restoreOriginal(_ transcript: Transcript) {
-        let original = transcript.rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let original = (transcript.translation?.sourceText ?? transcript.rawText)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !original.isEmpty, let index = history.firstIndex(where: { $0.id == transcript.id }), history[index].text != original else { return }
         let previous = history
         history[index].text = original
