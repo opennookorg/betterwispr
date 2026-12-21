@@ -68,7 +68,7 @@
 "@code_kartik on X" = "@code_kartik sur X";
 "A few seconds from %@ couldn’t be transcribed. %@" = "Quelques secondes de %@ n’ont pas pu être transcrites. %@";
 "A fixed language gives more consistent results." = "Une langue fixe donne des résultats plus réguliers.";
-"A key combination, a modifier alone or a side mouse button. Esc cancels." = "Une combinaison de touches, une touche de modification seule ou un bouton latéral de la souris. Esc annule.";
+"A key combination, a modifier alone, two modifiers together or a side mouse button. Esc cancels." = "Une combinaison de touches, une touche de modification seule, deux touches de modification ensemble ou un bouton latéral de la souris. Esc annule.";
 "A lighter multilingual Whisper model with a smaller download." = "Un modèle Whisper multilingue plus léger, avec un téléchargement moins volumineux.";
 "A meeting note started during an event takes its title and the people invited." = "Une note de réunion commencée pendant un événement reprend son titre et ses invités.";
 "A mode changes cleanup and tone in the apps and websites it lists, or when you start or end a dictation with its trigger word. A trigger word wins over a website, and a website wins over an app. Websites are detected through Accessibility in supported browsers, and the address is used only on this Mac." = "Un mode change le nettoyage et le ton dans les apps et sites web de sa liste, ou quand vous commencez ou terminez une dictée par son mot déclencheur. Un mot déclencheur prime sur un site web, qui prime sur une app. Les sites sont détectés par l’accessibilité dans les navigateurs compatibles ; leur adresse est utilisée uniquement sur ce Mac.";
@@ -469,6 +469,7 @@
 "Hold to say something short." = "Maintenez pour dire quelque chose de court.";
 "Hold to speak and release to finish. Or tap once to dictate hands-free, then press again or click ✓ to finish." = "Maintenez pour parler et relâchez pour terminer. Ou appuyez une fois pour dicter sans garder les mains sur le clavier, puis appuyez de nouveau ou cliquez sur ✓ pour terminer.";
 "Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is." = "Maintenez ⌃, ⌥ ou ⌘ et appuyez sur une touche, ou appuyez sur une touche F. Échap conserve le réglage.";
+"Hold ⌃, ⌥ or ⌘ and press a key, press and release two modifiers together, or press an F-key. Esc leaves it as it is." = "Maintenez ⌃, ⌥ ou ⌘ et appuyez sur une touche, appuyez puis relâchez deux modificateurs ensemble, ou appuyez sur une touche F. Échap conserve le réglage.";
 "Home" = "Accueil";
 "Hour" = "Heure";
 "Hugging Face didn’t send the model files. Check your internet connection and try again." = "Hugging Face n’a pas envoyé les fichiers du modèle. Vérifiez votre connexion Internet et réessayez.";
@@ -585,6 +586,7 @@
 "Needs Accessibility. Otherwise, text is copied." = "Nécessite l’accessibilité. Sinon, le texte est copié.";
 "Needs Accessibility. Set “Press 🌐 key to” to “Do Nothing” in Keyboard settings." = "Nécessite l’accessibilité. Dans les réglages Clavier, choisissez « Ne rien faire » pour « Appuyer sur la touche 🌐 pour ».";
 "Needs Accessibility. Uses the left or right key you recorded." = "Nécessite l’accessibilité. Utilise la touche gauche ou droite que vous avez enregistrée.";
+"Needs Accessibility. Either side of each key works." = "Nécessite l’accessibilité. Chaque touche fonctionne des deux côtés.";
 "Needs Screen Recording. Allow BetterWispr under Privacy & Security, Screen & System Audio Recording in System Settings, then reopen BetterWispr." = "Nécessite l’enregistrement de l’écran. Dans Réglages Système, Confidentialité et sécurité, Enregistrement de l’écran et de l’audio système, autorisez BetterWispr, puis rouvrez-le.";
 "Needs attention" = "Intervention nécessaire";
 "Never" = "Jamais";
@@ -699,7 +701,7 @@
 "Press %@, say something, then press it again." = "Appuyez sur %@, dites quelque chose, puis appuyez de nouveau.";
 "Press Return after pasting into Claude Desktop, or into Claude Code in the VS Code panel, Terminal or iTerm2. Elsewhere, text is only pasted. Hold Shift to paste only. Return also answers a Claude Code question, such as a permission prompt." = "Appuie sur Retour après avoir collé dans Claude Desktop ou Claude Code, dans le panneau VS Code, Terminal ou iTerm2. Ailleurs, le texte est seulement collé. Maintenez Maj pour coller uniquement. Retour répond aussi aux questions de Claude Code, comme une demande d’autorisation.";
 "Press and release one modifier alone, or hold the modifiers and press another key." = "Appuyez puis relâchez une seule touche de modification, ou maintenez ces touches et appuyez sur une autre touche.";
-"Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, use a key combination, or press an F-key. Esc cancels." = "Appuyez puis relâchez ⌃, ⌥, ⇧, ⌘ ou Fn seule, utilisez une combinaison de touches ou appuyez sur une touche F. Échap annule.";
+"Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, press and release two modifiers together, use a key combination, or press an F-key. Esc cancels." = "Appuyez puis relâchez ⌃, ⌥, ⇧, ⌘ ou Fn seule, appuyez puis relâchez deux modificateurs ensemble, utilisez une combinaison de touches ou appuyez sur une touche F. Échap annule.";
 "Press once to speak. Press again or click ✓ to finish." = "Appuyez une fois pour parler. Appuyez de nouveau ou cliquez sur ✓ pour terminer.";
 "Press to toggle" = "Appuyer pour basculer";
 "Previews Parakeet’s recognition in the capsule while you record. The pasted text is still the full recognition." = "Affiche un aperçu de la reconnaissance de Parakeet dans la capsule pendant l’enregistrement. Le texte collé provient toujours de la reconnaissance complète.";
@@ -1268,6 +1270,11 @@
 "Maybe" = "Peut-être";
 "Awaiting reply" = "En attente de réponse";
 "Organizer" = "Organisateur";
+"Privacy" = "Confidentialité";
+"Share anonymous usage data" = "Partager des données d’utilisation anonymes";
+"Counts, never content: app and macOS version, chip type, how long and how many words each dictation had, its speech model, whether formatting ran, whether transcription failed, models added or removed, when meeting notes start and stop, onboarding steps reached, and which settings you change, as the setting name and chosen option." = "Des comptes, jamais du contenu : version de l’app et de macOS, type de puce, durée et nombre de mots de chaque dictée, modèle de reconnaissance, formatage appliqué ou non, échec de transcription, modèles ajoutés ou supprimés, début et fin des notes de réunion, étapes d’accueil atteintes, et réglages modifiés, sous forme du nom du réglage et de l’option choisie.";
+"Never sent: recordings, transcripts, clipboard contents, window titles, file paths, meeting content, prompts or API keys. A random install ID in your Keychain stands in for an account and is replaced when you turn this off. Turning this off stops every send at once and deletes queued events; unsent events otherwise stay on this Mac, at most 500." = "Jamais envoyés : enregistrements, transcriptions, contenu du presse-papiers, titres de fenêtres, chemins de fichiers, contenu de réunion, invites ou clés d’API. Un identifiant d’installation aléatoire dans votre trousseau remplace un compte et est remplacé quand vous désactivez cette option. La désactiver arrête immédiatement tout envoi et supprime les événements en attente ; sinon, ils restent sur ce Mac, 500 au maximum.";
+"Anonymous usage counts help improve BetterWispr. Turn them off in Settings › Privacy." = "Des données d’utilisation anonymes aident à améliorer BetterWispr. Désactivez-les dans Réglages › Confidentialité.";
 "Remove final period" = "Supprimer le point final";
 "Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation." = "Supprime le point final dans toutes les langues. Conserve les points à l’intérieur de la dictée, les points de suspension et les autres signes de ponctuation.";
 "Call audio ended. Recording will stop shortly." = "L’audio de l’appel s’est arrêté. L’enregistrement va se terminer.";

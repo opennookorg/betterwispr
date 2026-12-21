@@ -17,6 +17,8 @@ struct ShortcutsDialog: View {
 
     @State private var target: Target?
     @State private var held: ShortcutModifiers = []
+    /// The largest set of modifiers held at one moment, which becomes a two-modifier chord when they are released together.
+    @State private var gesture: ShortcutModifiers = []
     @State private var modifierCandidate: DictationShortcut?
     @State private var monitor: Any?
     @State private var recorderID = UUID()
@@ -224,6 +226,7 @@ struct ShortcutsDialog: View {
     private func start(_ newTarget: Target) {
         stop()
         held = []
+        gesture = []
         modifierCandidate = nil
         target = newTarget
         model.beginKeyCapture(recorderID)
@@ -259,6 +262,7 @@ struct ShortcutsDialog: View {
             return modifiersChanged(to: modifiers, keyCode: Int(event.keyCode))
         }
         modifierCandidate = nil
+        gesture = []
         if Int(event.keyCode) == kVK_Escape, modifiers.isEmpty { return stop() }
         let key = KeyCapture.keyNames[Int(event.keyCode)] ?? event.characters(byApplyingModifiers: [])?.uppercased() ?? ""
         guard let shortcut = DictationShortcut(keyCode: UInt32(event.keyCode), modifiers: modifiers, key: key) else {
@@ -272,6 +276,14 @@ struct ShortcutsDialog: View {
             return apply(.keyboard(candidate))
         }
         modifierCandidate = nil
+        if modifiers.rawValue.nonzeroBitCount > held.rawValue.nonzeroBitCount { gesture = modifiers }
+        // Two modifier keys released together make a chord, such as ⌘ ⇧.
+        if modifiers.isEmpty, gesture.rawValue.nonzeroBitCount >= 2, gesture.isDisjoint(with: .function),
+           let own = DictationShortcut.modifier(for: UInt32(keyCode)), gesture.contains(own),
+           let key = KeyCapture.keyNames[keyCode],
+           let chord = DictationShortcut(keyCode: UInt32(keyCode), modifiers: gesture.subtracting(own), key: key) {
+            return apply(.keyboard(chord))
+        }
         if held.isEmpty, !modifiers.isEmpty, modifiers == DictationShortcut.modifier(for: UInt32(keyCode)), let key = KeyCapture.keyNames[keyCode] {
             modifierCandidate = DictationShortcut(keyCode: UInt32(keyCode), modifiers: [], key: key)
         }

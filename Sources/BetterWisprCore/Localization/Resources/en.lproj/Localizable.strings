@@ -68,7 +68,7 @@
 "@code_kartik on X" = "@code_kartik on X";
 "A few seconds from %@ couldn’t be transcribed. %@" = "A few seconds from %@ couldn’t be transcribed. %@";
 "A fixed language gives more consistent results." = "A fixed language gives more consistent results.";
-"A key combination, a modifier alone or a side mouse button. Esc cancels." = "A key combination, a modifier alone or a side mouse button. Esc cancels.";
+"A key combination, a modifier alone, two modifiers together or a side mouse button. Esc cancels." = "A key combination, a modifier alone, two modifiers together or a side mouse button. Esc cancels.";
 "A lighter multilingual Whisper model with a smaller download." = "A lighter multilingual Whisper model with a smaller download.";
 "A meeting note started during an event takes its title and the people invited." = "A meeting note started during an event takes its title and the people invited.";
 "A mode changes cleanup and tone in the apps and websites it lists, or when you start or end a dictation with its trigger word. A trigger word wins over a website, and a website wins over an app. Websites are detected through Accessibility in supported browsers, and the address is used only on this Mac." = "A mode changes cleanup and tone in the apps and websites it lists, or when you start or end a dictation with its trigger word. A trigger word wins over a website, and a website wins over an app. Websites are detected through Accessibility in supported browsers, and the address is used only on this Mac.";
@@ -469,6 +469,7 @@
 "Hold to say something short." = "Hold to say something short.";
 "Hold to speak and release to finish. Or tap once to dictate hands-free, then press again or click ✓ to finish." = "Hold to speak and release to finish. Or tap once to dictate hands-free, then press again or click ✓ to finish.";
 "Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is." = "Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is.";
+"Hold ⌃, ⌥ or ⌘ and press a key, press and release two modifiers together, or press an F-key. Esc leaves it as it is." = "Hold ⌃, ⌥ or ⌘ and press a key, press and release two modifiers together, or press an F-key. Esc leaves it as it is.";
 "Home" = "Home";
 "Hour" = "Hour";
 "Hugging Face didn’t send the model files. Check your internet connection and try again." = "Hugging Face didn’t send the model files. Check your internet connection and try again.";
@@ -585,6 +586,7 @@
 "Needs Accessibility. Otherwise, text is copied." = "Needs Accessibility. Otherwise, text is copied.";
 "Needs Accessibility. Set “Press 🌐 key to” to “Do Nothing” in Keyboard settings." = "Needs Accessibility. Set “Press 🌐 key to” to “Do Nothing” in Keyboard settings.";
 "Needs Accessibility. Uses the left or right key you recorded." = "Needs Accessibility. Uses the left or right key you recorded.";
+"Needs Accessibility. Either side of each key works." = "Needs Accessibility. Either side of each key works.";
 "Needs Screen Recording. Allow BetterWispr under Privacy & Security, Screen & System Audio Recording in System Settings, then reopen BetterWispr." = "Needs Screen Recording. Allow BetterWispr under Privacy & Security, Screen & System Audio Recording in System Settings, then reopen BetterWispr.";
 "Needs attention" = "Needs attention";
 "Never" = "Never";
@@ -699,7 +701,7 @@
 "Press %@, say something, then press it again." = "Press %@, say something, then press it again.";
 "Press Return after pasting into Claude Desktop, or into Claude Code in the VS Code panel, Terminal or iTerm2. Elsewhere, text is only pasted. Hold Shift to paste only. Return also answers a Claude Code question, such as a permission prompt." = "Press Return after pasting into Claude Desktop, or into Claude Code in the VS Code panel, Terminal or iTerm2. Elsewhere, text is only pasted. Hold Shift to paste only. Return also answers a Claude Code question, such as a permission prompt.";
 "Press and release one modifier alone, or hold the modifiers and press another key." = "Press and release one modifier alone, or hold the modifiers and press another key.";
-"Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, use a key combination, or press an F-key. Esc cancels." = "Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, use a key combination, or press an F-key. Esc cancels.";
+"Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, press and release two modifiers together, use a key combination, or press an F-key. Esc cancels." = "Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, press and release two modifiers together, use a key combination, or press an F-key. Esc cancels.";
 "Press once to speak. Press again or click ✓ to finish." = "Press once to speak. Press again or click ✓ to finish.";
 "Press to toggle" = "Press to toggle";
 "Previews Parakeet’s recognition in the capsule while you record. The pasted text is still the full recognition." = "Previews Parakeet’s recognition in the capsule while you record. The pasted text is still the full recognition.";
@@ -1268,6 +1270,11 @@
 "Maybe" = "Maybe";
 "Awaiting reply" = "Awaiting reply";
 "Organizer" = "Organizer";
+"Privacy" = "Privacy";
+"Share anonymous usage data" = "Share anonymous usage data";
+"Counts, never content: app and macOS version, chip type, how long and how many words each dictation had, its speech model, whether formatting ran, whether transcription failed, models added or removed, when meeting notes start and stop, onboarding steps reached, and which settings you change, as the setting name and chosen option." = "Counts, never content: app and macOS version, chip type, how long and how many words each dictation had, its speech model, whether formatting ran, whether transcription failed, models added or removed, when meeting notes start and stop, onboarding steps reached, and which settings you change, as the setting name and chosen option.";
+"Never sent: recordings, transcripts, clipboard contents, window titles, file paths, meeting content, prompts or API keys. A random install ID in your Keychain stands in for an account and is replaced when you turn this off. Turning this off stops every send at once and deletes queued events; unsent events otherwise stay on this Mac, at most 500." = "Never sent: recordings, transcripts, clipboard contents, window titles, file paths, meeting content, prompts or API keys. A random install ID in your Keychain stands in for an account and is replaced when you turn this off. Turning this off stops every send at once and deletes queued events; unsent events otherwise stay on this Mac, at most 500.";
+"Anonymous usage counts help improve BetterWispr. Turn them off in Settings › Privacy." = "Anonymous usage counts help improve BetterWispr. Turn them off in Settings › Privacy.";
 "Remove final period" = "Remove final period";
 "Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation." = "Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation.";
 "Call audio ended. Recording will stop shortly." = "Call audio ended. Recording will stop shortly.";

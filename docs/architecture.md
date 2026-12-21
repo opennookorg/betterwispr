@@ -41,8 +41,31 @@ Sources/
     Transcription/    English filler/stutter cleanup, spoken email layout, optional notes-model polish, writing styles and vocabulary replacements
     Notes/            Meeting notes with Apple Intelligence, the built-in model, Ollama, signed-in CLIs and explicit API connections
     Integrations/     Clipboard and guarded paste delivery, Claude prompt recognition, the yt-dlp link downloader and the read-only MCP server
+    Telemetry/        Anonymous usage counts: events, bounded queue, transports, install identifier
   BetterWisprCLI/      Developer entry point for model and file smoke tests
 ```
+
+## Usage telemetry
+
+`AppSettings.telemetryEnabled` is on by default and drives Settings › Privacy.
+`AppModel.telemetry` (`TelemetryReporter`) pulls events from the app and hands
+them to `TelemetryClient`, an actor that queues them in
+`telemetry-queue.json` beside the workspace, sends them in batches of at most
+20, retries a dropped connection or a 5xx three times with backoff, and flushes
+for at most two seconds when the app quits. The queue holds at most 500 events.
+Nothing is written or sent while the setting is off; turning it off cancels an
+in-flight send, deletes the queue and removes the Keychain install identifier.
+
+Event properties are a closed list (`TelemetryProperty`), and every identifier
+is cut to the shape of an identifier, so no transcript, path or prompt can be
+sent. `HTTPTelemetryTransport` posts PostHog's ingest format — `POST <host>/batch/`
+with `{api_key, batch: [{event, distinct_id, timestamp, properties}]}`, the
+install identifier as `distinct_id` — and sets `$geoip_disable` on every event
+unless the host turns it off. `TelemetryConfiguration` reads `POSTHOG_API_KEY`
+and `POSTHOG_HOST` from the environment, falling back to the empty
+`BetterWisprTelemetryWriteKey` and `BetterWisprTelemetryEndpoint` values in
+`Info.plist`. While the key or host is missing the no-op transport is active and
+nothing leaves the Mac. See [privacy](../PRIVACY.md).
 
 ## Dictation flow
 
@@ -60,7 +83,7 @@ the policy immediately and persist through the existing workspace store.
    `AppModel.showsCapsule` keeps it hidden until the session leaves the busy
    phases. While the session is preparing, recording or transcribing, a second
    Carbon hot key makes Escape (also with the dictation shortcut's held modifiers
-   unless they include Command, so Command-Option-Escape stays Force Quit) cancel
+   unless they are Command and Option, so Command-Option-Escape stays Force Quit) cancel
    it from any app through the same Undo path. While a long-dictation question is
    open, Escape answers no. The hot key is unregistered as soon as the session
    leaves those phases, so other apps keep Escape. `DictationLimits` holds the

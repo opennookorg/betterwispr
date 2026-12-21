@@ -238,6 +238,9 @@ final class AppModel {
     var onShowNotetaker: ((UUID) -> Void)?
 
     @ObservationIgnored let mediaPauser: MediaPauser
+    @ObservationIgnored let telemetry: TelemetryReporter
+    /// Settings as last saved, so only keys the user changed are reported.
+    @ObservationIgnored private var telemetryBaseline: AppSettings?
     @ObservationIgnored private let store: LocalStore
     @ObservationIgnored private let failedDictationStore: FailedDictationStore
     @ObservationIgnored private let recorder = AudioRecorder()
@@ -281,6 +284,7 @@ final class AppModel {
     @ObservationIgnored private var pieceEdits: (settings: AppSettings, tasks: [String: Task<String?, Never>])?
     @ObservationIgnored private var cardDismissal: Task<Void, Never>?
     @ObservationIgnored private var shortcutPressedAt: Date?
+    /// Whether the shortcut that started this hold is the Dictate and format one, so the other listener's release can't finish it.
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var targetApplication: NSRunningApplication?
     @ObservationIgnored private var targetElement: AXUIElement?
@@ -330,23 +334,43 @@ final class AppModel {
         meetings = MeetingModel(store: startsServices ? nil : MeetingStore(directory: store.directory.appendingPathComponent("Meetings")))
         transcriptions = TranscriptionModel(store: startsServices ? nil : MeetingStore(directory: store.directory.appendingPathComponent("Transcriptions")))
         meetingDetector = MeetingDetector(meetings: meetings)
+        // An unreadable workspace must never re-enable telemetry: a saved opt-out
+        // lives in that file, so losing it counts as off, as it does for the MCP
+        // server. Keep this guard on both the reporter and every later save.
+        let loadedSettings: AppSettings
+        let storageReadable: Bool
         do {
             let state = try store.load()
             settings = state.settings
             history = state.history
             vocabulary = state.vocabulary
+            loadedSettings = state.settings
+            storageReadable = true
         } catch {
-            storageIsReadable = false
             statusMessage = L10n.tr("Could not read your saved workspace. It has been left untouched: %@", String(error.localizedDescription))
+            loadedSettings = AppSettings()
+            storageReadable = false
         }
+        // The workspace holds the person's choice, so an unreadable one keeps
+        // the switch off rather than falling back to the default.
+        var effectiveSettings = loadedSettings
+        if !storageReadable { effectiveSettings.telemetryEnabled = false }
         let examplesStore = StyleExampleStore(url: store.directory.appendingPathComponent("style-examples.json"))
         if let examples = try? examplesStore.load() {
             styleExamples = examples
             styleExampleStore = examplesStore
         }
+        let reporter = TelemetryReporter(store: store, enabled: storageReadable && effectiveSettings.telemetryEnabled)
+        telemetry = reporter
+        meetings.telemetry = reporter
+        settings = effectiveSettings
+        storageIsReadable = storageReadable
         meetingDetector.timeout = settings.meetingPromptTimeout.seconds
         if storageIsReadable, !settings.saveHistory { deleteKeptAudio() } else { pruneFailedDictations() }
-        guard startsServices else { return }
+        guard startsServices else {
+            if storageReadable { telemetryBaseline = settings }
+            return
+        }
         self.mediaPauser.onMuteFailure = { ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t mute other apps"), $0)) }
         self.mediaPauser.onDuckFailure = { ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t lower other apps"), $0)) }
         let asksAppleEvents = settings.pauseMediaWhileDictating || (settings.musicModeWhileDictating && !MediaPauser.ducksSystemAudio)
@@ -385,7 +409,7 @@ final class AppModel {
         cancelShortcut.onPress = { [weak self] in self?.cancelOrHoldBack() }
         customCancelShortcut.onPress = { [weak self] in self?.cancelOrHoldBack() }
         selectedTextShortcut.onPress = { [weak self] in self?.cleanUpSelectedText() }
-        formatShortcut.onPress = { [weak self] in self?.pushToTalkPressed(formatting: true) }
+        formatShortcut.onPress = { [weak self] in self?.pushToTalkPressed(formatting: true, pressedAt: self?.formatShortcut.pressStartedAt) }
         formatShortcut.onRelease = { [weak self] in self?.pushToTalkReleased(nil) }
         onBusyChange = { [weak self] busy in self?.armCancelShortcut(busy) }
         warmUpSelectedModel()
@@ -401,15 +425,16 @@ final class AppModel {
             MainActor.assumeIsolated { self?.holdBackReturn() }
         }
         _ = DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main, using: warmUpAfterWake)
+        if storageReadable { telemetryBaseline = settings }
     }
 
     /// A dictation trigger went down: hands-free triggers toggle, the function key feeds double-tap, the rest hold.
-    func triggerPressed(_ trigger: DictationTrigger, formatting: Bool = false) {
+    func triggerPressed(_ trigger: DictationTrigger, formatting: Bool = false, pressedAt: Date? = nil) {
         if trigger.isFunctionTap { functionPressed() }
         else if settings.handsFreeTriggers.contains(trigger) {
             toggleRecording(formatting: formatting, trigger: formatting ? nil : trigger)
         }
-        else { pushToTalkPressed(formatting: formatting, trigger: trigger) }
+        else { pushToTalkPressed(formatting: formatting, trigger: trigger, pressedAt: pressedAt) }
     }
 
     func triggerReleased(_ trigger: DictationTrigger) {
@@ -417,9 +442,10 @@ final class AppModel {
         else { pushToTalkReleased(trigger) }
     }
 
-    private func pushToTalkPressed(formatting: Bool, trigger: DictationTrigger? = nil) {
+    private func pushToTalkPressed(formatting: Bool, trigger: DictationTrigger? = nil, pressedAt: Date? = nil) {
         guard shortcutPressedAt == nil, !isBusy else { return }
-        shortcutPressedAt = Date()
+        // A chord's press arrives after its keys went down, so the hold counts from the listener's own time.
+        shortcutPressedAt = pressedAt ?? Date()
         heldTrigger = trigger
         startRecording(held: true, formatting: formatting, trigger: formatting ? nil : trigger)
     }
@@ -531,7 +557,7 @@ final class AppModel {
         func registerKeyboard(_ shortcut: DictationShortcut, handsFree: Bool) {
             let instance = GlobalShortcut(id: id)
             id += 1
-            instance.onPress = { [weak self] in self?.triggerPressed(.keyboard(shortcut)) }
+            instance.onPress = { [weak self, weak instance] in self?.triggerPressed(.keyboard(shortcut), pressedAt: instance?.pressStartedAt) }
             instance.onRelease = { [weak self] in self?.triggerReleased(.keyboard(shortcut)) }
             // Shift is only useful for push-to-talk, the one mode that can send after pasting.
             do { try instance.register(shortcut, withShift: !handsFree && wantsShiftShortcut(for: shortcut)) } catch {
@@ -652,12 +678,17 @@ final class AppModel {
             throw ShortcutError.alreadyAssignedTrigger(.keyboard(.functionTap))
         }
         let all = settings.pushToTalkTriggers + settings.handsFreeTriggers
-        let reserved = [settings.cancelShortcut, settings.selectedTextShortcut, settings.formatShortcut].compactMap { $0 }
+        let reserved = [settings.cancelShortcut, settings.selectedTextShortcut, settings.formatShortcut]
         for (index, trigger) in all.enumerated() {
             if case .keyboard(let shortcut) = trigger {
-                guard !reserved.contains(shortcut) else { throw ShortcutError.alreadyAssigned(shortcut) }
+                guard !reserved.contains(where: { $0?.overlaps(shortcut) == true }) else { throw ShortcutError.alreadyAssigned(shortcut) }
             }
-            guard !all[(index + 1)...].contains(trigger) else { throw ShortcutError.alreadyAssignedTrigger(trigger) }
+            // A chord's key is whichever member key was released last, so the same chord can be listed two ways.
+            let repeats = all[(index + 1)...].contains { other in
+                guard case .keyboard(let otherShortcut) = other, case .keyboard(let shortcut) = trigger else { return other == trigger }
+                return otherShortcut.overlaps(shortcut)
+            }
+            guard !repeats else { throw ShortcutError.alreadyAssignedTrigger(trigger) }
         }
     }
 
@@ -666,7 +697,7 @@ final class AppModel {
         if let shortcut {
             do {
                 if shortcut.isModifierOnly { throw ShortcutError.needsKey }
-                if settings.dictationKeyboardShortcuts.contains(shortcut) || shortcut == settings.selectedTextShortcut || shortcut == settings.formatShortcut { throw ShortcutError.alreadyAssigned(shortcut) }
+                if settings.dictationKeyboardShortcuts.contains(where: { $0.overlaps(shortcut) }) || shortcut.overlaps(settings.selectedTextShortcut) || shortcut.overlaps(settings.formatShortcut) { throw ShortcutError.alreadyAssigned(shortcut) }
                 try customCancelShortcut.register(shortcut)
                 customCancelShortcut.unregister()
             } catch {
@@ -759,7 +790,7 @@ final class AppModel {
             do {
                 if shortcut.isModifierOnly { throw ShortcutError.needsKey }
                 if shortcut.keyCode == UInt32(kVK_Escape) { throw ShortcutError.cancelsDictation }
-                if settings.dictationKeyboardShortcuts.contains(shortcut) || shortcut == settings.cancelShortcut || shortcut == settings.formatShortcut { throw ShortcutError.alreadyAssigned(shortcut) }
+                if settings.dictationKeyboardShortcuts.contains(where: { $0.overlaps(shortcut) }) || shortcut.overlaps(settings.cancelShortcut) || shortcut.overlaps(settings.formatShortcut) { throw ShortcutError.alreadyAssigned(shortcut) }
                 try selectedTextShortcut.register(shortcut)
             } catch {
                 registerShortcut()
@@ -778,7 +809,7 @@ final class AppModel {
         do {
             if shortcut.isModifierOnly, shortcut.modifiers.isEmpty { throw ShortcutError.needsKey }
             if shortcut.keyCode == UInt32(kVK_Escape) { throw ShortcutError.cancelsDictation }
-            if settings.dictationKeyboardShortcuts.contains(shortcut) || shortcut == settings.cancelShortcut || shortcut == settings.selectedTextShortcut { throw ShortcutError.alreadyAssigned(shortcut) }
+            if settings.dictationKeyboardShortcuts.contains(where: { $0.overlaps(shortcut) }) || shortcut.overlaps(settings.cancelShortcut) || shortcut.overlaps(settings.selectedTextShortcut) { throw ShortcutError.alreadyAssigned(shortcut) }
             try formatShortcut.register(shortcut)
         } catch {
             registerShortcut()
@@ -1298,6 +1329,10 @@ final class AppModel {
                 let transcript = Transcript(text: text, rawText: raw, duration: audio.duration,
                                             modelName: model.name, language: language ?? "auto",
                                             appBundleID: appBundleID, vocabularyFixes: fixes + heard.fixes + recognitionFixes)
+                self.telemetry.record(.dictationCompleted(duration: audio.duration,
+                                                          wordCount: text.split { $0.isWhitespace }.count,
+                                                          engine: model.engine, modelID: model.id,
+                                                          formatting: format != nil))
                 var persistenceWarning: String?
                 if writingSettings.saveHistory {
                     do { try self.addToHistory(transcript) } catch { persistenceWarning = error.localizedDescription }
@@ -1362,6 +1397,7 @@ final class AppModel {
                     self.keepFailedDictation(recording)
                     failure.message += L10n.tr(" You can try this same recording again.")
                 }
+                self.telemetry.record(.transcriptionFailed(TelemetryErrorCode.classify(error)))
                 self.fail(failure)
             }
         }
@@ -1762,8 +1798,12 @@ final class AppModel {
     func removeBuiltInModel() {
         guard !isInstalling, canEditConnections else { return }
         Task {
-            do { try await BuiltInModel.remove() }
-            catch { statusMessage = L10n.tr("Couldn’t remove %@: %@", String(BuiltInModel.displayName), String(error.localizedDescription)) }
+            do {
+                try await BuiltInModel.remove()
+                telemetry.record(.modelUninstalled(Self.builtInModelID))
+            } catch {
+                statusMessage = L10n.tr("Couldn’t remove %@: %@", String(BuiltInModel.displayName), String(error.localizedDescription))
+            }
             refreshModels()
         }
     }
@@ -1799,6 +1839,7 @@ final class AppModel {
                 self.installation = nil
                 self.installTask = nil
                 self.refreshModels()
+                self.telemetry.record(.modelInstalled(id))
                 completion()
                 if self.speakerDetectionQueued { self.installSpeakerDetection() }
             } catch {
@@ -2164,6 +2205,7 @@ final class AppModel {
     }
 
     func saveSettings() {
+        reportTelemetrySettings()
         if !settings.sendsAfterPaste { holdBackReturn() }
         if startsServices { applyDockVisibility() }
         syncShiftShortcut()
@@ -2185,6 +2227,34 @@ final class AppModel {
         meetingDetector.timeout = settings.meetingPromptTimeout.seconds
         meetings.remembersVoices = settings.rememberVoices
         onPresentationChange?()
+    }
+
+    /// Reports whitelisted setting keys as enum cases only, and applies the
+    /// telemetry switch at once, so turning it off stops sends and clears the queue.
+    private func reportTelemetrySettings() {
+        // An unreadable workspace cannot save a choice, so the switch stays off
+        // instead of showing on while nothing could be sent.
+        if !storageIsReadable { settings.telemetryEnabled = false }
+        telemetry.setEnabled(storageIsReadable && settings.telemetryEnabled)
+        guard storageIsReadable else { return }
+        guard let baseline = telemetryBaseline else {
+            telemetryBaseline = settings
+            return
+        }
+        guard baseline != settings else { return }
+        let changes = pendingTelemetryChanges
+        telemetryBaseline = settings
+        for change in changes {
+            telemetry.record(.settingChanged(change))
+        }
+    }
+
+    /// The settings the next save would report. Empty while the workspace is
+    /// unreadable or before a readable load set a baseline, so defaults never
+    /// read as edits the person made.
+    var pendingTelemetryChanges: [TelemetrySettingChange] {
+        guard storageIsReadable, let baseline = telemetryBaseline else { return [] }
+        return TelemetrySettingsDiff.changes(from: baseline, to: settings)
     }
 
     func applyDockVisibility() {
