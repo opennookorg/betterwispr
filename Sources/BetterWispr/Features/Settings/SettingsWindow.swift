@@ -56,7 +56,7 @@ struct SettingsWindow: View {
                     .tag(tab)
             }
         }
-        .frame(width: 680, height: 620)
+        .frame(minWidth: 620, idealWidth: 680, minHeight: 520, idealHeight: 620)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshPermissions()
         }
@@ -168,9 +168,11 @@ private struct SettingsSearchResults: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer(minLength: 8)
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
+                                if entry.target != nil {
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
+                                }
                             }
                             .contentShape(.rect)
                         }

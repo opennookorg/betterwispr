@@ -21,17 +21,35 @@ extension EnvironmentValues {
     @Entry var appTheme: AppTheme = .system
 }
 
+extension NSAppearance {
+    /// Whether this appearance is one of the Increase Contrast variants.
+    var prefersHighContrast: Bool {
+        [.accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
+         .accessibilityHighContrastVibrantLight, .accessibilityHighContrastVibrantDark].contains(name)
+    }
+
+    var isDark: Bool { bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
+}
+
 extension Color {
     fileprivate static let systemCardFill = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(srgbRed: 42 / 255, green: 42 / 255, blue: 44 / 255, alpha: 1) : .white
+        if appearance.isDark { return NSColor(srgbRed: 42 / 255, green: 42 / 255, blue: 44 / 255, alpha: 1) }
+        return appearance.prefersHighContrast ? NSColor(srgbRed: 236 / 255, green: 236 / 255, blue: 236 / 255, alpha: 1) : .white
     })
     /// The soft grey behind main-window cards, like System Settings and Music.
     fileprivate static let systemPageFill = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 30 / 255, green: 30 / 255, blue: 30 / 255, alpha: 1)
-            : NSColor(srgbRed: 245 / 255, green: 245 / 255, blue: 247 / 255, alpha: 1)
+        return switch (appearance.isDark, appearance.prefersHighContrast) {
+        case (true, true): NSColor(srgbRed: 20 / 255, green: 20 / 255, blue: 20 / 255, alpha: 1)
+        case (true, false): NSColor(srgbRed: 30 / 255, green: 30 / 255, blue: 30 / 255, alpha: 1)
+        case (false, true): NSColor(srgbRed: 226 / 255, green: 226 / 255, blue: 230 / 255, alpha: 1)
+        case (false, false): NSColor(srgbRed: 245 / 255, green: 245 / 255, blue: 247 / 255, alpha: 1)
+        }
     })
-    static let cardStroke = Color.primary.opacity(0.08)
+    /// Card borders stay visible with Increase Contrast on, where the 8% hairline is too faint.
+    static let cardStroke = Color(nsColor: NSColor(name: nil) { appearance in
+        let base: NSColor = appearance.isDark ? .white : .black
+        return base.withAlphaComponent(appearance.prefersHighContrast ? 0.24 : 0.08)
+    })
     static let creamPage = Color(red: 248 / 255, green: 245 / 255, blue: 238 / 255)
     static let creamCard = Color(red: 255 / 255, green: 253 / 255, blue: 248 / 255)
 }

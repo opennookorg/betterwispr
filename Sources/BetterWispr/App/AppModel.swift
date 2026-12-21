@@ -1994,7 +1994,15 @@ final class AppModel {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         accessibilityGranted = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
         guard !accessibilityGranted else { return }
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+        Self.openAccessibilitySettings()
+    }
+
+    /// macOS shows its Accessibility prompt only once and not while it still holds an earlier entry for the app, so open the pane the switch lives in. The older anchor is tried first because it is the one that answers on every macOS this app runs on, with the System Settings identifier as a fallback.
+    private static func openAccessibilitySettings() {
+        let legacy = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        let settings = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+        guard let legacyURL = URL(string: legacy), let settingsURL = URL(string: settings) else { return }
+        if !NSWorkspace.shared.open(legacyURL) { NSWorkspace.shared.open(settingsURL) }
     }
 
     /// Turning the integration on asks for Calendar access; a denial turns it back off and opens Privacy settings.
