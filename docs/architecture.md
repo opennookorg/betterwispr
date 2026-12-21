@@ -257,6 +257,28 @@ a relaunch. This is not verified: see the crash check in `docs/testing.md`. Noth
 is persisted or restored at the next launch, because BetterWispr changes no saved
 system state and a new process can't see the private tap of the old one.
 
+"Music mode" (`AppSettings.musicModeWhileDictating`, on by default) keeps every
+other app playing quietly instead of pausing or muting it, and while it is on the
+two settings above are disabled and do not run. `SystemAudioDuck` reads other apps
+through the same kind of private process tap as `SystemAudioMute`, but its
+aggregate device copies the tapped audio to the output instead of discarding it,
+scaled by a target gain kept in log (dB) space with separate fade-down and fade-up
+time constants, so a fade can reverse mid-way. The IOProc uses a trylock on
+`OSAllocatedUnfairLock` and only plain arithmetic, so the audio thread never waits
+on a lock held elsewhere and allocates nothing. The device's volume and mute are
+still never read or changed, and `SystemAudioDuck` rebuilds its tap when the
+default output device changes, ignoring a change while it is still starting.
+Lowering starts when the phase enters recording and ends when it leaves for any
+reason; a 650 ms delay after the ramp back to unity lets the fade finish before the
+tap is destroyed, and a dictation shorter than a start tears the tap down without
+ramping. Like muting, it is skipped while meeting notes record or a call app or
+browser holds the microphone, and a failure is logged and shown as a toast without
+stopping the dictation. Before macOS 14.2 there is no tap, so `MediaPauser` lowers
+Music and Spotify's own volume through Apple Events instead and restores it only
+while it is still within 2 points of the value it set. The slider is a gain on the
+tapped audio on 14.2 and later, and the same factor applied to those two players'
+volume before that.
+
 With "Send to Claude" on (`AppSettings.sendToClaude`, off by default), a pasted
 dictation is followed by a Return key press when `ClaudePrompt` recognizes the
 focused field as a Claude prompt. Anything it does not recognize is only pasted,

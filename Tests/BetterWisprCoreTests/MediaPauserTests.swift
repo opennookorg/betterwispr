@@ -486,6 +486,15 @@ private final class FakeTap: MutingTap {
     #expect(MediaPauser.duckedVolume(from: 100, factor: 1.0) == 75)
 }
 
+@Test @MainActor func musicModeNeverLowersAPlayerVolumeDuringACall() async {
+    let players = FakeMediaPlayers([.music: .playing], volumes: [.music: 80])
+    let pauser = MediaPauser(players: players, otherApps: nil, ducking: nil, callInProgress: { true })
+    pauser.duck(to: 0.25)
+    await pauser.pending?.value
+    #expect(await players.log.isEmpty)
+    #expect(await players.volumes[.music] == 80)
+}
+
 @Test @MainActor func musicModeLowersOnlyPlayingAppsAndRestoresTheirVolumes() async {
     let players = FakeMediaPlayers([.music: .playing, .spotify: .paused], volumes: [.music: 80, .spotify: 60])
     let pauser = MediaPauser(players: players, otherApps: nil, ducking: nil)

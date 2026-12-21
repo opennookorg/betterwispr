@@ -497,7 +497,7 @@
 "Loading the speech model…" = "Loading the speech model…";
 "Looks for a new release on GitHub once a day." = "Looks for a new release on GitHub once a day.";
 "Lower filters help quiet voices but let more background noise through." = "Lower filters help quiet voices but let more background noise through.";
-"Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on. Nothing is lowered during a call or meeting recording. On by default. macOS asks to use system audio the first time it runs." = "Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on. Nothing is lowered during a call or meeting recording. On by default. macOS asks to use system audio the first time it runs.";
+"Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on. Nothing is lowered during a call or meeting recording. On by default. On macOS 14.2 and later, macOS asks to use system audio the first time it runs." = "Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on. Nothing is lowered during a call or meeting recording. On by default. On macOS 14.2 and later, macOS asks to use system audio the first time it runs.";
 "MP3, M4A, AAC, WAV, AIFF, CAF, FLAC, MP4, MOV or M4V" = "MP3, M4A, AAC, WAV, AIFF, CAF, FLAC, MP4, MOV or M4V";
 "Mail, Outlook, Superhuman, Spark, Mimestream, Airmail and Thunderbird." = "Mail, Outlook, Superhuman, Spark, Mimestream, Airmail and Thunderbird.";
 "Manage models…" = "Manage models…";
@@ -748,7 +748,7 @@
 "Setup" = "Setup";
 "Share Insights" = "Share Insights";
 "Share meetings with AI apps" = "Share meetings with AI apps";
-"Share of the player’s current volume to keep while you speak." = "Share of the player’s current volume to keep while you speak.";
+"How loud other apps’ audio stays while you speak." = "How loud other apps’ audio stays while you speak.";
 "Shift" = "Shift";
 "Shortcut" = "Shortcut";
 "Shorter text is left as is." = "Shorter text is left as is.";
@@ -1023,6 +1023,7 @@
 "create the system audio tap" = "create the system audio tap";
 "day" = "day";
 "dictated" = "dictated";
+"find the output audio device" = "find the output audio device";
 "finish" = "finish";
 "from history" = "from history";
 "github.com or mail.google.com/mail" = "github.com or mail.google.com/mail";
@@ -1035,6 +1036,8 @@
 "older than 3 months" = "older than 3 months";
 "prior 30 days" = "prior 30 days";
 "prior 7 days" = "prior 7 days";
+"read the output audio device" = "read the output audio device";
+"read the output audio format" = "read the output audio format";
 "read the system audio format" = "read the system audio format";
 "screen context off" = "screen context off";
 "screen context on" = "screen context on";

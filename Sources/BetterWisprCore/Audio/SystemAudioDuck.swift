@@ -49,6 +49,7 @@ final class SystemAudioDuckTap: DuckingTap {
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private var procID: AudioDeviceIOProcID?
     private var outputDeviceID = AudioObjectID(kAudioObjectUnknown)
+    private var starting = false
     private var outputListener: AudioObjectPropertyListenerBlock?
     private let queue = DispatchQueue(label: "org.betterwispr.music-duck", qos: .userInitiated)
     private let gainState = OSAllocatedUnfairLock(initialState: GainState())
@@ -60,6 +61,8 @@ final class SystemAudioDuckTap: DuckingTap {
     }
 
     func begin(targetGain: Float) async throws {
+        starting = true
+        defer { starting = false }
         let outputID = try Self.defaultOutputDevice()
         let outputUID = try Self.deviceUID(outputID)
         let outputFormat = try Self.streamFormat(outputID, scope: kAudioDevicePropertyScopeOutput, step: L10n.tr("read the output audio format"))
@@ -138,7 +141,7 @@ final class SystemAudioDuckTap: DuckingTap {
         )
         let block = Self.makeOutputListener { [weak self] in
             Task { @MainActor [weak self] in
-                guard let self, self.outputDeviceID != kAudioObjectUnknown else { return }
+                guard let self, !self.starting, self.outputDeviceID != kAudioObjectUnknown else { return }
                 let latest = (try? Self.defaultOutputDevice()) ?? AudioObjectID(kAudioObjectUnknown)
                 guard latest != self.outputDeviceID else { return }
                 let target = self.gainState.withLock { $0.target }

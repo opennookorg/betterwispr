@@ -78,9 +78,15 @@ final class MediaPauser {
         return SystemAudioDuck()
     }
 
+    /// Whether lowering other apps' audio goes through the system audio tap rather than lowering players' volume.
+    static var ducksSystemAudio: Bool {
+        if #available(macOS 14.2, *) { true } else { false }
+    }
+
+    /// Lowers other apps' audio unless a call may be running, so nothing changes volume mid-call.
     func duck(to factor: Float) {
+        guard !callInProgress() else { return }
         if let ducking {
-            guard !callInProgress() else { return }
             let clamped = min(max(factor, AppSettings.musicModeVolumeRange.lowerBound), AppSettings.musicModeVolumeRange.upperBound)
             let previous = pending
             pending = Task {

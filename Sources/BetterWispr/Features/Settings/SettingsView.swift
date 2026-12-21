@@ -230,10 +230,10 @@ struct SettingsView: View {
                         }
                     }
                     RowDivider()
-                    SettingToggle(L10n.tr("Music mode"), caption: L10n.tr("Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on. Nothing is lowered during a call or meeting recording. On by default. macOS asks to use system audio the first time it runs."), isOn: musicModeWhileDictating)
+                    SettingToggle(L10n.tr("Music mode"), caption: L10n.tr("Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on. Nothing is lowered during a call or meeting recording. On by default. On macOS 14.2 and later, macOS asks to use system audio the first time it runs."), isOn: musicModeWhileDictating)
                     if model.settings.musicModeWhileDictating {
                         RowDivider()
-                        SettingRow(L10n.tr("Volume while dictating"), caption: L10n.tr("Share of the player’s current volume to keep while you speak.")) {
+                        SettingRow(L10n.tr("Volume while dictating"), caption: L10n.tr("How loud other apps’ audio stays while you speak.")) {
                             HStack(spacing: 10) {
                                 Slider(value: setting(\.musicModeVolumeLevel), in: AppSettings.musicModeVolumeRange, step: 0.05) {
                                     Text(L10n.tr("Volume while dictating"))

@@ -497,7 +497,7 @@
 "Loading the speech model…" = "Chargement du modèle de reconnaissance vocale…";
 "Looks for a new release on GitHub once a day." = "Recherche une nouvelle version sur GitHub une fois par jour.";
 "Lower filters help quiet voices but let more background noise through." = "Un filtre plus faible capte mieux les voix discrètes, mais laisse passer davantage de bruit de fond.";
-"Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on. Nothing is lowered during a call or meeting recording. On by default. macOS asks to use system audio the first time it runs." = "Baisse le son des autres apps, comme YouTube Music, Spotify et Musique, pendant que vous parlez, puis le remonte. Remplace la mise en pause de la musique et la coupure des autres apps lorsqu’il est activé. Rien n’est baissé pendant un appel ou un enregistrement de réunion. Activé par défaut. macOS demande l’autorisation d’utiliser l’audio système la première fois.";
+"Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on. Nothing is lowered during a call or meeting recording. On by default. On macOS 14.2 and later, macOS asks to use system audio the first time it runs." = "Baisse le son des autres apps, comme YouTube Music, Spotify et Musique, pendant que vous parlez, puis le remonte. Remplace la mise en pause de la musique et la coupure des autres apps lorsqu’il est activé. Rien n’est baissé pendant un appel ou un enregistrement de réunion. Activé par défaut. À partir de macOS 14.2, macOS demande l’autorisation d’utiliser l’audio système la première fois.";
 "MP3, M4A, AAC, WAV, AIFF, CAF, FLAC, MP4, MOV or M4V" = "MP3, M4A, AAC, WAV, AIFF, CAF, FLAC, MP4, MOV ou M4V";
 "Mail, Outlook, Superhuman, Spark, Mimestream, Airmail and Thunderbird." = "Mail, Outlook, Superhuman, Spark, Mimestream, Airmail et Thunderbird.";
 "Manage models…" = "Gérer les modèles…";
@@ -748,7 +748,7 @@
 "Setup" = "Configuration";
 "Share Insights" = "Partager les statistiques";
 "Share meetings with AI apps" = "Partager les réunions avec les apps d’IA";
-"Share of the player’s current volume to keep while you speak." = "Part du volume actuel du lecteur à conserver pendant que vous parlez.";
+"How loud other apps’ audio stays while you speak." = "Volume des autres apps pendant que vous parlez.";
 "Shift" = "Maj";
 "Shortcut" = "Raccourci";
 "Shorter text is left as is." = "Les textes plus courts sont conservés tels quels.";
@@ -1023,6 +1023,7 @@
 "create the system audio tap" = "créer la capture de l’audio système";
 "day" = "jour";
 "dictated" = "dictée effectuée";
+"find the output audio device" = "trouver le périphérique de sortie audio";
 "finish" = "terminer";
 "from history" = "de l’historique";
 "github.com or mail.google.com/mail" = "github.com ou mail.google.com/mail";
@@ -1035,6 +1036,8 @@
 "older than 3 months" = "de plus de 3 mois";
 "prior 30 days" = "les 30 jours précédents";
 "prior 7 days" = "les 7 jours précédents";
+"read the output audio device" = "lire le périphérique de sortie audio";
+"read the output audio format" = "lire le format audio de sortie";
 "read the system audio format" = "lire le format audio système";
 "screen context off" = "contexte à l’écran désactivé";
 "screen context on" = "contexte à l’écran activé";
