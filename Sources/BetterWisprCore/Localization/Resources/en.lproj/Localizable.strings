@@ -431,6 +431,7 @@
 "Hold or tap" = "Hold or tap";
 "Hold to speak and release to finish. Or tap once to dictate hands-free, then press again or click ✓ to finish." = "Hold to speak and release to finish. Or tap once to dictate hands-free, then press again or click ✓ to finish.";
 "Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is." = "Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is.";
+"Hold ⌃, ⌥ or ⌘ and press a key, press and release two modifiers together, or press an F-key. Esc leaves it as it is." = "Hold ⌃, ⌥ or ⌘ and press a key, press and release two modifiers together, or press an F-key. Esc leaves it as it is.";
 "Home" = "Home";
 "Hour" = "Hour";
 "Hugging Face didn’t send the model files. Check your internet connection and try again." = "Hugging Face didn’t send the model files. Check your internet connection and try again.";

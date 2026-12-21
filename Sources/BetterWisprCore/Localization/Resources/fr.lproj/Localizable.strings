@@ -431,6 +431,7 @@
 "Hold or tap" = "Maintenir ou appuyer";
 "Hold to speak and release to finish. Or tap once to dictate hands-free, then press again or click ✓ to finish." = "Maintenez pour parler et relâchez pour terminer. Ou appuyez une fois pour dicter sans garder les mains sur le clavier, puis appuyez de nouveau ou cliquez sur ✓ pour terminer.";
 "Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is." = "Maintenez ⌃, ⌥ ou ⌘ et appuyez sur une touche, ou appuyez sur une touche F. Échap conserve le réglage.";
+"Hold ⌃, ⌥ or ⌘ and press a key, press and release two modifiers together, or press an F-key. Esc leaves it as it is." = "Maintenez ⌃, ⌥ ou ⌘ et appuyez sur une touche, appuyez puis relâchez deux modificateurs ensemble, ou appuyez sur une touche F. Échap conserve le réglage.";
 "Home" = "Accueil";
 "Hour" = "Heure";
 "Hugging Face didn’t send the model files. Check your internet connection and try again." = "Hugging Face n’a pas envoyé les fichiers du modèle. Vérifiez votre connexion Internet et réessayez.";
