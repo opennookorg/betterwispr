@@ -159,7 +159,7 @@ private struct DictationPanel: View {
         case .recording: Text(L10n.tr("Listening…"))
         case .preparing: Text(L10n.tr("Getting ready…"))
         case .transcribing: Text(L10n.tr("Transcribing…"))
-        case .idle, .failed, .unpasted, .cancelled, .completed, .sending, .asking:
+        case .idle, .failed, .unpasted, .translationFailed, .cancelled, .completed, .sending, .asking:
             if !model.microphoneGranted || modelMissing {
                 Text(greeting)
             } else {

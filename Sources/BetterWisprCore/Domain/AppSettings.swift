@@ -44,9 +44,22 @@ public enum MeetingPromptPosition: String, Codable, CaseIterable, Sendable {
     case top, bottom
 }
 
-/// Where the floating capsule rests along the bottom of the screen.
-public enum CapsulePosition: String, Codable, CaseIterable, Sendable {
-    case bottomCenter, bottomLeft, bottomRight
+/// Where the floating capsule rests: along the bottom of the screen or centred on a side edge.
+public enum CapsulePlacement: String, Codable, CaseIterable, Sendable {
+    case bottomCenter, bottomLeft, bottomRight, leftEdge, rightEdge
+
+    /// Whether the capsule rests along the bottom of the screen rather than on a side edge.
+    public var restsAtBottom: Bool {
+        switch self {
+        case .bottomCenter, .bottomLeft, .bottomRight: true
+        case .leftEdge, .rightEdge: false
+        }
+    }
+}
+
+/// Where `capsulePlacement` was saved before it was named for placement.
+private enum LegacyCapsuleKey: String, CodingKey {
+    case capsulePosition
 }
 
 /// Seconds the meeting-detected prompt waits for an answer before it closes for that call.
@@ -132,8 +145,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var appendTrailingSpace: Bool = false
     /// Writes spoken numbers as digits, such as "forty-two" as "42", in every language.
     public var writesNumbersAsDigits: Bool = true
+    public var removeFinalPeriod: Bool = false
     public var showCapsule: Bool = true
-    public var capsulePosition: CapsulePosition = .bottomCenter
+    public var capsulePlacement: CapsulePlacement = .bottomCenter
     /// Shows Parakeet's provisional words in the capsule while recording.
     public var showLiveText: Bool = true
     public var hideCapsuleWhileDictating: Bool = false
@@ -144,6 +158,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var soundVolume: Float = 0.6
     /// macOS system sound names picked per cue; missing cues use `DictationSound.defaultSoundName`.
     public var sounds: [DictationSound: String] = [:]
+    /// Lowers other apps' audio while dictating instead of pausing or muting, then restores it. A workspace saved
+    /// before it existed decodes it off, so an upgrade keeps the pausing and muting the user chose.
+    public var musicModeWhileDictating: Bool = true
+    public static let musicModeVolumeRange: ClosedRange<Float> = 0.05...0.75
+    /// How loud other apps' audio stays while Music mode is active: a gain on the tapped audio, or before macOS 14.2 the factor applied to Music's and Spotify's own volume.
+    public var musicModeVolumeLevel: Float = 0.30
     /// Pauses Music and Spotify while the microphone is open, then resumes only what it paused.
     public var pauseMediaWhileDictating: Bool = true
     /// Silences other apps while a dictation records, unless a known call app or a browser is using the microphone.
@@ -153,6 +173,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var mediaDefaultsVersion: Int = AppSettings.mediaDefaultsVersion
     /// Offers the notetaker when a known call app or web meeting starts recording.
     public var detectMeetings: Bool = true
+    public var stopAfterCall: Bool = true
     public var meetingPromptPosition: MeetingPromptPosition = .bottom
     public var meetingPromptTimeout: MeetingPromptTimeout = .thirtySeconds
     /// Names a meeting note after the Calendar event under way when recording starts and lists its invitees.
@@ -168,6 +189,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var dictationMode: DictationMode = .hold
     public var unloadModelWhenIdle: ModelIdleUnload = .never
     public var shortcut: DictationShortcut = .optionSpace
+    public var usesInternalMicrophoneKey = false
     /// Optional extra shortcut that cancels a dictation without pasting it; Escape always cancels.
     public var cancelShortcut: DictationShortcut?
     public var selectedTextShortcut: DictationShortcut?
@@ -203,11 +225,16 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Nil asks questions with the notes model.
     public var askSelection: NotesModelSelection?
     public var cleanupSelection: NotesModelSelection?
+    public var translationSelection: NotesModelSelection?
+    public var preferredTranslationLanguage = "en"
+    public var voiceTranslationCommands = false
     public var notesBuiltIn: Bool = false
     /// The newest onboarding the user finished or skipped; 0 shows it again.
     public var completedOnboardingVersion: Int = 0
     /// The onboarding page to resume after quitting midway.
     public var onboardingStep: Int = 0
+    /// Anonymous usage counts, on by default; off stops every send and clears the queue.
+    public var telemetryEnabled: Bool = true
 
     public var notesSelection: NotesModelSelection {
         get {
@@ -246,6 +273,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         if notesConnectionID == id { notesSelection = .apple }
         if askSelection == .connection(id) { askSelection = nil }
         if cleanupSelection == .connection(id) { cleanupSelection = nil }
+        if translationSelection == .connection(id) { translationSelection = nil }
     }
 
     public init() {}
@@ -306,14 +334,20 @@ public struct AppSettings: Codable, Equatable, Sendable {
         historyClock = try container.decodeIfPresent(RetentionClock.self, forKey: .historyClock) ?? RetentionClock()
         appendTrailingSpace = try container.decodeIfPresent(Bool.self, forKey: .appendTrailingSpace) ?? false
         writesNumbersAsDigits = try container.decodeIfPresent(Bool.self, forKey: .writesNumbersAsDigits) ?? true
+        removeFinalPeriod = try container.decodeIfPresent(Bool.self, forKey: .removeFinalPeriod) ?? false
         showCapsule = try container.decode(Bool.self, forKey: .showCapsule)
-        capsulePosition = (try? container.decodeIfPresent(CapsulePosition.self, forKey: .capsulePosition)) ?? .bottomCenter
+        let legacy = try decoder.container(keyedBy: LegacyCapsuleKey.self)
+        capsulePlacement = (try? container.decodeIfPresent(CapsulePlacement.self, forKey: .capsulePlacement))
+            ?? (try? legacy.decodeIfPresent(CapsulePlacement.self, forKey: .capsulePosition))
+            ?? .bottomCenter
         showLiveText = try container.decodeIfPresent(Bool.self, forKey: .showLiveText) ?? true
         hideCapsuleWhileDictating = try container.decodeIfPresent(Bool.self, forKey: .hideCapsuleWhileDictating) ?? false
         showNoSpeechNotice = try container.decodeIfPresent(Bool.self, forKey: .showNoSpeechNotice) ?? true
         soundEffects = try container.decodeIfPresent(Bool.self, forKey: .soundEffects) ?? true
         soundVolume = min(max(try container.decodeIfPresent(Float.self, forKey: .soundVolume) ?? 0.6, Self.soundVolumeRange.lowerBound), Self.soundVolumeRange.upperBound)
         sounds = try container.decodeIfPresent([DictationSound: String].self, forKey: .sounds) ?? [:]
+        musicModeWhileDictating = try container.decodeIfPresent(Bool.self, forKey: .musicModeWhileDictating) ?? false
+        musicModeVolumeLevel = min(max(try container.decodeIfPresent(Float.self, forKey: .musicModeVolumeLevel) ?? 0.30, Self.musicModeVolumeRange.lowerBound), Self.musicModeVolumeRange.upperBound)
         pauseMediaWhileDictating = try container.decodeIfPresent(Bool.self, forKey: .pauseMediaWhileDictating) ?? true
         muteOtherAppsWhileDictating = try container.decodeIfPresent(Bool.self, forKey: .muteOtherAppsWhileDictating) ?? true
         mediaDefaultsVersion = try container.decodeIfPresent(Int.self, forKey: .mediaDefaultsVersion) ?? 0
@@ -322,6 +356,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
             muteOtherAppsWhileDictating = true
             mediaDefaultsVersion = Self.mediaDefaultsVersion
         }
+        stopAfterCall = try container.decodeIfPresent(Bool.self, forKey: .stopAfterCall) ?? true
         detectMeetings = try container.decodeIfPresent(Bool.self, forKey: .detectMeetings) ?? true
         meetingPromptPosition = (try? container.decodeIfPresent(MeetingPromptPosition.self, forKey: .meetingPromptPosition)) ?? .bottom
         meetingPromptTimeout = (try? container.decodeIfPresent(MeetingPromptTimeout.self, forKey: .meetingPromptTimeout)) ?? .thirtySeconds
@@ -335,6 +370,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         dictationMode = (try? container.decodeIfPresent(DictationMode.self, forKey: .dictationMode)) ?? .hold
         unloadModelWhenIdle = try container.decodeIfPresent(ModelIdleUnload.self, forKey: .unloadModelWhenIdle) ?? .never
         shortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .shortcut) ?? .optionSpace
+        usesInternalMicrophoneKey = try container.decodeIfPresent(Bool.self, forKey: .usesInternalMicrophoneKey) ?? false
         cancelShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .cancelShortcut)
         selectedTextShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .selectedTextShortcut)
         formatShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .formatShortcut) ?? .fnControl
@@ -355,8 +391,15 @@ public struct AppSettings: Codable, Equatable, Sendable {
         summaryLanguage = try? container.decodeIfPresent(String.self, forKey: .summaryLanguage)
         askSelection = try? container.decodeIfPresent(NotesModelSelection.self, forKey: .askSelection)
         cleanupSelection = try? container.decodeIfPresent(NotesModelSelection.self, forKey: .cleanupSelection)
+        translationSelection = try? container.decodeIfPresent(NotesModelSelection.self, forKey: .translationSelection)
+        if let language = try? container.decodeIfPresent(String.self, forKey: .preferredTranslationLanguage),
+           DictationTranslator.targetLanguages.contains(language) {
+            preferredTranslationLanguage = language
+        }
+        voiceTranslationCommands = (try? container.decodeIfPresent(Bool.self, forKey: .voiceTranslationCommands)) ?? false
         notesBuiltIn = try container.decodeIfPresent(Bool.self, forKey: .notesBuiltIn) ?? false
         completedOnboardingVersion = try container.decodeIfPresent(Int.self, forKey: .completedOnboardingVersion) ?? 0
         onboardingStep = try container.decodeIfPresent(Int.self, forKey: .onboardingStep) ?? 0
+        telemetryEnabled = try container.decodeIfPresent(Bool.self, forKey: .telemetryEnabled) ?? true
     }
 }

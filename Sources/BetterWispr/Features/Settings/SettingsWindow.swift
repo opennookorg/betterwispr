@@ -213,6 +213,7 @@ struct SettingsEntry: Identifiable {
         let capsule = L10n.tr("Recording capsule"), sounds = L10n.tr("Sounds"), audio = L10n.tr("Other audio while you dictate")
         let detection = L10n.tr("Meeting detection"), calendar = L10n.tr("Calendar"), connected = L10n.tr("Connected apps")
         let permissions = L10n.tr("Permissions"), history = L10n.tr("History"), learning = L10n.tr("Learning"), updates = L10n.tr("Updates")
+        let translation = L10n.tr("Translation"), anonymity = L10n.tr("Anonymous usage counts")
         return [
             SettingsEntry(id: "theme", tab: .general, section: appearance, title: L10n.tr("Theme"),
                           detail: [L10n.tr("System"), L10n.tr("Light", table: "Appearance"), L10n.tr("Cream"), L10n.tr("Dark")].joined(separator: " ")),
@@ -232,28 +233,34 @@ struct SettingsEntry: Identifiable {
             SettingsEntry(id: "dictationLanguages", tab: .dictation, section: language, title: L10n.tr("Dictation languages"), detail: L10n.tr("Automatic detection chooses only among these."), revealedBy: "language"),
             SettingsEntry(id: "chineseScript", tab: .dictation, section: language, title: L10n.tr("Chinese script"), detail: L10n.tr("Converts Chinese dictation to these characters."), revealedBy: "language"),
             SettingsEntry(id: "voiceCommands", tab: .dictation, section: language, title: L10n.tr("Voice commands"), detail: L10n.tr("Say “comma”, “new line”, “scratch that” and more.")),
+            SettingsEntry(id: "translationLanguage", tab: .dictation, section: translation, title: L10n.tr("Translation language"), detail: L10n.tr("The language the menu bar and the capsule start from. Recognition stays in the spoken language.")),
+            SettingsEntry(id: "voiceTranslationCommands", tab: .dictation, section: translation, title: L10n.tr("Voice translation commands"), detail: L10n.tr("Say a phrase such as “translate to French” while dictating to translate that dictation. Off by default. The phrase is left out of the translated text.")),
 
             SettingsEntry(id: "autoPaste", tab: .output, section: insert, title: L10n.tr("Paste into the active app"), detail: L10n.tr("Needs Accessibility. Otherwise, text is copied.")),
             SettingsEntry(id: "returnToStartingWindow", tab: .output, section: insert, title: L10n.tr("Return to starting window"), detail: L10n.tr("Brings back the app and window where you started dictating if you switched away, then pastes there. When off, switching away copies text for manual paste.")),
             SettingsEntry(id: "trailingSpace", tab: .output, section: insert, title: L10n.tr("Add a space after pasting"), detail: L10n.tr("So the next dictation doesn’t run into this one. Skipped after Chinese or Japanese.")),
             SettingsEntry(id: "copyToClipboard", tab: .output, section: insert, title: L10n.tr("Copy to clipboard"), detail: L10n.tr("Keep each dictation ready to paste again. When off, your clipboard is left as it was.")),
+            SettingsEntry(id: "removeFinalPeriod", tab: .output, section: insert, title: L10n.tr("Remove final period"), detail: L10n.tr("Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation.")),
             SettingsEntry(id: "digits", tab: .output, section: insert, title: L10n.tr("Write numbers as digits"), detail: L10n.tr("“Two PRs for the ticket sixty-seven” becomes “2 PRs for the ticket 67”, in any language. Turn off to keep numbers as spoken words.")),
             SettingsEntry(id: "sendToClaude", tab: .output, section: send, title: L10n.tr("Send to Claude"), detail: L10n.tr("Press Return after pasting into Claude Desktop, or into Claude Code in the VS Code panel, Terminal or iTerm2. Elsewhere, text is only pasted. Hold Shift to paste only. Return also answers a Claude Code question, such as a permission prompt.")),
             SettingsEntry(id: "sendDelay", tab: .output, section: send, title: L10n.tr("Wait before sending"), detail: L10n.tr("The capsule counts down before the send key. Dictate again during it to add more, and the next dictation sends both, or click Don’t send."), revealedBy: "sendToClaude"),
             SettingsEntry(id: "sendKeys", tab: .output, section: sendKeys, title: sendKeys, detail: L10n.tr("Add App…")),
 
             SettingsEntry(id: "showCapsule", tab: .feedback, section: capsule, title: L10n.tr("Floating recording capsule"), detail: L10n.tr("A small voice control at the bottom of your screen.")),
-            SettingsEntry(id: "capsulePosition", tab: .feedback, section: capsule, title: L10n.tr("Capsule position"), detail: L10n.tr("Where the capsule sits along the bottom of the screen. You can also right-click the capsule to move or hide it.")),
+            SettingsEntry(id: "capsulePosition", tab: .feedback, section: capsule, title: L10n.tr("Capsule position"), detail: L10n.tr("Where the capsule rests: along the bottom or on the side of your screen. You can also right-click the capsule to move or hide it.")),
             SettingsEntry(id: "hideCapsule", tab: .feedback, section: capsule, title: L10n.tr("Hide capsule while dictating")),
             SettingsEntry(id: "liveText", tab: .feedback, section: capsule, title: L10n.tr("Show words as you speak"), detail: L10n.tr("Previews Parakeet’s recognition in the capsule while you record. The pasted text is still the full recognition.")),
             SettingsEntry(id: "noSpeech", tab: .feedback, section: capsule, title: L10n.tr("Tell me when no speech is heard")),
             SettingsEntry(id: "sounds", tab: .feedback, section: sounds, title: L10n.tr("Dictation sounds"), detail: L10n.tr("Soft cues when dictation starts listening, finishes, cancels or needs attention. Quiet during meeting capture.")),
             SettingsEntry(id: "soundVolume", tab: .feedback, section: sounds, title: L10n.tr("Sound volume"), revealedBy: "sounds"),
             SettingsEntry(id: "customSounds", tab: .feedback, section: sounds, title: L10n.tr("Customize sounds"), revealedBy: "sounds"),
-            SettingsEntry(id: "pauseMedia", tab: .feedback, section: audio, title: L10n.tr("Pause music while dictating"), detail: "Music Spotify"),
+            SettingsEntry(id: "musicMode", tab: .feedback, section: audio, title: L10n.tr("Music mode"), detail: L10n.tr("Volume while dictating") + " YouTube Music Spotify Music"),
+            SettingsEntry(id: "musicModeVolume", tab: .feedback, section: audio, title: L10n.tr("Volume while dictating"), detail: L10n.tr("How loud other apps’ audio stays while you speak."), revealedBy: "musicMode"),
+            SettingsEntry(id: "pauseMedia", tab: .feedback, section: audio, title: L10n.tr("Pause music while dictating"), detail: "Music Spotify", revealedBy: "musicMode"),
             SettingsEntry(id: "muteApps", tab: .feedback, section: audio, title: L10n.tr("Mute other apps while dictating")),
 
             SettingsEntry(id: "detectMeetings", tab: .meetings, section: detection, title: L10n.tr("Detect meetings"), detail: "Zoom Google Meet Teams Slack"),
+            SettingsEntry(id: "stopAfterCall", tab: .meetings, section: detection, title: L10n.tr("Stop when the call ends"), detail: L10n.tr("Stop notes started during a recognized call after the call app releases its audio. You can keep recording from the meeting note.")),
             SettingsEntry(id: "meetingPromptPosition", tab: .meetings, section: detection, title: L10n.tr("Meeting prompt position"), revealedBy: "detectMeetings"),
             SettingsEntry(id: "closeMeetingPrompt", tab: .meetings, section: detection, title: L10n.tr("Close meeting prompt"), revealedBy: "detectMeetings"),
             SettingsEntry(id: "useCalendar", tab: .meetings, section: calendar, title: L10n.tr("Use Calendar"), detail: L10n.tr("A meeting note started during an event takes its title and the people invited.")),
@@ -265,9 +272,11 @@ struct SettingsEntry: Identifiable {
             SettingsEntry(id: "permissionCalendar", tab: .privacy, section: permissions, title: L10n.tr("Calendar"), detail: L10n.tr("Optional. Turns on Use Calendar for meeting notes.")),
             SettingsEntry(id: "saveHistory", tab: .privacy, section: history, title: L10n.tr("Save dictation history")),
             SettingsEntry(id: "keepHistory", tab: .privacy, section: history, title: L10n.tr("Keep history"), revealedBy: "saveHistory"),
+            SettingsEntry(id: "cleanNow", tab: .privacy, section: history, title: L10n.tr("Clean now"), detail: L10n.tr("Delete every saved dictation right away")),
             SettingsEntry(id: "learnCorrections", tab: .privacy, section: learning, title: L10n.tr("Learn from my corrections"), detail: L10n.tr("Words you fix in History, or in the text field within 30 seconds of a paste, are added to Vocabulary. With Medium cleanup, each English fix and a few words around it are first reviewed by the selected notes model.")),
             SettingsEntry(id: "notifyLearned", tab: .privacy, section: learning, title: L10n.tr("Notify when a word is learned"), revealedBy: "learnCorrections"),
             SettingsEntry(id: "writingExamples", tab: .privacy, section: learning, title: L10n.tr("Writing examples"), detail: L10n.tr("Forget")),
+            SettingsEntry(id: "telemetry", tab: .privacy, section: anonymity, title: L10n.tr("Share anonymous usage data"), detail: L10n.tr("Counts, never content: app and macOS version, chip type, how long and how many words each dictation had, its speech model, whether formatting ran, whether transcription failed, models added or removed, when meeting notes start and stop, onboarding steps reached, and which settings you change, as the setting name and chosen option.")),
 
             SettingsEntry(id: "automaticUpdates", tab: .about, section: updates, title: L10n.tr("Check for updates automatically"), detail: L10n.tr("Check for Updates…")),
             SettingsEntry(id: "automaticInstall", tab: .about, section: updates, title: L10n.tr("Download and install automatically")),

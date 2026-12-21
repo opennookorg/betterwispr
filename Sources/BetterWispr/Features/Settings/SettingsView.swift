@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var permissionCheck = 0
     @State private var terminals: [ScriptableTerminal] = []
     @State private var pendingRetention: HistoryRetention?
+    @State private var pendingCleanAll = false
     @State private var choosesDictationLanguages = false
     @State private var showsVoiceCommands = false
 
@@ -61,6 +62,12 @@ struct SettingsView: View {
         } message: { retention in
             let count = model.historyRemoved(by: retention)
             Text(L10n.tr("%ld dictations will be deleted from this Mac. Usage totals and Insights will shrink, because they count saved dictations. This can’t be undone.", count))
+        }
+        .alert(L10n.tr("Delete all dictations?"), isPresented: $pendingCleanAll) {
+            Button(L10n.tr("Clean now"), role: .destructive) { model.deleteAllHistory() }
+            Button(L10n.tr("Cancel"), role: .cancel) {}
+        } message: {
+            Text(model.cleanAllHistoryMessage)
         }
         .sheet(isPresented: $showsVoiceCommands) { VoiceCommandsSheet(commands: Self.voiceCommands) }
     }
@@ -156,7 +163,7 @@ struct SettingsView: View {
         SettingsSection(L10n.tr("Language")) {
             SettingRow(L10n.tr("Spoken language"), caption: L10n.tr("A fixed language gives more consistent results.")) {
                 Picker(L10n.tr("Spoken language"), selection: setting(\.language)) {
-                    Text(model.selectedModel.usesSystemLanguageForAuto ? L10n.tr("System language") : L10n.tr("Detect automatically")).tag("auto")
+                    Text(model.selectedModel.usesSystemLanguageWhenAutomatic ? L10n.tr("System language") : L10n.tr("Detect automatically")).tag("auto")
                     ForEach(languageChoices, id: \.code) { Text($0.name).tag($0.code) }
                 }
                 .labelsHidden()
@@ -204,6 +211,26 @@ struct SettingsView: View {
             }
             .settingAnchor("voiceCommands")
         }
+
+        SettingsSection(L10n.tr("Translation")) {
+            SettingRow(L10n.tr("Translation language"),
+                       caption: L10n.tr("The language the menu bar and the capsule start from. Recognition stays in the spoken language.")) {
+                Picker(L10n.tr("Translation language"), selection: setting(\.preferredTranslationLanguage)) {
+                    ForEach(TranslationLanguageChoices.sortedLanguages, id: \.self) {
+                        Text(TranslationLanguageChoices.name(for: $0)).tag($0)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            .settingAnchor("translationLanguage")
+            SettingToggle(L10n.tr("Voice translation commands"),
+                          info: L10n.tr("Say a phrase such as “translate to French” while dictating to translate that dictation. Off by default. The phrase is left out of the translated text."),
+                          isOn: Binding(get: { model.settings.voiceTranslationCommands }, set: { model.setVoiceTranslationCommands($0) }))
+                .settingAnchor("voiceTranslationCommands")
+        } footer: {
+            Text(L10n.tr("Translation runs once, on the finished text, with the translation provider in Models. A remote provider receives the finished dictation text after you approve sending it."))
+        }
     }
 
     // MARK: Output
@@ -224,6 +251,8 @@ struct SettingsView: View {
                 .settingAnchor("copyToClipboard")
             SettingToggle(L10n.tr("Write numbers as digits"), info: L10n.tr("“Two PRs for the ticket sixty-seven” becomes “2 PRs for the ticket 67”, in any language. Turn off to keep numbers as spoken words."), isOn: setting(\.writesNumbersAsDigits))
                 .settingAnchor("digits")
+            SettingToggle(L10n.tr("Remove final period"), caption: L10n.tr("Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation."), isOn: setting(\.removeFinalPeriod))
+                .settingAnchor("removeFinalPeriod")
         }
 
         SettingsSection(L10n.tr("Send after pasting")) {
@@ -274,12 +303,8 @@ struct SettingsView: View {
         SettingsSection(L10n.tr("Recording capsule")) {
             SettingToggle(L10n.tr("Floating recording capsule"), caption: L10n.tr("A small voice control at the bottom of your screen."), isOn: setting(\.showCapsule))
                 .settingAnchor("showCapsule")
-            SettingRow(L10n.tr("Capsule position"), info: L10n.tr("Where the capsule sits along the bottom of the screen. You can also right-click the capsule to move or hide it.")) {
-                Picker(L10n.tr("Capsule position"), selection: setting(\.capsulePosition)) {
-                    ForEach(CapsulePosition.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .labelsHidden()
-                .fixedSize()
+            SettingRow(L10n.tr("Capsule position"), caption: L10n.tr("Where the capsule rests: along the bottom or on the side of your screen. You can also right-click the capsule to move or hide it.")) {
+                CapsulePlacementControl(placement: setting(\.capsulePlacement))
             }
             .settingAnchor("capsulePosition")
             SettingToggle(L10n.tr("Hide capsule while dictating"), info: L10n.tr("Keeps the capsule out of sight while you speak and while text is transcribed. Errors, Undo and the warning before a long dictation stops still appear. The menu bar icon turns into a microphone while you speak."), isOn: setting(\.hideCapsuleWhileDictating))
@@ -323,10 +348,34 @@ struct SettingsView: View {
         }
 
         SettingsSection(L10n.tr("Other audio while you dictate")) {
-            SettingToggle(L10n.tr("Pause music while dictating"), info: L10n.tr("Pauses Music and Spotify while you speak, then resumes them. On by default. macOS asks for permission for each of these apps that is open when BetterWispr starts or when you turn this on."), isOn: pauseMediaWhileDictating)
+            SettingToggle(L10n.tr("Music mode"), info: L10n.tr("Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on; during a call it pauses or mutes them the way those settings did. Nothing is lowered during a meeting recording. On in a new workspace, and off in one saved before Music mode existed, so an upgrade keeps the music setting you had. On macOS 14.2 and later it lowers every app, and macOS asks to use system audio the first time it runs; before that, only Music and Spotify are lowered."), isOn: musicModeWhileDictating)
+                .settingAnchor("musicMode")
+            if model.settings.musicModeWhileDictating {
+                SettingRow(L10n.tr("Volume while dictating"), caption: L10n.tr("How loud other apps’ audio stays while you speak.")) {
+                    HStack(spacing: 10) {
+                        Slider(value: setting(\.musicModeVolumeLevel), in: AppSettings.musicModeVolumeRange, step: 0.05) {
+                            Text(L10n.tr("Volume while dictating"))
+                        }
+                        .labelsHidden()
+                        .frame(width: 140)
+                        Text(model.settings.musicModeVolumeLevel, format: .percent.precision(.fractionLength(0)))
+                            .font(.callout.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 38, alignment: .trailing)
+                    }
+                }
+                .settingChild()
+            }
+            SettingToggle(L10n.tr("Pause music while dictating"), caption: model.settings.musicModeWhileDictating
+                              ? L10n.tr("Music mode replaces this. Turn it off to use it instead.")
+                              : L10n.tr("Pauses Music and Spotify while you speak, then resumes them. On by default. macOS asks for permission for each of these apps that is open when BetterWispr starts or when you turn this on."), isOn: pauseMediaWhileDictating)
+                .disabled(model.settings.musicModeWhileDictating)
                 .settingAnchor("pauseMedia")
             if #available(macOS 14.2, *) {
-                SettingToggle(L10n.tr("Mute other apps while dictating"), info: L10n.tr("Silences other apps, such as a video in your browser, while you speak. Videos keep playing silently, and your volume and mute settings don’t change. Nothing is muted if meeting notes are recording, or if a browser or a known call app such as Zoom, Teams or FaceTime is using the microphone when you start. Any other call goes silent while you speak. On by default. macOS asks to use system audio the first time it mutes. Whether other apps come back on their own if BetterWispr crashes during a dictation hasn’t been tested."), isOn: muteOtherAppsWhileDictating)
+                SettingToggle(L10n.tr("Mute other apps while dictating"), caption: model.settings.musicModeWhileDictating
+                                  ? L10n.tr("Music mode replaces this. Turn it off to use it instead.")
+                                  : L10n.tr("Silences other apps, such as a video in your browser, while you speak. Videos keep playing silently, and your volume and mute settings don’t change. Nothing is muted if meeting notes are recording, or if a browser or a known call app such as Zoom, Teams or FaceTime is using the microphone when you start. Any other call goes silent while you speak. On by default. macOS asks to use system audio the first time it mutes. Whether other apps come back on their own if BetterWispr crashes during a dictation hasn’t been tested."), isOn: muteOtherAppsWhileDictating)
+                    .disabled(model.settings.musicModeWhileDictating)
                     .settingAnchor("muteApps")
             }
         }
@@ -338,6 +387,8 @@ struct SettingsView: View {
         SettingsSection(L10n.tr("Meeting detection")) {
             SettingToggle(L10n.tr("Detect meetings"), info: L10n.tr("Offer the notetaker when Zoom, Google Meet, Teams, a Slack huddle or another call starts using the microphone. Calls in a browser need Accessibility."), isOn: setting(\.detectMeetings))
                 .settingAnchor("detectMeetings")
+            SettingToggle(L10n.tr("Stop when the call ends"), caption: L10n.tr("Stop notes started during a recognized call after the call app releases its audio. You can keep recording from the meeting note."), isOn: setting(\.stopAfterCall))
+                .settingAnchor("stopAfterCall")
             if model.settings.detectMeetings {
                 SettingRow(L10n.tr("Meeting prompt position"), info: L10n.tr("Where “Meeting detected” appears, on the screen showing the call. At the top it sits below the menu bar and camera.")) {
                     Picker(L10n.tr("Meeting prompt position"), selection: setting(\.meetingPromptPosition)) {
@@ -400,12 +451,19 @@ struct SettingsView: View {
         SettingsSection(L10n.tr("Permissions")) {
             PermissionStatusRow(title: L10n.tr("Microphone"), caption: L10n.tr("Needed to hear your voice."), granted: model.microphoneGranted, action: model.requestMicrophone)
                 .settingAnchor("permissionMicrophone")
-            PermissionStatusRow(title: L10n.tr("Accessibility"), caption: L10n.tr("Needed for automatic paste, modifier-key shortcuts and cleaning up selected text."), granted: model.accessibilityGranted, action: model.requestAccessibility)
+            PermissionStatusRow(title: L10n.tr("Accessibility"), caption: L10n.tr("Needed for automatic paste, modifier-key shortcuts and cleaning up selected text."), granted: model.accessibilityGranted, action: model.requestAccessibility, openSettings: model.openAccessibilitySettings)
                 .settingAnchor("permissionAccessibility")
             PermissionStatusRow(title: L10n.tr("Calendar"), caption: L10n.tr("Optional. Turns on Use Calendar for meeting notes."), granted: model.calendarGranted) { model.useCalendar(true) }
                 .settingAnchor("permissionCalendar")
         } footer: {
             Label(L10n.tr("Built-in models process speech on this Mac. A selected API connection sends audio to its endpoint. Codex subscription transcription sends audio directly to ChatGPT through an unofficial endpoint. Temporary recordings are removed after processing; external providers control their own retention."), systemImage: "lock.shield")
+        }
+
+        SettingsSection(L10n.tr("Anonymous usage counts")) {
+            SettingToggle(L10n.tr("Share anonymous usage data"), caption: L10n.tr("Counts, never content: app and macOS version, chip type, how long and how many words each dictation had, its speech model, whether formatting ran, whether transcription failed, models added or removed, when meeting notes start and stop, onboarding steps reached, and which settings you change, as the setting name and chosen option."), isOn: setting(\.telemetryEnabled))
+                .settingAnchor("telemetry")
+        } footer: {
+            Text(L10n.tr("Never sent: recordings, transcripts, clipboard contents, window titles, file paths, meeting content, prompts or API keys. A random install ID in your Keychain stands in for an account and is replaced when you turn this off. Turning this off stops every send at once and deletes queued events; unsent events otherwise stay on this Mac, at most 500."))
         }
 
         SettingsSection(L10n.tr("History")) {
@@ -432,6 +490,11 @@ struct SettingsView: View {
                 }
                 .settingChild()
             }
+            SettingRow(L10n.tr("Clean now"), info: L10n.tr("Deletes every saved dictation and the audio of ones that couldn’t be transcribed, right away. Usage totals and Insights shrink with them.")) {
+                Button(L10n.tr("Clean now…"), role: .destructive) { pendingCleanAll = true }
+                    .disabled(model.history.isEmpty && model.failedDictations.isEmpty)
+            }
+            .settingAnchor("cleanNow")
         }
 
         SettingsSection(L10n.tr("Learning")) {
@@ -522,6 +585,19 @@ struct SettingsView: View {
         terminals = found
     }
 
+    private var musicModeWhileDictating: Binding<Bool> {
+        Binding(get: { model.settings.musicModeWhileDictating }, set: { isOn in
+            model.settings.musicModeWhileDictating = isOn
+            model.saveSettings()
+            guard isOn else { return }
+            if #available(macOS 14.2, *) {
+                Task { await SystemAudioMute.requestPermission() }
+            } else {
+                Task { await AppleEventMediaPlayers.requestPermission() }
+            }
+        })
+    }
+
     private var pauseMediaWhileDictating: Binding<Bool> {
         Binding(get: { model.settings.pauseMediaWhileDictating }, set: { isOn in
             model.settings.pauseMediaWhileDictating = isOn
@@ -579,11 +655,14 @@ private struct ShortcutRecorder: View {
     let kind: Kind
     @State private var monitor: Any?
     @State private var held: ShortcutModifiers = []
+    @State private var gesture: ShortcutModifiers = []
     @State private var modifierCandidate: DictationShortcut?
     @State private var feedback: String?
     @State private var recorderID = UUID()
 
     private var isCapturing: Bool { monitor != nil }
+    /// Only the dictation and Dictate and format shortcuts take a two-modifier chord.
+    private var takesChord: Bool { kind == .dictation || kind == .format }
     private var shortcut: DictationShortcut? {
         switch kind {
         case .dictation: model.settings.shortcut
@@ -610,8 +689,26 @@ private struct ShortcutRecorder: View {
     }
 
     var body: some View {
+        Group {
+            shortcutRow
+            microphoneKeyOption
+        }
+        .animation(.ui, value: isCapturing)
+        .onChange(of: feedback) { _, text in if let text { AccessibilityNotification.Announcement(text).post() } }
+        .onChange(of: model.capturingRecorder) { _, recorder in
+            if recorder != recorderID { stop() }
+        }
+        .onDisappear(perform: stop)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stop() }
+    }
+
+    private var shortcutRow: some View {
         SettingRow(title, caption: caption) {
             HStack(spacing: 6) {
+                if kind == .dictation, shortcut != .f5, model.capturingRecorder == nil {
+                    Button(L10n.tr("Use F5")) { model.changeShortcut(.f5) }
+                        .buttonStyle(.bordered)
+                }
                 if let defaultShortcut, shortcut != defaultShortcut, !isCapturing {
                     Button(L10n.tr("Reset to %@", String(defaultShortcut.spokenName)), systemImage: "arrow.counterclockwise") {
                         stop()
@@ -637,13 +734,22 @@ private struct ShortcutRecorder: View {
             }
             .disabled(model.isBusy)
         }
-        .animation(.ui, value: isCapturing)
-        .onChange(of: feedback) { _, text in if let text { AccessibilityNotification.Announcement(text).post() } }
-        .onChange(of: model.capturingRecorder) { _, recorder in
-            if recorder != recorderID { stop() }
+    }
+
+    @ViewBuilder private var microphoneKeyOption: some View {
+        if kind == .dictation, shortcut == .f5 || model.microphoneKeyRecoveryNeeded {
+            SettingToggle(L10n.tr("Use the internal keyboard’s microphone key"),
+                          caption: L10n.tr("Press the microphone key without Fn. Turning this off or quitting BetterWispr restores its Apple action."),
+                          isOn: Binding(get: { model.microphoneKeyOptionEnabled }, set: model.setMicrophoneKeyRemapped))
+                .disabled(model.isBusy || model.capturingRecorder != nil || model.microphoneKeyRecoveryNeeded)
+            if model.microphoneKeyRecoveryNeeded {
+                Button(L10n.tr("Retry restoring the microphone key")) { model.retryMicrophoneKeyRecovery() }
+                    .disabled(model.isBusy || model.capturingRecorder != nil)
+            }
         }
-        .onDisappear(perform: stop)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stop() }
+        if kind == .dictation, let error = model.microphoneKeyError {
+            Text(error).font(.caption).foregroundStyle(.secondary)
+        }
     }
 
     private var clearHelp: String {
@@ -655,12 +761,15 @@ private struct ShortcutRecorder: View {
 
     private var caption: String? {
         if isCapturing {
-            return feedback ?? (kind == .dictation ? L10n.tr("Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, use a key combination, or press an F-key. Esc cancels.")
-                                                   : L10n.tr("Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is."))
+            return feedback ?? (kind == .dictation ? L10n.tr("Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, press and release two modifiers together, use a key combination, or press an F-key. Esc cancels.")
+                                : kind == .format ? L10n.tr("Hold ⌃, ⌥ or ⌘ and press a key, press and release two modifiers together, or press an F-key. Esc leaves it as it is.")
+                                                  : L10n.tr("Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is."))
         }
         switch kind {
         case .dictation:
+            if shortcut == .f5 { return L10n.tr("If F5 starts Apple Dictation, press Fn–F5 or use standard function keys in macOS Keyboard settings.") }
             if shortcut?.keyCode == UInt32(kVK_Function) { return L10n.tr("Needs Accessibility. Set “Press 🌐 key to” to “Do Nothing” in Keyboard settings.") }
+            if shortcut?.isPlainChord == true { return L10n.tr("Needs Accessibility. Either side of each key works.") }
             return shortcut?.isModifierOnly == true ? L10n.tr("Needs Accessibility. Uses the left or right key you recorded.") : L10n.tr("Starts dictation from any app.")
         case .cancel: return L10n.tr("Also cancels a dictation from any app. Esc always does.")
         case .selectedText: return L10n.tr("Edits the text you select in any app with your cleanup provider from Style. English only.")
@@ -684,6 +793,7 @@ private struct ShortcutRecorder: View {
 
     private func start() {
         held = []
+        gesture = []
         modifierCandidate = nil
         feedback = nil
         model.beginKeyCapture(recorderID)
@@ -719,6 +829,7 @@ private struct ShortcutRecorder: View {
             return modifiersChanged(to: modifiers, keyCode: Int(event.keyCode))
         }
         modifierCandidate = nil
+        gesture = []
         if Int(event.keyCode) == kVK_Escape, modifiers.isEmpty { return stop() }
         let key = Self.keyNames[Int(event.keyCode)] ?? event.characters(byApplyingModifiers: [])?.uppercased() ?? ""
         guard let shortcut = DictationShortcut(keyCode: UInt32(event.keyCode), modifiers: modifiers, key: key) else {
@@ -738,12 +849,20 @@ private struct ShortcutRecorder: View {
             return stop()
         }
         modifierCandidate = nil
+        if modifiers.rawValue.nonzeroBitCount > held.rawValue.nonzeroBitCount { gesture = modifiers }
+        if takesChord, modifiers.isEmpty, gesture.rawValue.nonzeroBitCount >= 2, gesture.isDisjoint(with: .function),
+           let own = DictationShortcut.modifier(for: UInt32(keyCode)), gesture.contains(own),
+           let key = Self.keyNames[keyCode],
+           let chord = DictationShortcut(keyCode: UInt32(keyCode), modifiers: gesture.subtracting(own), key: key) {
+            change(chord)
+            return stop()
+        }
         if held.isEmpty, !modifiers.isEmpty {
             feedback = nil
             if modifiers == DictationShortcut.modifier(for: UInt32(keyCode)), let key = Self.keyNames[keyCode] {
                 modifierCandidate = DictationShortcut(keyCode: UInt32(keyCode), modifiers: [], key: key)
             }
-        } else if !modifiers.isSuperset(of: held), feedback == nil {
+        } else if !modifiers.isSuperset(of: held), !takesChord || held.rawValue.nonzeroBitCount < 2, feedback == nil {
             feedback = L10n.tr("Press and release one modifier alone, or hold the modifiers and press another key.")
         }
         held = modifiers
@@ -966,18 +1085,24 @@ struct PermissionStatusRow: View {
     let caption: String
     let granted: Bool
     let action: () -> Void
+    var openSettings: (() -> Void)? = nil
 
     var body: some View {
         SettingRow(title, caption: caption) {
-            if granted {
-                Label(L10n.tr("Allowed"), systemImage: "checkmark.circle.fill")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .symbolRenderingMode(.multicolor)
-                    .transition(.opacity)
-            } else {
-                Button(L10n.tr("Allow…"), action: action)
-                    .transition(.opacity)
+            HStack {
+                if granted {
+                    Label(L10n.tr("Allowed"), systemImage: "checkmark.circle.fill")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .symbolRenderingMode(.multicolor)
+                        .transition(.opacity)
+                } else {
+                    Button(L10n.tr("Allow…"), action: action)
+                        .transition(.opacity)
+                }
+                if let openSettings {
+                    Button(L10n.tr("Open Accessibility Settings"), action: openSettings)
+                }
             }
         }
     }

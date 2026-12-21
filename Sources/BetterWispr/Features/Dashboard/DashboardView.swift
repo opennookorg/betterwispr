@@ -186,6 +186,7 @@ private struct DictationStatus: View {
         case .transcribing, .sending: L10n.tr("Transcribing…")
         case .preparing: L10n.tr("Preparing…")
         case .asking: L10n.tr("Waiting for your answer…")
+        case .translationFailed: L10n.tr("Couldn’t translate dictation")
         case .idle, .failed, .unpasted, .cancelled, .completed: L10n.tr("Ready")
         }
     }
@@ -194,6 +195,7 @@ private struct DictationStatus: View {
         switch model.phase {
         case .recording: .red
         case .transcribing, .sending, .preparing, .asking: .orange
+        case .translationFailed: .red
         case .idle, .failed, .unpasted, .cancelled, .completed: .green
         }
     }

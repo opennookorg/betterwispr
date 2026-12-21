@@ -407,19 +407,32 @@ func microphoneSpeechGateDoesNotDiluteBriefSpeechAcrossLargeBuffers(bufferSecond
     #expect(phraseBoosterFiles() == boosterFilesBefore)
 }
 
+private let cohereModels: [SpeechModel] = [.cohereTranscribe2Nano, .cohereTranscribe2, .cohereTranscribe]
+
 @Test func cohereIsListedOnlyWhereItsEncoderLoads() {
-    #expect(SpeechModel.catalog.contains { $0.id == "cohere-transcribe" } == CohereProvider.runsOnThisMac)
-    #expect(SpeechModel.catalog.contains { $0.id == "cohere-transcribe-2-nano" } == CohereProvider.runsOnThisMac)
-    #expect(SpeechModel.cohereTranscribe2Nano.processingLocation.isOnDevice)
-    #expect(SpeechModel.cohereTranscribe2Nano.requiresModelDownload)
-    #expect(SpeechModel.cohereTranscribe2Nano.supportsSyntheticWarmUp)
+    for model in cohereModels {
+        #expect(SpeechModel.catalog.contains(model) == CohereProvider.runsOnThisMac)
+        #expect(model.processingLocation.isOnDevice && model.requiresModelDownload)
+    }
+}
+
+@Test func everyCohereModelRunsItsOwnCheckpointFromItsOwnFolder() {
+    #expect(cohereModels.map(CohereProvider.checkpoint) == [.transcribe2Nano, .transcribe2, .transcribeMarch2026])
+    #expect(SpeechModel.catalog.filter { $0.engine != .cohere }.allSatisfy { CohereProvider.checkpoint(for: $0) == nil })
+    let directory = URL(filePath: "/models")
+    let folders = CohereAsrConfig.Model.allCases.map { CohereProvider.folder(for: $0, modelsDirectory: directory).path }
+    #expect(Set(folders).count == CohereAsrConfig.Model.allCases.count)
+    // Installations made before the 2.0 models keep loading from the folder and decoder they downloaded.
+    #expect(CohereProvider.folder(for: .transcribeMarch2026, modelsDirectory: directory).path == "/models/Cohere/cohere-transcribe/q8")
+    #expect(CohereProvider.requiredFiles(for: .transcribeMarch2026) == ["cohere_encoder.mlmodelc", "cohere_decoder_cache_external_v2.mlmodelc", "vocab.json"])
 }
 
 @MainActor
-@Test(arguments: [SpeechModel.cohereTranscribe, .cohereTranscribe2Nano])
+@Test(arguments: cohereModels)
 func cohereRejectsMissingAssetsWithoutDownloading(_ model: SpeechModel) async throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: "betterwispr-cohere-test-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: directory) }
+    let checkpoint = try #require(CohereProvider.checkpoint(for: model))
     #expect(!CohereProvider.isInstalled(model, modelsDirectory: directory))
     do {
         try await CohereProvider(modelsDirectory: directory).prepare(model: model, download: false)
@@ -427,39 +440,40 @@ func cohereRejectsMissingAssetsWithoutDownloading(_ model: SpeechModel) async th
     } catch SpeechError.modelNotInstalled {
         #expect(!FileManager.default.fileExists(atPath: directory.path))
     }
-    let original = model == .cohereTranscribe
-    let folder = directory.appending(path: original ? "Cohere/cohere-transcribe/q8" : "Cohere/cohere-transcribe-2.0-nano/q8")
-    let files = original ? ModelNames.CohereTranscribe.requiredModelsV2 : ModelNames.CohereTranscribe.requiredModelsWithWordTimestamps
-    for file in files {
+    let folder = CohereProvider.folder(for: checkpoint, modelsDirectory: directory)
+    for file in CohereProvider.requiredFiles(for: checkpoint) {
         try FileManager.default.createDirectory(at: folder.appending(path: file).deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data().write(to: folder.appending(path: file))
     }
     #expect(!CohereProvider.isInstalled(model, modelsDirectory: directory))
     try Data().write(to: folder.appending(path: ".betterwispr-installed"))
     #expect(CohereProvider.isInstalled(model, modelsDirectory: directory))
-    #expect(!CohereProvider.isInstalled(original ? .cohereTranscribe2Nano : .cohereTranscribe, modelsDirectory: directory))
-    try FileManager.default.removeItem(at: folder.appending(path: "vocab.json"))
-    #expect(!CohereProvider.isInstalled(model, modelsDirectory: directory))
+    #expect(cohereModels.filter { CohereProvider.isInstalled($0, modelsDirectory: directory) } == [model])
 }
 
 @Test func cohereReceivesEveryListedLanguageAndFallsBackToTheSystemLanguage() throws {
     let languages = try #require(SpeechModel.cohereTranscribe.languages)
     #expect(Set(languages) == Set(CohereAsrConfig.Language.allCases.map(\.rawValue)))
-    #expect(SpeechModel.cohereTranscribe2Nano.languages == languages)
-    for checkpoint in [CohereAsrConfig.Model.transcribeMarch2026, .transcribe2Nano] {
-        for code in languages {
-            #expect(CohereProvider.language(for: code, checkpoint: checkpoint, preferred: [])?.rawValue == code)
-        }
+    for checkpoint in CohereAsrConfig.Model.allCases {
+        for code in languages { #expect(CohereProvider.language(for: code, checkpoint: checkpoint, preferred: [])?.rawValue == code) }
         #expect(CohereProvider.language(for: "pt-BR", checkpoint: checkpoint, preferred: ["de-DE"]) == .portuguese)
     }
-    #expect(SpeechModel.cohereTranscribe.usesSystemLanguageForAuto)
     #expect(CohereProvider.language(for: "auto", checkpoint: .transcribeMarch2026, preferred: ["sv-SE", "fr-CA"]) == .french)
     #expect(CohereProvider.language(for: nil, checkpoint: .transcribeMarch2026, preferred: ["ko-KR"]) == .korean)
     #expect(CohereProvider.language(for: "sv", checkpoint: .transcribeMarch2026, preferred: ["fi"]) == .english)
-    #expect(!SpeechModel.cohereTranscribe2Nano.usesSystemLanguageForAuto)
-    for value in ["auto", nil, "sv"] {
-        #expect(CohereProvider.language(for: value, checkpoint: .transcribe2Nano, preferred: ["fr-CA"]) == nil)
+}
+
+@Test func cohere2DetectsTheLanguageUnlessASupportedOneIsChosen() throws {
+    for model in [SpeechModel.cohereTranscribe2Nano, .cohereTranscribe2] {
+        let checkpoint = try #require(CohereProvider.checkpoint(for: model))
+        #expect(model.languages == SpeechModel.cohereTranscribe.languages)
+        #expect(!model.usesSystemLanguageWhenAutomatic)
+        // An automatic or unsupported setting must not turn into the system language.
+        for setting in ["auto", nil, "sv"] { #expect(CohereProvider.language(for: setting, checkpoint: checkpoint, preferred: ["fr-CA"]) == nil) }
+        #expect(CohereProvider.language(for: "ja", checkpoint: checkpoint, preferred: ["fr-CA"]) == .japanese)
     }
+    #expect(SpeechModel.cohereTranscribe.usesSystemLanguageWhenAutomatic)
+    #expect(SpeechModel.catalog.filter(\.usesSystemLanguageWhenAutomatic).allSatisfy { $0.engine == .apple || $0 == .cohereTranscribe })
 }
 
 @Test(arguments: ["parakeet-v3", "parakeet-ultra"])
@@ -507,11 +521,11 @@ func everyListedParakeetV3LanguageReachesTheDecoderAsAHint(_ id: String) throws 
     #expect(!ParakeetProvider.isPhraseBoosterInstalled(at: directory))
 
     for bundle in ["MelSpectrogram.mlmodelc", "AudioEncoder.mlmodelc"] {
-        let model = directory.appending(path: bundle)
-        try FileManager.default.createDirectory(at: model, withIntermediateDirectories: true)
-        // FluidAudio validates the compiled bundle layout before accepting a cached model.
-        try Data([1]).write(to: model.appending(path: "coremldata.bin"))
-        try Data("program {}".utf8).write(to: model.appending(path: "model.mil"))
+        let bundle = directory.appending(path: bundle)
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        // FluidAudio counts a compiled model as cached only when it holds the files Core ML loads.
+        try Data([1]).write(to: bundle.appending(path: "coremldata.bin"))
+        try Data("program {}".utf8).write(to: bundle.appending(path: "model.mil"))
     }
     try Data("{}".utf8).write(to: directory.appending(path: "vocab.json"))
     #expect(!ParakeetProvider.isPhraseBoosterInstalled(at: directory))

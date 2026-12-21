@@ -5,6 +5,7 @@ struct HistoryView: View {
     @Bindable var model: AppModel
     @State private var query = ""
     @State private var transcriptToDelete: Transcript?
+    @State private var pendingCleanAll = false
 
     private var filteredHistory: [Transcript] {
         query.isEmpty ? model.history : model.history.filter { $0.text.localizedStandardContains(query) }
@@ -53,6 +54,7 @@ struct HistoryView: View {
                             onDelete: { transcriptToDelete = transcript },
                             onEdit: { model.updateTranscript(transcript, text: $0) },
                             onRestore: { model.restoreOriginal(transcript) },
+                            onCopySource: { model.copyText($0) },
                             expanded: true
                         )
                         .overlay(alignment: .top) { if index > 0 { Divider().padding(.leading, 54) } }
@@ -95,6 +97,14 @@ struct HistoryView: View {
             .frame(maxWidth: 760, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .toolbar {
+            ToolbarItem {
+                Button(L10n.tr("Clean now…"), role: .destructive) { pendingCleanAll = true }
+                    .disabled(model.history.isEmpty && model.failedDictations.isEmpty)
+                    .help(L10n.tr("Delete every saved dictation right away"))
+                    .accessibilityLabel(L10n.tr("Clean now"))
+            }
+        }
         .alert(L10n.tr("Delete this dictation?"), isPresented: Binding(
             get: { transcriptToDelete != nil },
             set: { if !$0 { transcriptToDelete = nil } }
@@ -106,6 +116,12 @@ struct HistoryView: View {
             }
         } message: {
             Text(L10n.tr("This removes the saved text from this Mac. It cannot be undone."))
+        }
+        .alert(L10n.tr("Delete all dictations?"), isPresented: $pendingCleanAll) {
+            Button(L10n.tr("Clean now"), role: .destructive) { model.deleteAllHistory() }
+            Button(L10n.tr("Cancel"), role: .cancel) {}
+        } message: {
+            Text(model.cleanAllHistoryMessage)
         }
     }
 
@@ -154,6 +170,7 @@ struct TranscriptRow: View {
     var onDelete: (() -> Void)?
     var onEdit: ((String) -> Void)?
     var onRestore: (() -> Void)?
+    var onCopySource: ((String) -> Void)?
     var expanded = false
     @State private var draft: String?
     @State private var showsOriginal = false
@@ -201,6 +218,18 @@ struct TranscriptRow: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                if expanded, let translation = transcript.translation {
+                    let language = L10n.locale.localizedString(forLanguageCode: translation.targetLanguage) ?? translation.targetLanguage
+                    HStack(spacing: 8) {
+                        Text(L10n.tr("Translated to %@", language))
+                        if let onCopySource {
+                            Button(L10n.tr("Copy source text")) { onCopySource(translation.sourceText) }
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
                 if expanded && transcript.text != transcript.rawText {
                     original
                 }

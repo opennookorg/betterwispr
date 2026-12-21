@@ -200,6 +200,77 @@ other cleanup providers were not run.
 The structured layout is currently bounded to 20 items. Model output can vary; a likely list may take several seconds longer because it needs a separate layout call. A passing text trial does not establish general
 recognition accuracy or verify microphone, shortcut and paste permissions.
 
+## Cohere Transcribe 2 check, 2026-12-18
+
+Environment: Apple M5 Pro with 24 GB, macOS 27.2.1, FluidAudio 0.18.7, debug
+`BetterWisprCLI` from the working tree unless a line says release. This Mac has the Command Line Tools
+without Xcode, and their toolchain lacks the `FoundationModelsMacros` and
+`SwiftUIMacros` plugins. Every build and test below therefore ran with the
+`@Generable`, `@Entry` and `@State` macros replaced by hand in uncommitted
+copies of `MeetingNotesGenerator.swift` and the app's views. The tree as
+committed was not built.
+
+- `--download-model cohere-transcribe-2-nano` installed the v3 encoder, v4
+  decoder, vocabulary and word timestamp head in 32 s, using 568 MB on disk.
+  `--download-model cohere-transcribe-2` took 87 s and uses 4.1 GB.
+- `make offline-test` passed for both models: with the network denied, the JFK
+  clip came back word for word and four seconds of digital silence came back
+  empty. Before the provider skipped silent windows, Cohere Transcribe 2 wrote
+  "I'm gonna go ahead and put that in the middle." for that silence; Nano
+  wrote nothing. Four seconds of white noise at about -46 and -30 dBFS and a
+  50 Hz hum came back empty from both without the skip.
+- Four `say` clips with Spoken language on automatic: 10.7 s English, 8.5 s
+  French, 1.7 s English and 53.2 s English, which takes two overlapping
+  windows. Both models returned every word of each clip, the French one in
+  French. Parakeet Ultra returned the same words, so these clips show that the
+  models run, not which is more accurate.
+- Nano, four clips in one process: 0.24 to 0.32 s for each clip of about 10 s
+  and 1.35 s for the 53 s clip, with a peak memory footprint of 74 MB.
+- Cohere Transcribe 2: maximum resident size 3.9 to 4.2 GB, peak memory
+  footprint under 200 MB. Its encoder took about 1 s for a window in the
+  fastest calls and 9.6 to 11.5 s in most, with little CPU time, while the Mac
+  had 3.5 of 4 GB of swap in use, so a clip of about 10 s took between 1.5 and
+  13 s. With `computeUnits: .all` the first clip took 69 s, later clips 0.4 to
+  0.5 s, and the maximum resident size reached 16.6 GB, so the provider keeps
+  FluidAudio's default for the 2.0 models.
+- Cohere Transcribe (03-2026) with FluidAudio 0.18.7: a new download installs
+  the same encoder, v2 decoder and vocabulary as before. With FluidAudio's new
+  default compute units each window took about 20 s, 87.6 s for the 53 s clip.
+  With `.all`, which 0.17.5 loaded it with, the first clip took 99.8 s, later
+  clips 0.78 to 0.84 s and the 53 s clip 4.6 s, with a maximum resident size of
+  6.6 GB. The provider passes `.all` for this model.
+- Parakeet Ultra as installed by BetterWispr 0.1.6 loaded and transcribed the
+  same clips.
+- Release build (Swift 6.4.2 from the Command Line Tools): the first version of
+  this change made one `loadModels` call with
+  `decoderVariant: original ? .v2 : nil, computeUnits: original ? .all : nil`.
+  The debug CLI loaded the v4 decoder for the 2.0 models, but the release app
+  and the release CLI asked for v2 and failed every dictation with "Decoder not
+  found at …/cohere_decoder_cache_external_v2.mlmodelc (variant: v2)". Printing
+  the two values before the call made the release build pass nil again, so the
+  values were right and the optimized call was not. The provider now makes one
+  call per checkpoint with constant arguments. With that, the release CLI
+  returned every word of the 10.7 s, 8.5 s French and 53.2 s clips from Nano
+  (0.27 to 0.80 s), Cohere Transcribe 2 (1.2 to 12.8 s) and 03-2026 (66 to 71 s
+  for each separate run, the first prediction in a process as in the November
+  check), and nothing for digital silence from the 2.0 models. 03-2026 wrote
+  "Thank you." for that silence; this was not compared with FluidAudio 0.17.5.
+- `swift test --no-parallel` passed 578 tests. `python3 scripts/localization.py check`,
+  `Tests/localization_tools_check.py`, `Tests/evaluate_check.py` and
+  `Tests/release_check.py` passed.
+  `phraseBoosterCountsAsInstalledOnlyAfterACompletedInstall` needed its
+  stand-in model folders to hold `coremldata.bin` and `model.mil`, which
+  FluidAudio 0.18.7 requires before it counts a compiled model as cached. A
+  phrase booster installed by 0.1.6 holds both.
+- The release app was installed and used for one dictation with Nano before
+  the fix above: the shortcut recorded and the provider failed with that error.
+  A dictation after the fix has not been confirmed.
+- **Not exercised:** the Models install button, the Spoken language label in
+  Settings, the idle warm-up, a completed live dictation, meeting notes and
+  media transcription; a build with Xcode's toolchain; macOS 14 and 15;
+  Japanese and Chinese; recorded speech other than the JFK clip; and a
+  representative accuracy corpus.
+
 ## Cohere Transcribe check, 2026-11-13
 
 Environment: Apple M4 Pro, macOS 27.2.1, `BetterWisprCLI` from the working tree.
@@ -1478,7 +1549,9 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   "Transcript cancelled" with Undo and pastes nothing. Once the capsule is idle,
   Escape reaches TextEdit again. Escape never stops a running notetaker. With a
   ⌘ ⌥ dictation shortcut, ⌘ ⌥ Escape still opens Force Quit while dictating.
-  With an Fn shortcut, pressing Esc while holding Fn cancels.
+  With an Fn shortcut, pressing Esc while holding Fn cancels. With a ⌘ ⇧ dictation
+  shortcut, holding the chord and pressing Esc cancels, bare Esc still cancels
+  hands-free, and Escape reaches the app once the capsule is idle.
 - [ ] On macOS 26 or later with Reduce Transparency off, dictate over a plain white
   window. The capsule stays dark and its white text and icons stay readable. Repeat
   with Reduce Transparency on, where the capsule is an opaque dark fill.
@@ -1493,11 +1566,24 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   after the bars move; no hands-free pill appears, it shows "Keep holding
   ⌥ Space." and pastes nothing. Repeat with an Fn shortcut and a modifier-only
   shortcut such as Right ⌥.
-- [ ] Capsule position: in Settings > Feedback choose Bottom left, then Bottom right.
-  The idle capsule, its hover controls, live preview and every card sit at that
-  corner on the screen with the pointer, fully on screen. With the meeting
-  prompt set to Top center, a detected meeting still appears at the top center.
-  Right-click the hover controls to change the position from the capsule.
+- [ ] Capsule position: in Settings > App pick each of the five previews in turn.
+  The capsule moves while it stays on screen: Bottom center, Bottom left and
+  Bottom right sit just above the Dock as a horizontal pill, and Left edge and
+  Right edge sit halfway down the screen, 16 points from the visible edge and
+  clear of a left or right Dock or the notch. The side capsules turn a quarter
+  turn so their long axis follows the edge, their labels read bottom to top,
+  and their cards grow inward. The capsule glides to the new spot instead of
+  jumping, and the hover controls, live preview and every card arrive with it.
+  With the meeting prompt set to Top center, a detected meeting still appears at
+  the top center, horizontal. Right-click the hover controls to change the
+  position from the capsule.
+- [ ] With the capsule on a side edge, dictate in hold and toggle modes and
+  press Escape mid-recording; text still pastes into the focused field and Esc
+  still cancels. Hover the pill, use its controls and right-click it; every card
+  opens inward from the edge and reads bottom to top. Repeat on a second display:
+  the capsule follows the window with focus, and a display change, a Space change
+  or a full-screen app leaves it fully visible.
+
 - [ ] The idle capsule has no hide button. Right-click it and choose Hide capsule:
   it hides and a toast points to Floating recording capsule in Settings; Undo
   brings it back. Turning that setting off hides it too.
@@ -2202,6 +2288,9 @@ were not exercised in this UI pass.
 - [ ] The microphone list in Settings and in the card matches System Settings,
   Sound, Input, and never lists "CADefaultDeviceAggregate" or
   "BetterWispr Meeting Audio", including while a meeting is recording.
+- [ ] With BetterWispr already running, join a Teams desktop call with the mic
+  on. Dismiss the meeting prompt, leave the call, then start a second call
+  without quitting either app. Check that the prompt appears once in each call.
 - [ ] Meeting prompt position: with Top center chosen, join a Zoom call and a
   Google Meet call. "Meeting detected" appears top center below the menu bar
   and the notch, on the display holding the call window (try a second display
@@ -2389,6 +2478,35 @@ are willing to send to that app's provider.
 - [ ] Watch a network monitor while an app calls the tools. The `BetterWispr
   --mcp` process makes no connections.
 
+## Usage telemetry check, 2026-12-21
+
+`TelemetryTests` cover the queue bound and persistence, batch splitting, retry
+and its limit, the bounded flush, the opt-out path, the install identifier, the
+transport configuration and the redaction boundary. They never open a socket.
+The app ships with no collector configured, so `NoOpTelemetryTransport` is
+active and nothing leaves the Mac.
+
+- [ ] Build the app with no telemetry keys. Settings > Privacy shows Share
+  anonymous usage data on. Watch a network monitor through a launch, a dictation
+  and a quit: the app makes no request, and no `telemetry-queue.json` appears in
+  `~/Library/Application Support/BetterWispr/`.
+- [ ] To watch a batch, set `POSTHOG_HOST` to a local HTTP echo server (loopback
+  is allowed over http) and `POSTHOG_API_KEY` to a test value for the app process
+  only, then dictate once and quit. The request goes to `<host>/batch/` with
+  `api_key`, and a `batch` holding one `dictation_completed` entry whose
+  properties name the duration and word-count buckets, the engine, the model ID,
+  the app version, the macOS version, the architecture and `$geoip_disable:
+  true`. It contains no transcript, path or prompt.
+- [ ] With that collector stopped, queue three dictations and quit within two
+  seconds. The queue file holds the events; start the app with the collector
+  running and they arrive as one batch, without duplicates in the app's history.
+- [ ] Turn Share anonymous usage data off while events are queued. The queue
+  file is gone, the Keychain item `com.betterwispr.telemetry` (`install-id`) is
+  gone, and no request is sent. Turn it on again and a new install ID appears in
+  the next batch.
+- [ ] Quit within two seconds of a dictation. The app leaves promptly and the
+  unsent events stay queued for the next launch.
+
 ## Accuracy
 
 - [ ] Follow [the corpus and scoring protocol](accuracy.md). Use consented natural
@@ -2398,3 +2516,102 @@ are willing to send to that app's provider.
 - [ ] Separate language/accent/device groups and latency measurements. Record
   settings and model hashes; do not report another project's paper numbers as
   BetterWispr results.
+
+## Capsule placement, 2026-12-21, version 0.1.6
+
+Apple M4 Pro, macOS 27.3, debug build. `swift build`, `./scripts/build-app.sh`,
+`python3 scripts/localization.py check` and `swift test --filter Capsule` ran.
+The 33 capsule tests passed, including the placement geometry, panel-size,
+inset, pill-offset, held-pill and workspace-key migration checks. A full
+`swift test` run also fails 4 to 5 timing tests in `CapsuleTests`,
+`LiveTranscriptionTests`, `SpeechTests`, `YTDLPTests` and `AskThreadTests`,
+which is the same pattern already recorded above; those tests pass alone.
+
+Checked against the built bundle on a 1512 x 982 display:
+
+- The saved workspace keeps a placement written under the old `capsulePosition`
+  key: a workspace file holding only `capsulePosition: bottomCenter` opened at
+  bottom centre with the panel 440 x 240 at (536, 730). Settings writes the new
+  `capsulePlacement` key.
+- Each of the five previews in Settings moves the live capsule: bottom centre at
+  (536, 730), bottom left at (16, 730), bottom right at (1056, 730), left edge at
+  (0, 278) and right edge at (1192, 278), the side panels 320 x 460 and flush
+  with the visible frame.
+- A placement change glides. Sampling the panel origin every 12 ms from the
+  built bundle: bottom centre to left edge ran 536,730 -> 593,643 -> 537,608 ->
+  429,542 -> 336,485 -> 260,438 -> 0,278 over 1.12 s; right edge to bottom
+  centre ran 1192,278 -> 1196,347 -> 1084,412 -> 974,476 -> 801,576 -> 536,730
+  over 1.03 s. Both are monotone, with no off-screen frame and no streak across
+  the display. The panel steps once while the pill keeps its place as the window
+  resizes, then glides.
+- A move between opposite edges (farther than 0.6 x the screen width) cross-fades
+  instead of sliding: left edge to right edge held alpha 1.00, hid the panel,
+  swapped the origin to 1192,278 and faded back in over ~120 ms. Before this
+  change the same click slid the panel to x = -282 and streaked about 1,474
+  points across the display.
+- With the capsule docked on the left edge, an idle -> recording -> cancel cycle
+  kept the panel at (0, 278) 320 x 460 throughout: one sample, no re-animated
+  placement and no growth from the panel centre.
+- The side card is a vertical layout, not a rotation: 196 points wide inside the
+  320 x 460 panel, upright "Finish dictation", a vertical level meter, and the
+  idle stack of mic, notetaker and menu reading top to bottom. Screenshots of
+  both edges, idle and dictating, are on the pull request.
+- With the capsule on the left edge, a dictation started from the mic control
+  pasted "Docked on the left edge the capsule still" into a focused TextEdit
+  document, and the cancel control showed "Transcript cancelled" with Undo.
+- The right-click menu on a side placement opens with "Capsule position" and
+  lists all five placements, checked on left edge.
+- Not exercised: a second display, a Dock on the left or right edge, the notch
+  on a built-in display, a full-screen app, VoiceOver reading the side capsules,
+  and the placement animation with Reduce Motion enabled.
+
+## Dictation translation
+
+- [ ] In Settings > Shortcut, choose F5 and enable the internal microphone key.
+  With standard function keys off, press the microphone key without Fn from
+  TextEdit. Test toggle and hold modes, and verify automatic paste. Turn the
+  option off and verify that the same key opens Apple Dictation when configured
+  to do so. Repeat with an unrelated keyboard remapping, then with a conflicting
+  mapping. Check that the unrelated rule survives and the conflict is refused.
+  Quit normally with the option enabled. The key should open Apple Dictation
+  while BetterWispr is closed, and work in BetterWispr again after relaunch.
+  After a forced quit with the option active, reopen BetterWispr and verify
+  the key returns to Apple until manually enabled again. Turn the option off,
+  quit, and verify it stays off on the next launch.
+
+- [ ] From the menu bar, choose English for the next dictation. Focus an editor,
+  dictate in French with Parakeet, and verify the live preview remains French.
+  Stop and verify English is pasted and History can copy the French source.
+  The next dictation should use the normal delivery path.
+- [ ] Start a longer dictation. After the first sentence, turn on translation
+  with the globe and choose a target in the language menu. Finish speaking and
+  verify both sentences are translated. Start another dictation and verify that
+  the target is remembered and translation starts off. Repeat in hold and toggle
+  modes, including releasing the shortcut with the language menu still open.
+- [ ] In TextEdit, use hold mode with translation off. While holding ⌥ Space,
+  dictate, open the language list, and move the highlight with the arrow keys.
+  Release ⌥ Space without closing the list. Verify it closes, the dictation
+  stops, and the original text is pasted with Accessibility enabled. Type `X`
+  without clicking again; it should appear at the cursor in TextEdit even if
+  Accessibility is off and BetterWispr could only copy the dictated text.
+- [ ] With a custom Cancel shortcut configured, open the language list during
+  dictation. Escape should close only the list. Reopen it and press the custom
+  shortcut: the recording should cancel and releasing ⌥ Space should paste
+  nothing. In toggle mode, also switch to another app with the list open and
+  verify the list closes without pulling keyboard focus back to BetterWispr.
+- [ ] With spoken translation commands on, dictate “Dans le mail écris traduis
+  en anglais et ajoute le lien”. The text should be transcribed as one ordinary
+  sentence. Try “Traduis en anglais. Le build est prêt.” with the switch on and
+  off. With it on, the command should be recognized if the speech engine
+  punctuates the opening clause.
+- [ ] With Ollama chosen as the translation provider, translate a dictation
+  and verify no confirmation appears: Ollama runs on this Mac.
+- [ ] For a remote translation provider, decline the confirmation. The original
+  dictation should still be pasted, and History should list it without a
+  translation. Translate again and let it fail (for example with the provider
+  unreachable) to check that the card offers Copy original and Retry
+  translation. During a new translation, press Escape and verify a late reply
+  never appears in History, the clipboard or the editor.
+- [ ] Change the focused field while translating. Verify the result is copied
+  for manual paste. With Send after paste on, verify a translation in the
+  original field is pasted for review without sending it.

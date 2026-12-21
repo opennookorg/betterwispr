@@ -28,6 +28,23 @@ import Testing
     #expect(try String(contentsOf: store.stateURL, encoding: .utf8) == "broken")
 }
 
+@Test func aWorkspaceSavedBeforeMusicModeKeepsItsOwnTogglesAndClampsVolume() throws {
+    let saved = #"{"autoPaste":true,"language":"auto","launchAtLogin":false,"muteOtherAppsWhileDictating":false,"pauseMediaWhileDictating":false,"saveHistory":true,"selectedModelID":"parakeet-v3","showCapsule":true,"silenceThreshold":0.002,"mediaDefaultsVersion":1}"#
+    let settings = try JSONDecoder().decode(AppSettings.self, from: Data(saved.utf8))
+    #expect(!settings.musicModeWhileDictating)
+    #expect(AppSettings().musicModeWhileDictating)
+    #expect(settings.musicModeVolumeLevel == 0.30)
+    #expect(!settings.pauseMediaWhileDictating)
+    #expect(!settings.muteOtherAppsWhileDictating)
+    var high = settings
+    high.musicModeVolumeLevel = 1.5
+    var highJSON = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(high)) as? [String: Any])
+    highJSON["musicModeVolumeLevel"] = 1.5
+    #expect(try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: highJSON)).musicModeVolumeLevel == AppSettings.musicModeVolumeRange.upperBound)
+    highJSON["musicModeVolumeLevel"] = -0.2
+    #expect(try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: highJSON)).musicModeVolumeLevel == AppSettings.musicModeVolumeRange.lowerBound)
+}
+
 @Test func aWorkspaceSavedBeforeMutingExistedLoadsWithMutingOn() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -71,6 +88,8 @@ import Testing
     #expect(!settings.hideCapsuleWhileDictating)
     #expect(settings.showNoSpeechNotice)
     #expect(DictationSound.allCases.map(settings.soundName) == ["Tink", "Purr", "Bottle", "Basso"])
+    #expect(!settings.musicModeWhileDictating)
+    #expect(settings.musicModeVolumeLevel == 0.30)
     #expect(settings.pauseMediaWhileDictating)
     #expect(settings.muteOtherAppsWhileDictating)
     #expect(settings.returnToStartingWindow)
@@ -93,6 +112,8 @@ import Testing
     toggled.hideCapsuleWhileDictating = true
     toggled.showNoSpeechNotice = false
     toggled.sounds = [.started: "Pop", .attention: "Funk"]
+    toggled.musicModeWhileDictating = false
+    toggled.musicModeVolumeLevel = 0.4
     toggled.pauseMediaWhileDictating = false
     toggled.muteOtherAppsWhileDictating = false
     toggled.returnToStartingWindow = false
@@ -101,24 +122,36 @@ import Testing
     toggled.microphone = AudioInputDevice(id: "AppleUSBAudioEngine:Shure:MV7:1", name: "Shure MV7")
     toggled.cancelShortcut = DictationShortcut(keyCode: 53, modifiers: .control, key: "Esc")
     toggled.selectedTextShortcut = DictationShortcut(keyCode: 8, modifiers: [.control, .option], key: "C")
-    toggled.capsulePosition = .bottomRight
+    toggled.capsulePlacement = .leftEdge
     #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(toggled)) == toggled)
 }
 
-@Test func savedDictationModesAndCapsulePositionsKeepTheirMeaningAndUnknownOnesFallBack() throws {
+@Test func savedDictationModesAndCapsulePlacementsKeepTheirMeaningAndUnknownOnesFallBack() throws {
     var settings = AppSettings()
     settings.dictationMode = .holdOnly
-    settings.capsulePosition = .bottomLeft
+    settings.capsulePlacement = .bottomLeft
     var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as? [String: Any])
-    #expect(json["dictationMode"] as? String == "holdOnly" && json["capsulePosition"] as? String == "bottomLeft")
+    #expect(json["dictationMode"] as? String == "holdOnly" && json["capsulePlacement"] as? String == "bottomLeft")
     json["dictationMode"] = "hold"
-    json["capsulePosition"] = nil
+    json["capsulePlacement"] = nil
     settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
-    #expect(settings.dictationMode == .hold && settings.capsulePosition == .bottomCenter)
+    #expect(settings.dictationMode == .hold && settings.capsulePlacement == .bottomCenter)
     json["dictationMode"] = "doubleTap"
-    json["capsulePosition"] = "topLeft"
+    json["capsulePlacement"] = "topLeft"
     settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
-    #expect(settings.dictationMode == .hold && settings.capsulePosition == .bottomCenter)
+    #expect(settings.dictationMode == .hold && settings.capsulePlacement == .bottomCenter)
+}
+
+@Test func aWorkspaceSavedBeforePlacementCouldNameTheKeyKeepsItsCapsulePlacement() throws {
+    var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(AppSettings())) as? [String: Any])
+    json["capsulePlacement"] = nil
+    json["capsulePosition"] = "bottomRight"
+    var settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(settings.capsulePlacement == .bottomRight)
+
+    json["capsulePosition"] = "leftEdge"
+    settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(settings.capsulePlacement == .leftEdge)
 }
 
 @Test func onlyHoldOrTapTurnsAQuickTapIntoHandsFreeDictation() {
@@ -208,7 +241,7 @@ func standaloneModifiersRoundTripThroughSettings(keyCode: UInt32) throws {
     settings.shortcut = try #require(DictationShortcut(keyCode: keyCode, modifiers: [], key: "Modifier"))
     #expect(settings.shortcut.isModifierOnly)
     #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)) == settings)
-    #expect(DictationShortcut(keyCode: keyCode, modifiers: .option, key: "Modifier") == nil)
+    #expect(DictationShortcut(keyCode: keyCode, modifiers: [.option, .function], key: "Modifier") == nil)
     #expect(!DictationShortcut.optionSpace.isModifierOnly)
 }
 
