@@ -5,6 +5,12 @@ import Testing
 @testable import BetterWispr
 @testable import BetterWisprCore
 
+/// The app makes one shortcut per id, so the fixed function-key listener never shares an object with a trigger.
+private func triggerFactory(_ key: TestDictationHotKey) -> (UInt32) -> any DictationHotKey {
+    let functionKey = TestDictationHotKey()
+    return { id in id == 20 ? functionKey : key }
+}
+
 @Test @MainActor func microphoneRemapPreservesUnrelatedRulesAndRefusesConflicts() throws {
     let microphone = MicrophoneKeyRemap.microphoneToF5
     let capsToEscape = MicrophoneKeyRemap.Rule(source: 0x700000039, destination: 0x700000029)
@@ -154,7 +160,7 @@ private enum RecoveryTiming: CaseIterable {
     hotKey.occupied = false
     let store = LocalStore(directory: fixture.directory)
     let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: remap,
-                         makeTriggerShortcut: { _ in hotKey })
+                         makeTriggerShortcut: triggerFactory(hotKey))
     model.applyDictationTriggers(pushToTalk: [.keyboard(.f5)], handsFree: [])
     fixture.refusesWrite = true
     model.setMicrophoneKeyRemapped(true)
@@ -179,11 +185,18 @@ private enum RecoveryTiming: CaseIterable {
     state.settings.dictationMode = .toggle
     state.settings.shortcut = .f5
     state.settings.usesInternalMicrophoneKey = true
-    try store.save(state)
+    // A workspace saved before triggers existed has no trigger keys at all, so the migration branch runs.
+    try FileManager.default.createDirectory(at: fixture.directory, withIntermediateDirectories: true)
+    var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any])
+    var savedSettings = try #require(json["settings"] as? [String: Any])
+    savedSettings["pushToTalkTriggers"] = nil
+    savedSettings["handsFreeTriggers"] = nil
+    json["settings"] = savedSettings
+    try JSONSerialization.data(withJSONObject: json).write(to: store.stateURL)
     let hotKey = TestDictationHotKey()
     hotKey.occupied = false
     let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
-                         makeTriggerShortcut: { _ in hotKey })
+                         makeTriggerShortcut: triggerFactory(hotKey))
     // A toggle shortcut saved before triggers existed migrates to hands-free, and keeps its microphone key.
     #expect(model.settings.handsFreeTriggers == [.keyboard(.f5)])
     #expect(model.settings.hasMicrophoneKeyTrigger)
@@ -202,7 +215,7 @@ private enum RecoveryTiming: CaseIterable {
     hotKey.occupied = false
     let store = LocalStore(directory: fixture.directory)
     let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: remap,
-                         makeTriggerShortcut: { _ in hotKey })
+                         makeTriggerShortcut: triggerFactory(hotKey))
     model.applyDictationTriggers(pushToTalk: [], handsFree: [.keyboard(.f5)])
     #expect(model.settings.hasMicrophoneKeyTrigger)
     model.setMicrophoneKeyRemapped(true)
@@ -229,7 +242,7 @@ private enum RecoveryTiming: CaseIterable {
     let hotKey = TestDictationHotKey()
     hotKey.occupied = false
     let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
-                         makeTriggerShortcut: { _ in hotKey })
+                         makeTriggerShortcut: triggerFactory(hotKey))
     #expect(!model.settings.hasMicrophoneKeyTrigger)
     model.startDictationShortcut()
     #expect(!model.microphoneKeyRemapped)
@@ -247,7 +260,7 @@ private enum RecoveryTiming: CaseIterable {
     let recovery = fixture.makeRemap()
     let hotKey = TestDictationHotKey()
     let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
-                         microphoneKeyRemap: recovery, makeTriggerShortcut: { _ in hotKey })
+                         microphoneKeyRemap: recovery, makeTriggerShortcut: triggerFactory(hotKey))
     model.settings.pushToTalkTriggers = [.keyboard(.f5)]
     let retry = try #require(model.startDictationShortcut(retryDelay: .zero))
     let recorder = UUID()
@@ -294,7 +307,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     hotKey.occupied = false
     do {
         let original = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
-                                makeTriggerShortcut: { _ in hotKey })
+                                makeTriggerShortcut: triggerFactory(hotKey))
         original.startDictationShortcut()
         #expect(!original.microphoneKeyRemapped)
         original.setMicrophoneKeyRemapped(true)
@@ -317,7 +330,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     let nextHotKey = TestDictationHotKey()
     nextHotKey.occupied = false
     let relaunched = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
-                              makeTriggerShortcut: { _ in nextHotKey })
+                              makeTriggerShortcut: triggerFactory(nextHotKey))
     relaunched.startDictationShortcut()
     #expect(!relaunched.microphoneKeyRecoveryNeeded)
     #expect(relaunched.microphoneKeyRemapped == (exit == .clean))
@@ -337,7 +350,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     let hotKey = TestDictationHotKey()
     hotKey.occupied = false
     let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
-                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: { _ in hotKey })
+                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: triggerFactory(hotKey))
 
     // Option Space is not the microphone key's rule, so there is nothing to stand in for.
     model.settings.pushToTalkTriggers = [.keyboard(.optionSpace)]
@@ -358,7 +371,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     let hotKey = TestDictationHotKey()
     hotKey.occupied = false
     let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
-                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: { _ in hotKey })
+                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: triggerFactory(hotKey))
     model.applyDictationTriggers(pushToTalk: [.keyboard(.f5)], handsFree: [])
     model.setMicrophoneKeyRemapped(true)
     #expect(model.microphoneKeyRemapped)
@@ -380,7 +393,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     let hotKey = TestDictationHotKey()
     hotKey.occupied = false
     let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
-                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: { _ in hotKey })
+                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: triggerFactory(hotKey))
     model.applyDictationTriggers(pushToTalk: [.keyboard(.f5)], handsFree: [])
     model.setMicrophoneKeyRemapped(true)
     try #require(model.microphoneKeyRemapped)
@@ -400,7 +413,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     let hotKey = TestDictationHotKey()
     hotKey.occupied = false
     let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
-                         makeTriggerShortcut: { _ in hotKey })
+                         makeTriggerShortcut: triggerFactory(hotKey))
     model.applyDictationTriggers(pushToTalk: [.keyboard(.f5)], handsFree: [])
     model.setMicrophoneKeyRemapped(true)
     try #require(model.microphoneKeyRemapped)
@@ -422,7 +435,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     let hotKey = TestDictationHotKey()
     hotKey.occupied = false
     let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
-                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: { _ in hotKey })
+                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: triggerFactory(hotKey))
     model.settings.pushToTalkTriggers = [.keyboard(.f5)]
     model.startDictationShortcut()
     model.setMicrophoneKeyRemapped(true)
@@ -451,7 +464,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     try store.save(state)
     let hotKey = TestDictationHotKey()
     let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
-                         makeTriggerShortcut: { _ in hotKey })
+                         makeTriggerShortcut: triggerFactory(hotKey))
     model.startDictationShortcut()
     #expect(!model.microphoneKeyRemapped)
     #expect(model.microphoneKeyOptionEnabled)
@@ -463,7 +476,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     #expect(model.settings.pushToTalkTriggers == [.keyboard(.f5)])
     hotKey.occupied = false
     let relaunched = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
-                              makeTriggerShortcut: { _ in hotKey })
+                              makeTriggerShortcut: triggerFactory(hotKey))
     relaunched.startDictationShortcut()
     #expect(!relaunched.microphoneKeyOptionEnabled)
     #expect(fixture.writes == 0)
@@ -476,7 +489,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     try owner?.enable()
     let hotKey = TestDictationHotKey()
     let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
-                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: { _ in hotKey })
+                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: triggerFactory(hotKey))
     model.settings.pushToTalkTriggers = [.keyboard(.f5)]
     owner = nil
 
@@ -503,7 +516,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     let hotKey = TestDictationHotKey()
     hotKey.occupied = false
     let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
-                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: { _ in hotKey })
+                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: triggerFactory(hotKey))
     model.settings.pushToTalkTriggers = [.keyboard(.f5)]
     model.startDictationShortcut()
 
@@ -535,7 +548,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     let hotKey = TestDictationHotKey()
     hotKey.occupied = false
     let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: remap,
-                         makeTriggerShortcut: { _ in hotKey })
+                         makeTriggerShortcut: triggerFactory(hotKey))
     // Block the atomic workspace replacement after the model loads its saved settings.
     let backup = fixture.directory.appendingPathComponent("workspace-backup.json")
     try FileManager.default.moveItem(at: store.stateURL, to: backup)
@@ -558,7 +571,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     let recovered: AppModel
     if relaunch {
         recovered = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
-                             makeTriggerShortcut: { _ in hotKey })
+                             makeTriggerShortcut: triggerFactory(hotKey))
         recovered.startDictationShortcut()
     } else {
         recovered = model
@@ -583,7 +596,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     let hotKey = TestDictationHotKey()
     hotKey.occupied = false
     let recovery = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
-                            makeTriggerShortcut: { _ in hotKey })
+                            makeTriggerShortcut: triggerFactory(hotKey))
     #expect(!recovery.settings.usesInternalMicrophoneKey)
 
     var owner: MicrophoneKeyRemap? = fixture.makeRemap()

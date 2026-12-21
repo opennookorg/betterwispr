@@ -689,7 +689,7 @@ final class AppModel {
             if functionKeyTap.isRunning {
                 functionTapShortcut.unregister()
             } else {
-                do { try functionTapShortcut.register(.functionTap) } catch {
+                do { try functionTapShortcut.register(.functionTap, withShift: false) } catch {
                     if functionKeyWanted { failed.append((.functionTap, error)) }
                 }
             }
