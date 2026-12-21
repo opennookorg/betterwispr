@@ -469,7 +469,7 @@
 "Instructions go to your cleanup model with each Medium dictation in this mode. %@ Medium also reads it and sends it to your cleanup model, which may be a cloud service, and a trigger word can turn that off but not on." = "Instructions go to your cleanup model with each Medium dictation in this mode. %@ Medium also reads it and sends it to your cleanup model, which may be a cloud service, and a trigger word can turn that off but not on.";
 "Invited: %@" = "Invited: %@";
 "Isn’t available for your language on this Mac. Choose another model to dictate." = "Isn’t available for your language on this Mac. Choose another model to dictate.";
-"It reached the %@ limit. Transcribing what was captured." = "It reached the %@ limit. Transcribing what was captured.";
+"It reached the limit of %@. Transcribing what was captured." = "It reached the limit of %@. Transcribing what was captured.";
 "It uses the same model as meeting notes, and results vary by model." = "It uses the same model as meeting notes, and results vary by model.";
 "Italian" = "Italian";
 "I’ve dictated" = "I’ve dictated";

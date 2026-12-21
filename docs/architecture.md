@@ -65,9 +65,12 @@ the policy immediately and persist through the existing workspace store.
    open, Escape answers no. The hot key is unregistered as soon as the session
    leaves those phases, so other apps keep Escape. `DictationLimits` holds the
    long-dictation rules: an hourly reminder from the main-actor ticker, a hard stop
-   counted in frames at the file's sample rate, which keeps the file readable by
-   WhisperKit's 32-bit `AVAudioFrameCount` conversions and finishes like a normal
-   stop, and the ten-minute threshold for asking before an API upload or auto-paste.
+   at `AppSettings.maximumRecordingDuration` (30 minutes by default, set in Settings
+   under Stop long dictations after) counted in frames at the file's sample rate and
+   never past `maximumFrames`, which keeps the file readable by WhisperKit's 32-bit
+   `AVAudioFrameCount` conversions and finishes like a normal stop, and the
+   ten-minute threshold for asking before an API upload or auto-paste. A cap under
+   an hour ends the recording before the first reminder.
 2. Validate the selected provider and check microphone permission. Apple speech
    authorization and API-key checks still precede capture. Installed neural-model
    warm-up runs independently, so it need not delay capture; readiness is checked

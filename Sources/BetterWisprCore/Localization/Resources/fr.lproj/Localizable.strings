@@ -469,7 +469,7 @@
 "Instructions go to your cleanup model with each Medium dictation in this mode. %@ Medium also reads it and sends it to your cleanup model, which may be a cloud service, and a trigger word can turn that off but not on." = "Les instructions sont envoyées à votre modèle de nettoyage avec chaque dictée en mode Moyen dans ce mode. %@ Le niveau Moyen lit aussi ce contexte et l’envoie au modèle de nettoyage, qui peut être un service cloud ; un mot déclencheur peut désactiver cela, mais pas l’activer.";
 "Invited: %@" = "Invités : %@";
 "Isn’t available for your language on this Mac. Choose another model to dictate." = "Indisponible pour votre langue sur ce Mac. Choisissez un autre modèle pour dicter.";
-"It reached the %@ limit. Transcribing what was captured." = "La limite de %@ est atteinte. Transcription de l’audio enregistré.";
+"It reached the limit of %@. Transcribing what was captured." = "La limite de %@ est atteinte. Transcription de l’audio enregistré.";
 "It uses the same model as meeting notes, and results vary by model." = "Il utilise le même modèle que les notes de réunion ; les résultats varient selon le modèle.";
 "Italian" = "Italien";
 "I’ve dictated" = "J’ai dicté";

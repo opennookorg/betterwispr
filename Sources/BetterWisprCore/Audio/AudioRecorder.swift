@@ -203,18 +203,16 @@ public final class AudioRecorder {
             let end = AudioCaptureProgress.endTime(time, frames: buffer.frameLength, sampleRate: sampleRate)
             let loudness = writer.write(buffer)
             let atLimit = writer.reachedFrameLimit
-            if !atLimit { tap?.receive(buffer) }
+            tap?.receive(buffer)
             progress.receive(through: end, generation: capture)
             let duration = Double(buffer.frameLength) / sampleRate
             let step = duration / Double(max(1, loudness.count))
             Task { @MainActor [weak self] in
                 guard let self, self.recordingID == id, progress.generation == capture else { return }
                 self.logMainThreadLag(behind: end)
-                if !loudness.isEmpty {
-                    self.restartInputIfSilent(loudness, duration: duration, session: id)
-                    let values = loudness.map { self.meter.update(rms: $0, over: step) }
-                    self.onLevel?(VoiceLevels(values: values, start: .now.addingTimeInterval(-step * Double(max(0, values.count - 1))), step: step))
-                }
+                self.restartInputIfSilent(loudness, duration: duration, session: id)
+                let values = loudness.map { self.meter.update(rms: $0, over: step) }
+                self.onLevel?(VoiceLevels(values: values, start: .now.addingTimeInterval(-step * Double(max(0, values.count - 1))), step: step))
                 if atLimit, !self.notifiedFrameLimit {
                     self.notifiedFrameLimit = true
                     self.onFrameLimit?()

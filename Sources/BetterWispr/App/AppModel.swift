@@ -829,7 +829,7 @@ final class AppModel {
         let limit = recorder.maximumDuration
         finishRecording()
         guard startsServices, let limit else { return }
-        ToastWindow.shared.show(Toast(title: L10n.tr("Recording stopped"), message: L10n.tr("It reached the %@ limit. Transcribing what was captured.", Self.formattedLimit(limit)), systemImage: "stop.circle"))
+        ToastWindow.shared.show(Toast(title: L10n.tr("Recording stopped"), message: L10n.tr("It reached the limit of %@. Transcribing what was captured.", Self.formattedLimit(limit)), systemImage: "stop.circle"))
     }
 
     private static func formattedLimit(_ duration: TimeInterval) -> String {
