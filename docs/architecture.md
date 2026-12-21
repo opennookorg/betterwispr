@@ -41,8 +41,58 @@ Sources/
     Transcription/    English filler/stutter cleanup, spoken email layout, optional notes-model polish, writing styles and vocabulary replacements
     Notes/            Meeting notes with Apple Intelligence, the built-in model, Ollama, signed-in CLIs and explicit API connections
     Integrations/     Clipboard and guarded paste delivery, Claude prompt recognition, the yt-dlp link downloader and the read-only MCP server
+    Telemetry/        Anonymous usage counts: events, bounded queue, transports, install identifier
   BetterWisprCLI/      Developer entry point for model and file smoke tests
 ```
+
+## Windows and navigation
+
+The dashboard window's sidebar holds the working pages (Home, History,
+Transcribe, Notetaker, Insights) and the Personalize pages (Models, Style,
+Vocabulary). Notetaker switches between meeting notes and the calendar from the
+toolbar (`AppModel.meetingsShowsCalendar`, reset to notes whenever the page is
+opened). The toolbar also shows the dictation phase and selected model, and
+starts or finishes dictation.
+
+Main-window pages share the components in `Design/Theme.swift`: `MainPage`
+puts the soft grey `pageFill` behind every page, `PageColumn` centres content
+in a 760-point column, and `GroupCard` draws rows with inset dividers on one
+card. Models and Vocabulary keep their `Form` code and use `cardFormStyle()`,
+a custom `FormStyle` that draws each section as a card on macOS 15 and later
+(macOS 14 falls back to the grouped form). `AppIconView` and `AppIconCache`
+show the app a dictation went to. History keeps each row a direct child of its
+`LazyVStack`, so long histories build only visible rows.
+
+Settings live in a separate SwiftUI `Settings` window (⌘,) built by
+`SettingsWindow`: General, Dictation, Output, Feedback, Meetings, Privacy and
+About tabs, each a grouped `Form` drawn by `SettingsView(tab:)`. The shared
+`SettingsSection`, `SettingRow` and `SettingToggle` components read
+`inSettingsForm` and become native form sections and rows there, while Style
+keeps them as cards. Long explanations sit behind an ⓘ popover (`InfoButton`)
+instead of under the row. `SettingsEntry.all` indexes the rows for the search
+field; a result switches tab and scrolls to the row's `settingAnchor`. Other
+pages open a tab and row with `AppModel.showSettings(_:focus:using:)`.
+## Usage telemetry
+
+`AppSettings.telemetryEnabled` is on by default and drives Settings › Privacy.
+`AppModel.telemetry` (`TelemetryReporter`) pulls events from the app and hands
+them to `TelemetryClient`, an actor that queues them in
+`telemetry-queue.json` beside the workspace, sends them in batches of at most
+20, retries a dropped connection or a 5xx three times with backoff, and flushes
+for at most two seconds when the app quits. The queue holds at most 500 events.
+Nothing is written or sent while the setting is off; turning it off cancels an
+in-flight send, deletes the queue and removes the Keychain install identifier.
+
+Event properties are a closed list (`TelemetryProperty`), and every identifier
+is cut to the shape of an identifier, so no transcript, path or prompt can be
+sent. `HTTPTelemetryTransport` posts PostHog's ingest format — `POST <host>/batch/`
+with `{api_key, batch: [{event, distinct_id, timestamp, properties}]}`, the
+install identifier as `distinct_id` — and sets `$geoip_disable` on every event
+unless the host turns it off. `TelemetryConfiguration` reads `POSTHOG_API_KEY`
+and `POSTHOG_HOST` from the environment, falling back to the empty
+`BetterWisprTelemetryWriteKey` and `BetterWisprTelemetryEndpoint` values in
+`Info.plist`. While the key or host is missing the no-op transport is active and
+nothing leaves the Mac. See [privacy](../PRIVACY.md).
 
 ## Dictation flow
 
@@ -60,7 +110,7 @@ the policy immediately and persist through the existing workspace store.
    `AppModel.showsCapsule` keeps it hidden until the session leaves the busy
    phases. While the session is preparing, recording or transcribing, a second
    Carbon hot key makes Escape (also with the dictation shortcut's held modifiers
-   unless they include Command, so Command-Option-Escape stays Force Quit) cancel
+   unless they are Command and Option, so Command-Option-Escape stays Force Quit) cancel
    it from any app through the same Undo path. While a long-dictation question is
    open, Escape answers no. The hot key is unregistered as soon as the session
    leaves those phases, so other apps keep Escape. `DictationLimits` holds the
@@ -176,11 +226,22 @@ the policy immediately and persist through the existing workspace store.
    in any language, while the raw text stays as recognized.
    Keep both raw and final text, plus the destination bundle ID and vocabulary
    fix count for Insights; save a transcript only when history is enabled.
-6. Deliver through clipboard/guarded paste when enabled. Only paste if the
-   original destination is still suitable; never treat a changed focus as consent
-   to paste elsewhere. With "Copy to clipboard" on, leave the transcript on the
-   clipboard. With it off, restore clipboard contents without overwriting newer
-   user clipboard changes. Make failed insertion recoverable through copy either way.
+6. Deliver through clipboard/guarded paste when enabled. With "Return to starting
+   window" (`AppSettings.returnToStartingWindow`, on by default), if the user
+   switched to another app or another window of the starting app while dictating,
+   `FocusedAppIntegration` raises the recorded starting window (`kAXRaiseAction`
+   and `kAXMainAttribute`) and activates the starting app (`kAXFrontmostAttribute`
+   and `NSRunningApplication.activate()`), waiting briefly until the starting app,
+   window and focused element are confirmed active before posting `⌘V`. Moving to
+   a different field or tab inside the same window, closing the starting window,
+   starting from an app that recorded neither a field nor a window, or turning the
+   setting off falls back to copy/manual paste instead of pasting elsewhere. A
+   closed starting window is detected best-effort from its element before
+   anything is raised, and any read that fails or times out copies instead of
+   pasting. Selected-text cleanup never switches focus. With "Copy to clipboard"
+   on, leave the transcript on the clipboard. With it off, restore clipboard
+   contents without overwriting newer user clipboard changes. Make failed
+   insertion recoverable through copy either way.
 7. Remove temporary audio on completion and cancellation and return to idle.
    When transcription fails, `FailedDictationStore` copies the recording into
    `Failed Dictations` (folder 0700, files 0600) and the `DictationRecording` is
@@ -318,7 +379,7 @@ so. VS Code and Claude Desktop expose these fields only after BetterWispr sets
 
 Send keys (`AppSettings.sendRules`, empty by default) cover the apps
 `ClaudePrompt` cannot recognize. A rule pairs a bundle identifier with a
-`SendKeystroke` the user records in Settings > Send keys, and
+`SendKeystroke` the user records in Settings > Output > Send keys, and
 `SendAfterPaste.keystroke(for:settings:)` resolves what a pasted dictation gets:
 an enabled rule for the frontmost app, else Return when `ClaudePrompt` recognizes
 the field, else nothing. A rule wins over the built-in detection because it names
@@ -690,7 +751,7 @@ skipped, counted in list and search replies, and left as it is. Transcriptions
 from the Transcribe page are not served.
 
 `AppSettings.mcpServer` decodes with `decodeIfPresent` and defaults to false, so
-a workspace saved before it keeps the server off. Settings > Connected apps
+a workspace saved before it keeps the server off. Settings > Meetings > Connected apps
 holds the toggle. While it is on, the section shows the `claude mcp add` line, an
 `mcpServers` snippet for Claude Desktop and Cursor, and the bare command, each
 built from `Bundle.main.executablePath` with a Copy button. Its footer says that

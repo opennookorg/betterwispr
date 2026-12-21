@@ -36,8 +36,7 @@ struct SendKeysSection: View {
                 .disabled(model.isBusy)
                 Spacer()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 11)
+            .settingAnchor("sendKeys")
         } footer: {
             Text(L10n.tr("BetterWispr presses the key you record after pasting into these apps, so a dictation submits instead of sitting in the field. Lists apps that are open or that you dictated into recently. Unlike Send to Claude, a send key fires wherever you are in the app, so pick one that can’t do damage in the app’s other fields, and hold Shift while dictating to paste only. Terminal and iTerm2 aren’t listed, because a key there could run a shell command; Send to Claude covers Claude Code in them. Needs Accessibility."))
         }
@@ -52,7 +51,7 @@ struct SendKeysSection: View {
         guard SendAfterPaste.allowsRule(for: rule.bundleID) else {
             return L10n.tr("Nothing is pressed here, because a key could run a shell command. Send to Claude covers Claude Code here.")
         }
-        if let refused = SendAfterPaste.refusal(of: rule.keystroke, shortcut: model.settings.shortcut) {
+        if let refused = SendAfterPaste.refusal(of: rule.keystroke, settings: model.settings) {
             return L10n.tr("%@ Nothing is pressed until you record another key.", refused)
         }
         let key = L10n.tr("Presses %@ after pasting.", rule.keystroke.displayName)
@@ -144,7 +143,7 @@ private struct SendKeystrokeRecorder: View {
         guard let keystroke = SendKeystroke(keyCode: UInt32(event.keyCode), modifiers: modifiers, key: key) else {
             return NSSound.beep()
         }
-        if let reason = SendAfterPaste.refusal(of: keystroke, shortcut: model.settings.shortcut) {
+        if let reason = SendAfterPaste.refusal(of: keystroke, settings: model.settings) {
             refusal = reason
             return NSSound.beep()
         }

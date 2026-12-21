@@ -6,6 +6,59 @@ version, Mac model, input device, engine/model and date for future runs. A
 successful build does not verify microphone capture, clipboard behavior or
 general recognition accuracy.
 
+## Settings window and navigation check
+
+Automated: `swift build`, `swift test` (three timing-sensitive tests in
+CapsuleTests, TextOutputTests and YTDLPTests failed once under the full parallel
+run and passed when rerun alone) and `python3 scripts/localization.py check`
+passed. The checks below have not been exercised in the running app yet.
+
+- [ ] ⌘, and the menu bar's Settings… open the Settings window in front, also
+  with Show in Dock off. The sidebar's Settings… button opens it too.
+- [ ] The toolbar shows General, Dictation, Output, Feedback, Meetings, Privacy
+  and About. Each tab scrolls, and every former Settings row appears once,
+  apart from Vocabulary, which is now a page of its own in the sidebar.
+- [ ] Each ⓘ button opens a popover with the row's full explanation; VoiceOver
+  reads "More about …" and the text.
+- [ ] Search "clipboard", "calendar" and "sound": results name their tab and
+  section, and choosing one switches tab, scrolls to the row and tints it briefly.
+- [ ] Dictation › Voice commands › Show List… opens the sheet; Done and Return close it.
+- [ ] Switch System, Light, Cream and Dark in General: the Settings window and
+  dashboard both follow, and Cream keeps its page colour in every tab.
+- [ ] Home's Microphone and Delivery tiles open Dictation › Input device and
+  Output › Paste into the active app. With history off, Open Settings shows
+  Privacy › Save dictation history. Calendar's Choose calendars opens Meetings.
+- [ ] Notetaker's toolbar switches between Notes and Calendar; starting a
+  meeting or opening a note returns to Notes.
+- [ ] The dashboard toolbar shows Ready and the model, Listening… while
+  recording, and its button starts and finishes dictation.
+- [ ] Shortcut recorders, Send keys recorders, Keep history's delete warning and
+  permission Allow… buttons behave as before.
+- [ ] In French, tab names, section headers and the search placeholder are translated.
+
+## Return to starting window check
+
+"Return to starting window" (`AppSettings.returnToStartingWindow`, on by default)
+captures the starting window alongside the target app and focused element and
+raises/activates it before pasting when focus moved to another app or window.
+Unit tests in `TextOutputTests` and `CoreTests` cover destination matching,
+same-window fail-fast behavior, polling retries/timeout/termination/cancellation/
+settle loss, send-window matching, and settings backward compatibility; they do
+not move real OS windows or post `⌘V`.
+
+- [ ] Start dictating in a text field of one app, switch to another app (e.g. a
+  browser page) while speaking, and stop. The starting app and window return to
+  focus and receive the pasted transcript.
+- [ ] Repeat across two windows of the same app (e.g. two browser or editor
+  windows). The starting window is raised and receives the paste.
+- [ ] Switch to a different tab or field inside the same window while dictating.
+  The new tab/field stays untouched and the manual-paste card appears.
+- [ ] Close the starting window while dictating. Nothing is pasted into another
+  window and the manual-paste card appears.
+- [ ] Turn off Settings > Output > Return to starting window and switch
+  apps while dictating. Focus stays where you switched and the transcript is
+  copied for manual paste.
+
 ## Interface localization
 
 Native Core `.lproj` folders declare interface languages, each with a matching
@@ -358,7 +411,7 @@ verify real event delivery or terminal consent.
 Per-app send keys post a recorded keystroke after pasting. Builds and tests cover
 the event sequence but not real delivery, so these need a live run.
 
-- [ ] Add an app under Settings > Send keys. Its row shows Return, and Wait before
+- [ ] Add an app under Settings > Output > Send keys. Its row shows Return, and Wait before
   sending appears even with Send to Claude off.
 - [ ] Record each kind of key and check the row's label and the capsule glyph:
   a bare Return (↵), ⌘Return, Tab and an F-key (keyboard glyph, with the tooltip
@@ -368,11 +421,11 @@ the event sequence but not real delivery, so these need a live run.
   the dictation shortcut while recording. Each beeps, leaves recording on, keeps the
   previous key and says why in the row, and nothing quits or closes.
 - [ ] Start recording in one row, then click another row's key or a shortcut under
-  Settings > Shortcut: the first stops and only the second captures.
-- [ ] Settings > Send keys > Add App… doesn't list Terminal or iTerm2 while they are
+  Settings > Dictation > Shortcuts: the first stops and only the second captures.
+- [ ] Settings > Output > Send keys > Add App… doesn't list Terminal or iTerm2 while they are
   open. Send to Claude still sends to Claude Code in them.
-- [ ] Change the dictation shortcut to a rule's key: the row says it clashes, and a
-  dictation into that app is pasted, not sent.
+- [ ] Add a rule's key as a dictation trigger in the Shortcuts dialog: the row says
+  it clashes, and a dictation into that app is pasted, not sent.
 - [ ] Dictate into that app. The text is pasted and the recorded key arrives, with
   no stray modifier: a bare Return must not land as ⇧Return or ⌥Return, including
   when the shortcut's Option is still held after the paste.
@@ -1467,7 +1520,7 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
 
 ## Recording, capsule and cancellation
 
-- [ ] Leave Settings → App → Show in Dock off, the default. The Dock icon stays hidden while
+- [ ] Leave Settings → General → Show in Dock off, the default. The Dock icon stays hidden while
   the menu bar icon remains. Close the dashboard and dictate into TextEdit with
   ⌥ Space in hold and toggle modes; the capsule must not steal focus and paste
   must still reach TextEdit. Reopen Dashboard and Settings from the menu bar.
@@ -1491,36 +1544,92 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   offers Undo for five seconds when speech was captured, then removes the
   session's temporary audio. Escape still cancels shortcut capture
   in Settings without changing the saved shortcut.
-- [ ] With TextEdit focused, speak and press Escape during toggle-mode recording,
-  during transcription, and while still holding ⌥ Space in hold mode. Each shows
+- [ ] With TextEdit focused, speak and press Escape during a hands-free recording,
+  during transcription, and while still holding ⌥ Space in push to talk. Each shows
   "Transcript cancelled" with Undo and pastes nothing. Once the capsule is idle,
   Escape reaches TextEdit again. Escape never stops a running notetaker. With a
   ⌘ ⌥ dictation shortcut, ⌘ ⌥ Escape still opens Force Quit while dictating.
-  With an Fn shortcut, pressing Esc while holding Fn cancels.
+  With an Fn shortcut, pressing Esc while holding Fn cancels. With a ⌘ ⇧ dictation
+  shortcut, holding the chord and pressing Esc cancels, bare Esc still cancels
+  hands-free, and Escape reaches the app once the capsule is idle.
 - [ ] On macOS 26 or later with Reduce Transparency off, dictate over a plain white
   window. The capsule stays dark and its white text and icons stay readable. Repeat
   with Reduce Transparency on, where the capsule is an opaque dark fill.
+- [ ] Push to talk: Settings > Shortcut shows "Dictation shortcuts" and its
+  caption, and Configure… opens the Shortcuts dialog with ⌥ Space under Push to
+  talk. Hold ⌥ Space, speak, release. The 96 × 28 point capsule shows only the
+  wider waveform, with no cancel or finish buttons. Text is inserted once. Tap
+  ⌥ Space briefly, both before and after the bars move; no hands-free pill
+  appears, it shows "Keep holding ⌥ Space." and pastes nothing.
+- [ ] Hands-free: double-tap fn with the capsule idle. The 108 × 28 point pill
+  appears with separate × and ✓ controls and stays after the key is released.
+  Double-tap fn again and it finishes. Holding fn for longer than a tap while fn
+  is not a push-to-talk trigger does nothing. Repeat the double-tap inside
+  another app so the fix does not depend on the capsule having focus.
+- [ ] Function-key interception, with fn not listed as a push-to-talk trigger:
+  a single 🌐 press no longer opens the emoji picker or starts macOS dictation,
+  fn ⌫ deletes, fn ← and fn → move, and an F-key still performs its system
+  action. With fn listed under Push to talk, holding fn dictates and fn ⌫
+  passes through: the dictation ends on the fn release and nothing is left
+  recording. A chord made after the microphone opened ends that dictation the
+  way letting go of a push-to-talk key does, so a chord with nothing said shows
+  "No speech heard."; a quick chord before the microphone opens shows nothing.
+  This holds while BetterWispr's key tap is running. With Press 🌐 key to set to
+  Do Nothing, or Input Monitoring denied, fn is heard by a modifier listener
+  instead, and the same chord ends the same way: a quick fn ⌫ does not hand the
+  session to hands-free listening, and fn with a second modifier such as ⌘
+  ends it too.
+- [ ] A second trigger in the same group: add a side mouse button or F-key to
+  Push to talk, hold it, and tap the other push-to-talk trigger while holding
+  it. The dictation keeps recording until the trigger that started it is
+  released.
+- [ ] Modifier-only trigger: add Right ⌥ to Push to talk with Accessibility
+  granted. Hold Right ⌥, speak, release; text is inserted once. Without
+  Accessibility the dialog offers the grant.
 - [ ] Hold mode: Settings > Shortcut names it "Hold or tap" and its caption
   explains both. Hold ⌥ Space, speak, release. The 96 × 28 point capsule
   shows only the wider waveform, with no cancel or finish buttons. Text is
   inserted once. Tap ⌥ Space briefly; recording stays active hands-free and
   expands to the 108 × 28 point pill with separate × and ✓ controls.
   Release before the bars move; it shows "Keep holding ⌥ Space." and pastes nothing.
-- [ ] Hold only mode: choose "Hold only" in Settings > Shortcut. Hold ⌥ Space,
+- [ ] Hold only mode: choose "Hold only" in Settings > Dictation > Shortcuts. Hold ⌥ Space,
   speak, release; text is inserted once. Tap ⌥ Space briefly, both before and
   after the bars move; no hands-free pill appears, it shows "Keep holding
   ⌥ Space." and pastes nothing. Repeat with an Fn shortcut and a modifier-only
   shortcut such as Right ⌥.
-- [ ] Capsule position: in Settings > App choose Bottom left, then Bottom right.
-  The idle capsule, its hover controls, live preview and every card sit at that
-  corner on the screen with the pointer, fully on screen. With the meeting
-  prompt set to Top center, a detected meeting still appears at the top center.
-  Right-click the hover controls to change the position from the capsule.
+- [ ] Capsule position: in Settings > App pick each of the five previews in turn.
+  The capsule moves while it stays on screen: Bottom center, Bottom left and
+  Bottom right sit just above the Dock as a horizontal pill, and Left edge and
+  Right edge sit halfway down the screen, 16 points from the visible edge and
+  clear of a left or right Dock or the notch. The side capsules turn a quarter
+  turn so their long axis follows the edge, their labels read bottom to top,
+  and their cards grow inward. The capsule glides to the new spot instead of
+  jumping, and the hover controls, live preview and every card arrive with it.
+  With the meeting prompt set to Top center, a detected meeting still appears at
+  the top center, horizontal. Right-click the hover controls to change the
+  position from the capsule.
+- [ ] With the capsule on a side edge, dictate in hold and toggle modes and
+  press Escape mid-recording; text still pastes into the focused field and Esc
+  still cancels. Hover the pill, use its controls and right-click it; every card
+  opens inward from the edge and reads bottom to top. Repeat on a second display:
+  the capsule follows the window with focus, and a display change, a Space change
+  or a full-screen app leaves it fully visible.
+
 - [ ] The idle capsule has no hide button. Right-click it and choose Hide capsule:
   it hides and a toast points to Floating recording capsule in Settings; Undo
   brings it back. Turning that setting off hides it too.
   Dictating while it is hidden still shows the capsule.
-- [ ] Toggle mode: press ⌥ Space once and speak. The 108 × 28 point capsule has
+- [ ] Upgrading a Hold or tap workspace: with a workspace saved before this
+  change whose shortcut was Option Space and whose mode was Hold or tap, launch
+  the build. Settings > Shortcut lists ⌥ Space under Push to talk, holding it
+  dictates and releasing finishes, and tapping it briefly still hands over to
+  hands-free listening with the pill and its × and ✓ controls, which pressing it
+  again finishes. Adding a new trigger offers no way to choose that tap, and
+  removing ⌥ Space takes the tap with it.
+- [ ] A hands-free trigger: in the Shortcuts dialog move ⌥ Space from Push to
+  talk to Hands-free mode, removing it from the first group before adding it to
+  the second, because the dialog refuses a trigger both groups share. Press ⌥
+  Space once and speak. The 108 × 28 point capsule has
   nine waveform bars, a gray × button and a white ✓ button. The circles are
   18 points across with 24-point hit areas. Clicking ✓
   finishes, as does pressing ⌥ Space again; clicking the waveform does nothing.
@@ -1544,7 +1653,7 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   (microphone denied, no input, model missing). Turning the setting off silences
   them; recording meeting audio also suppresses them. Start a new dictation during
   a cue: playback stops before capture. Check reduced motion and increased contrast.
-- [ ] In Settings > App with Dictation sounds on, each of Start, Finish, Cancel
+- [ ] In Settings > Feedback with Dictation sounds on, each of Start, Finish, Cancel
   and Needs attention lists the files in `/System/Library/Sounds` and shows
   Tink, Purr, Bottle and Basso on a fresh install. Picking a sound plays it once
   and the next dictation uses it, also after relaunch. With a meeting recording,
@@ -1557,7 +1666,7 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   recovers, the dictation still completes in order. When it keeps answering 429,
   the failure card offers Try again, nothing pastes, and with history on History
   lists the recording under Not transcribed.
-- [ ] In Settings > App, Sound volume starts at the old fixed level on a workspace
+- [ ] In Settings > Feedback, Sound volume starts at the old fixed level on a workspace
   saved before the setting existed. Letting go of the slider plays the start
   sound once at the new level, and start, finish, cancel, needs-attention and
   `SoundOverrides` cues all follow it, also after relaunch. With a meeting
@@ -1627,27 +1736,31 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   one rounded glass card, with a warning/title row, message below and a dismiss
   button. Accessibility errors keep the Allow action; errors during a meeting
   retain Stop notetaker. Check reduced motion, reduced transparency and increased contrast.
-- [ ] In Settings, click the keyboard shortcut and press a new combination such as
-  ⌃⌥D. ⌥ Space no longer starts dictation; the new shortcut works in hold and
-  toggle mode and is still set after relaunch. While recording a shortcut, Esc
-  cancels and keeps the old one. Held modifiers show on the button as you press
-  them. A letter alone or with only ⇧, or multiple modifiers released without
-  a key are refused with feedback. An F-key alone such as F5 is accepted.
-  A shortcut another app holds shows a toast and the old one keeps
-  working. Reset restores ⌥ Space.
-- [ ] In Settings, press and release left Option alone. With Accessibility enabled,
-  it saves as Left Option, works in hold and toggle mode inside BetterWispr and
-  TextEdit, and survives relaunch. Repeat for right Option, Control, Shift and
-  Command, and for Fn (🌐), which saves as Fn. Fn with ⌘ or another modifier, and
-  arrow or F-key presses while holding Fn, must not start dictation. The
-  opposite-side key alone must not trigger dictation. Releasing the
-  chosen key must finish hold mode even if another modifier is down. Recording
-  ⌥ Space must still save the combination, not Option alone. Cancelling capture,
-  leaving Settings and resetting must remove the temporary listeners.
-- [ ] With Accessibility denied, selecting a modifier-only shortcut explains the
-  required permission and keeps the previous shortcut. Revoke permission with a
-  saved modifier shortcut, relaunch, then grant it again and return to BetterWispr;
-  the saved shortcut resumes working. Ordinary combinations remain available.
+- [ ] In the Shortcuts dialog, remove ⌥ Space from Push to talk and add ⌃⌥D
+  there instead. ⌥ Space no longer starts dictation; ⌃⌥D holds dictation and is
+  still set after relaunch. Repeat for a two-modifier chord such as ⌘ ⇧, which
+  also dictates only while both keys are held. While recording a shortcut, Esc
+  cancels and keeps the old one. Held modifiers show as you press them. A letter
+  alone or with only ⇧ is refused with a beep. An F-key alone such as F5 is
+  accepted. A trigger another app already holds is saved, and the status bar in
+  the dashboard warns that dictation has no shortcut until another is chosen,
+  while the rest of the triggers keep working; the dialog itself says nothing.
+  Reset to default restores ⌥ Space.
+- [ ] In the Shortcuts dialog, add left Option alone under Push to talk. With
+  Accessibility enabled, it saves as Left Option, holds dictation inside
+  BetterWispr and TextEdit, and survives relaunch. Repeat for right Option,
+  Control, Shift and Command, and for Fn (🌐), which saves as Fn. Fn with ⌘ or
+  another modifier, and arrow or F-key presses while holding Fn, must not start
+  dictation. The opposite-side key alone must not trigger dictation. Releasing
+  the chosen key must finish the dictation even if another modifier is down.
+  Recording ⌥ Space must still save the combination, not Option alone.
+  Cancelling capture, closing the dialog and Reset must remove the temporary
+  listeners.
+- [ ] With Accessibility denied, adding a modifier-only trigger saves it and the
+  dialog explains the missing permission with an Allow… button, while the
+  trigger does nothing until it is granted. Revoke permission with a saved
+  modifier trigger, relaunch, then grant it again and return to BetterWispr; it
+  resumes working. Ordinary combinations remain available.
 - [ ] On a fresh install, open Settings > Shortcut and confirm the Cancel
   shortcut is empty and its caption says Escape still cancels. Record ⌃⌥K. With
   no dictation running, confirm ⌃⌥K still reaches other apps. Start a dictation
@@ -1667,7 +1780,7 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
 
 ## Appearance
 
-- [ ] Choose Cream in Settings > Appearance with macOS in Dark Mode. The app
+- [ ] Choose Cream in Settings > General > Appearance with macOS in Dark Mode. The app
   switches to the light appearance and every dashboard page has a cream page,
   including under the toolbar, with lighter cream cards on Home and Transcribe.
   Check empty and filled History and Insights, Notetaker with and without a
@@ -1688,7 +1801,7 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
 Manual checks. Unit tests cover the pause and resume bookkeeping with a fake
 player; real playback and the Automation prompt need these steps.
 
-- [ ] Music playing: open Music, turn on Settings → App → Pause music while
+- [ ] Music playing: open Music, turn on Settings → Feedback → Pause music while
   dictating and allow the Automation prompt. Play a track and dictate. Music
   pauses when the capsule appears and resumes as soon as the recording stops.
   Repeat with a dictation cancelled with Escape and with "No speech heard."
@@ -1723,7 +1836,7 @@ steps.
   dictation while a video plays asks for System Audio Recording, and once allowed
   the video goes silent while you speak. With the setting off, a video stays audible
   and no prompt appears, including with Pause music while dictating on.
-- [ ] Browser video: with Settings → App → Mute other apps while dictating on, play
+- [ ] Browser video: with Settings → Feedback → Mute other apps while dictating on, play
   a YouTube video in Safari, then in Chrome, and dictate. The video goes silent once
   recording starts, keeps playing, and is audible again as soon as the recording
   stops. Repeat with a cancelled dictation and with "No speech heard."
@@ -1901,7 +2014,7 @@ steps.
 
 ### Selected text cleanup
 
-- [ ] On a fresh install, Settings > Shortcut shows "Clean up selected text"
+- [ ] On a fresh install, Settings > Dictation > Shortcuts shows "Clean up selected text"
   with "Set Shortcut…". Record ⌃⌥C. In TextEdit, select "so um we should
   probably ship it on friday i think" and press ⌃⌥C. A "Cleaning up…" toast
   names the cleanup provider, then the edit replaces the selection and the
@@ -2389,7 +2502,7 @@ protocol errors. `python3 scripts/mcp-smoke.py` runs the built bundle with
 exchange. Neither one opens Settings or connects a real AI app. Use meetings you
 are willing to send to that app's provider.
 
-- [ ] In Settings > Connected apps, the toggle is off on a new install and after
+- [ ] In Settings > Meetings > Connected apps, the toggle is off on a new install and after
   updating from 0.1.5. Turn it on. The Claude Code, Claude Desktop and Cursor,
   and Other apps rows appear, each with the path of the running app. Each Copy
   button copies its snippet, and VoiceOver reads "Copy Claude Code setup".
@@ -2410,6 +2523,35 @@ are willing to send to that app's provider.
 - [ ] Watch a network monitor while an app calls the tools. The `BetterWispr
   --mcp` process makes no connections.
 
+## Usage telemetry check, 2026-12-21
+
+`TelemetryTests` cover the queue bound and persistence, batch splitting, retry
+and its limit, the bounded flush, the opt-out path, the install identifier, the
+transport configuration and the redaction boundary. They never open a socket.
+The app ships with no collector configured, so `NoOpTelemetryTransport` is
+active and nothing leaves the Mac.
+
+- [ ] Build the app with no telemetry keys. Settings > Privacy shows Share
+  anonymous usage data on. Watch a network monitor through a launch, a dictation
+  and a quit: the app makes no request, and no `telemetry-queue.json` appears in
+  `~/Library/Application Support/BetterWispr/`.
+- [ ] To watch a batch, set `POSTHOG_HOST` to a local HTTP echo server (loopback
+  is allowed over http) and `POSTHOG_API_KEY` to a test value for the app process
+  only, then dictate once and quit. The request goes to `<host>/batch/` with
+  `api_key`, and a `batch` holding one `dictation_completed` entry whose
+  properties name the duration and word-count buckets, the engine, the model ID,
+  the app version, the macOS version, the architecture and `$geoip_disable:
+  true`. It contains no transcript, path or prompt.
+- [ ] With that collector stopped, queue three dictations and quit within two
+  seconds. The queue file holds the events; start the app with the collector
+  running and they arrive as one batch, without duplicates in the app's history.
+- [ ] Turn Share anonymous usage data off while events are queued. The queue
+  file is gone, the Keychain item `com.betterwispr.telemetry` (`install-id`) is
+  gone, and no request is sent. Turn it on again and a new install ID appears in
+  the next batch.
+- [ ] Quit within two seconds of a dictation. The app leaves promptly and the
+  unsent events stay queued for the next launch.
+
 ## Accuracy
 
 - [ ] Follow [the corpus and scoring protocol](accuracy.md). Use consented natural
@@ -2419,3 +2561,106 @@ are willing to send to that app's provider.
 - [ ] Separate language/accent/device groups and latency measurements. Record
   settings and model hashes; do not report another project's paper numbers as
   BetterWispr results.
+
+## Capsule placement, 2026-12-21, version 0.1.6
+
+Apple M4 Pro, macOS 27.3, debug build. `swift build`, `./scripts/build-app.sh`,
+`python3 scripts/localization.py check` and `swift test --filter Capsule` ran.
+The 33 capsule tests passed, including the placement geometry, panel-size,
+inset, pill-offset, held-pill and workspace-key migration checks. A full
+`swift test` run also fails 4 to 5 timing tests in `CapsuleTests`,
+`LiveTranscriptionTests`, `SpeechTests`, `YTDLPTests` and `AskThreadTests`,
+which is the same pattern already recorded above; those tests pass alone.
+
+Checked against the built bundle on a 1512 x 982 display:
+
+- The saved workspace keeps a placement written under the old `capsulePosition`
+  key: a workspace file holding only `capsulePosition: bottomCenter` opened at
+  bottom centre with the panel 440 x 240 at (536, 730). Settings writes the new
+  `capsulePlacement` key.
+- Each of the five previews in Settings moves the live capsule: bottom centre at
+  (536, 730), bottom left at (16, 730), bottom right at (1056, 730), left edge at
+  (0, 278) and right edge at (1192, 278), the side panels 320 x 460 and flush
+  with the visible frame.
+- A placement change glides. Sampling the panel origin every 12 ms from the
+  built bundle: bottom centre to left edge ran 536,730 -> 593,643 -> 537,608 ->
+  429,542 -> 336,485 -> 260,438 -> 0,278 over 1.12 s; right edge to bottom
+  centre ran 1192,278 -> 1196,347 -> 1084,412 -> 974,476 -> 801,576 -> 536,730
+  over 1.03 s. Both are monotone, with no off-screen frame and no streak across
+  the display. The panel steps once while the pill keeps its place as the window
+  resizes, then glides.
+- A move between opposite edges (farther than 0.6 x the screen width) cross-fades
+  instead of sliding: left edge to right edge held alpha 1.00, hid the panel,
+  swapped the origin to 1192,278 and faded back in over ~120 ms. Before this
+  change the same click slid the panel to x = -282 and streaked about 1,474
+  points across the display.
+- With the capsule docked on the left edge, an idle -> recording -> cancel cycle
+  kept the panel at (0, 278) 320 x 460 throughout: one sample, no re-animated
+  placement and no growth from the panel centre.
+- The side card is a vertical layout, not a rotation: 196 points wide inside the
+  320 x 460 panel, upright "Finish dictation", a vertical level meter, and the
+  idle stack of mic, notetaker and menu reading top to bottom. Screenshots of
+  both edges, idle and dictating, are on the pull request.
+- With the capsule on the left edge, a dictation started from the mic control
+  pasted "Docked on the left edge the capsule still" into a focused TextEdit
+  document, and the cancel control showed "Transcript cancelled" with Undo.
+- The right-click menu on a side placement opens with "Capsule position" and
+  lists all five placements, checked on left edge.
+- Not exercised: a second display, a Dock on the left or right edge, the notch
+  on a built-in display, a full-screen app, VoiceOver reading the side capsules,
+  and the placement animation with Reduce Motion enabled.
+
+## Dictation translation
+
+- [ ] In the Shortcuts dialog, add F5 under Push to talk and turn on Use the
+  internal keyboard's microphone key, which appears with an F5 rule in either
+  list. With standard function keys off, press the microphone key without Fn
+  from TextEdit: holding it dictates and releasing it finishes. Verify automatic
+  paste. Move F5 to Hands-free and repeat: the option stays on and the same
+  press now toggles. Moving F5 out of both lists, or resetting the dialog, turns
+  the option off and restores the key. Turn the
+  option off and verify that the same key opens Apple Dictation when configured
+  to do so. Repeat with an unrelated keyboard remapping, then with a conflicting
+  mapping. Check that the unrelated rule survives and the conflict is refused.
+  Quit normally with the option enabled. The key should open Apple Dictation
+  while BetterWispr is closed, and work in BetterWispr again after relaunch.
+  After a forced quit with the option active, reopen BetterWispr and verify
+  the key returns to Apple until manually enabled again. Turn the option off,
+  quit, and verify it stays off on the next launch.
+
+- [ ] From the menu bar, choose English for the next dictation. Focus an editor,
+  dictate in French with Parakeet, and verify the live preview remains French.
+  Stop and verify English is pasted and History can copy the French source.
+  The next dictation should use the normal delivery path.
+- [ ] Start a longer dictation. After the first sentence, turn on translation
+  with the globe and choose a target in the language menu. Finish speaking and
+  verify both sentences are translated. Start another dictation and verify that
+  the target is remembered and translation starts off. Repeat in hold and toggle
+  modes, including releasing the shortcut with the language menu still open.
+- [ ] In TextEdit, use hold mode with translation off. While holding ⌥ Space,
+  dictate, open the language list, and move the highlight with the arrow keys.
+  Release ⌥ Space without closing the list. Verify it closes, the dictation
+  stops, and the original text is pasted with Accessibility enabled. Type `X`
+  without clicking again; it should appear at the cursor in TextEdit even if
+  Accessibility is off and BetterWispr could only copy the dictated text.
+- [ ] With a custom Cancel shortcut configured, open the language list during
+  dictation. Escape should close only the list. Reopen it and press the custom
+  shortcut: the recording should cancel and releasing ⌥ Space should paste
+  nothing. In toggle mode, also switch to another app with the list open and
+  verify the list closes without pulling keyboard focus back to BetterWispr.
+- [ ] With spoken translation commands on, dictate “Dans le mail écris traduis
+  en anglais et ajoute le lien”. The text should be transcribed as one ordinary
+  sentence. Try “Traduis en anglais. Le build est prêt.” with the switch on and
+  off. With it on, the command should be recognized if the speech engine
+  punctuates the opening clause.
+- [ ] With Ollama chosen as the translation provider, translate a dictation
+  and verify no confirmation appears: Ollama runs on this Mac.
+- [ ] For a remote translation provider, decline the confirmation. The original
+  dictation should still be pasted, and History should list it without a
+  translation. Translate again and let it fail (for example with the provider
+  unreachable) to check that the card offers Copy original and Retry
+  translation. During a new translation, press Escape and verify a late reply
+  never appears in History, the clipboard or the editor.
+- [ ] Change the focused field while translating. Verify the result is copied
+  for manual paste. With Send after paste on, verify a translation in the
+  original field is pasted for review without sending it.

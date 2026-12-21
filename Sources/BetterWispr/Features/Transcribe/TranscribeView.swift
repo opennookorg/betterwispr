@@ -59,29 +59,26 @@ private struct TranscribeHome: View {
     private var busy: Bool { transcriptions.job != nil }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                header
-                if let job = transcriptions.job { JobCard(job: job) { transcriptions.cancel() } }
-                VStack(alignment: .leading, spacing: 12) {
-                    dropZone
+        PageColumn(spacing: 24) {
+            if let job = transcriptions.job { JobCard(job: job) { transcriptions.cancel() } }
+            dropZone
+            VStack(alignment: .leading, spacing: 7) {
+                SectionHeader(L10n.tr("Video link"))
+                GroupCard {
                     linkField
-                    ytDLPStatus
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
                 }
-                transcriptList
+                ytDLPStatus
+                    .padding(.horizontal, 4)
             }
-            .padding(.horizontal, 36)
-            .padding(.vertical, 32)
-            .frame(maxWidth: 760, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            transcriptList
         }
         .animation(.ui, value: transcriptions.job == nil)
     }
 
-    private var header: some View {
+    private var modelMenu: some View {
         HStack(spacing: 14) {
-            Text(L10n.tr("Transcribe")).font(.system(size: 26, weight: .semibold))
-            Spacer(minLength: 8)
             Menu {
                 Picker(L10n.tr("Transcription model"), selection: Binding(
                     get: { model.transcriptionModel.id },
@@ -106,24 +103,34 @@ private struct TranscribeHome: View {
     }
 
     private var dropZone: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "waveform")
-                .font(.system(size: 24))
-                .foregroundStyle(.secondary)
+        VStack(spacing: 8) {
+            Image(systemName: "square.and.arrow.up")
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(.tint)
+                .frame(width: 48, height: 48)
+                .background(Color.accentColor.opacity(0.12), in: Circle())
                 .accessibilityHidden(true)
-            Text(L10n.tr("Drop an audio or video file")).font(.system(size: 15, weight: .medium))
-            Button(L10n.tr("Choose File…")) { importing = true }
-                .disabled(busy)
+            Text(L10n.tr("Drop an audio or video file"))
+                .font(.system(size: 15, weight: .semibold))
+                .padding(.top, 2)
             Text(MediaAudioError.formats)
-                .font(.caption)
+                .font(.callout)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button(L10n.tr("Choose File…")) { importing = true }
+                .controlSize(.large)
+                .disabled(busy)
+                .padding(.top, 6)
+            modelMenu
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 26)
+        .padding(.vertical, 30)
+        .padding(.horizontal, 20)
         .background(dropTargeted ? AnyShapeStyle(Color.accentColor.opacity(0.08)) : AnyShapeStyle(.cardFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(dropTargeted ? Color.accentColor : Color.primary.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                .strokeBorder(dropTargeted ? Color.accentColor : Color.primary.opacity(0.2), style: StrokeStyle(lineWidth: 1.2, dash: [6, 4]))
         )
         .animation(.ui, value: dropTargeted)
         .dropDestination(for: URL.self) { urls, _ in
@@ -141,8 +148,9 @@ private struct TranscribeHome: View {
 
     private var linkField: some View {
         HStack(spacing: 8) {
+            Image(systemName: "link").foregroundStyle(.secondary).accessibilityHidden(true)
             TextField(L10n.tr("Paste a video link"), text: $link)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
                 .onSubmit(transcribeLink)
                 .accessibilityLabel(L10n.tr("Video link"))
             Button(L10n.tr("Transcribe"), action: transcribeLink)
@@ -183,19 +191,16 @@ private struct TranscribeHome: View {
         if transcriptions.transcripts.isEmpty {
             Text(L10n.tr("Your transcripts appear here."))
                 .foregroundStyle(.secondary)
-                .padding(.top, 8)
+                .padding(.horizontal, 4)
         } else {
             ForEach(MeetingSection.group(transcriptions.transcripts), id: \.title) { section in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(section.title)
-                        .font(.caption.weight(.semibold))
-                        .tracking(1)
-                        .textCase(.uppercase)
-                        .foregroundStyle(.secondary)
-                        .padding(.leading, 10)
-                        .padding(.bottom, 6)
-                    ForEach(section.meetings) { transcript in
-                        TranscriptionRow(transcriptions: transcriptions, transcript: transcript, onDelete: onDelete)
+                VStack(alignment: .leading, spacing: 7) {
+                    SectionHeader(section.title)
+                    GroupCard {
+                        ForEach(Array(section.meetings.enumerated()), id: \.element.id) { index, transcript in
+                            if index > 0 { Divider().padding(.leading, 56) }
+                            TranscriptionRow(transcriptions: transcriptions, transcript: transcript, onDelete: onDelete)
+                        }
                     }
                 }
             }
@@ -259,24 +264,26 @@ private struct TranscriptionRow: View {
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "waveform")
-                .font(.system(size: 15))
-                .foregroundStyle(.secondary)
-                .frame(width: 38, height: 38)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(transcript.localizedDisplayTitle).font(.system(size: 15)).lineLimit(1)
-                Text("\(transcript.createdAt.formatted(date: .omitted, time: .shortened)) • \(durationLabel(transcript.duration)) • \(transcript.modelName)")
+        HStack(spacing: 12) {
+            SymbolTile(symbol: "waveform", color: .red, size: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(transcript.localizedDisplayTitle).lineLimit(1)
+                Text("\(durationLabel(transcript.duration)) · \(transcript.modelName)")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
+            Text(transcript.createdAt.formatted(date: .omitted, time: .shortened))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(hovering ? Color.primary.opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(hovering ? Color.primary.opacity(0.035) : .clear)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture { transcriptions.selectedID = transcript.id }
