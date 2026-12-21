@@ -221,6 +221,7 @@ final class AppModel {
             case (true, false): mediaPauser.resume()
             default: break
             }
+            if !phase.holdsMicrophone, isExtendedRecording { isExtendedRecording = false }
             onPresentationChange?()
         }
     }
@@ -256,6 +257,8 @@ final class AppModel {
     /// The keystroke finishing the dictation now would post after pasting; nil leaves the text unsent.
     private(set) var sendKeystroke: SendKeystroke?
     var recordingDuration: TimeInterval = 0
+    /// Flips once after `DictationLimits.extendedRecordingDuration` so waveform animations can throttle without observing `recordingDuration` every second.
+    var isExtendedRecording = false
     var history: [Transcript] = []
     @ObservationIgnored private var unsavedDictationIDs: Set<UUID> = []
     var vocabulary: [VocabularyEntry] = []
@@ -989,11 +992,11 @@ final class AppModel {
         saveSettings()
     }
 
-    /// Rechecks in the background which keystroke the target's focused field would take, at most once a second and one
+    /// Rechecks in the background which keystroke the target's focused field would take, at most once per `minimumInterval` and one
     /// check at a time, since Terminal and iTerm2 are asked through Apple Events.
-    private func refreshTargetAcceptance() {
+    private func refreshTargetAcceptance(minimumInterval: Duration) {
         guard settings.sendsAfterPaste, let app = targetApplication else { return }
-        if let check = acceptanceCheck, check.task != nil || check.started.duration(to: .now) < .seconds(1) { return }
+        if let check = acceptanceCheck, check.task != nil || check.started.duration(to: .now) < minimumInterval { return }
         let token = generation
         let settings = settings
         acceptanceCheck = (.now, Task { [weak self] in
@@ -1276,6 +1279,7 @@ final class AppModel {
         partialTranscript = ""
         liveTranscript = LiveTranscript()
         recordingDuration = 0
+        isExtendedRecording = false
         remindedHour = 0
         let model = selectedModel
         let live = model.engine == .parakeet ? LiveTranscriber() : nil
@@ -1344,12 +1348,20 @@ final class AppModel {
                 self.warmUpNotesModel(token: token)
                 self.startLivePreview(live, model: model, token: token)
                 let started = Date()
+                var lastRecordedSecond = -1
                 self.ticker = Task { [weak self] in
                     while !Task.isCancelled {
-                        try? await Task.sleep(for: .milliseconds(100))
+                        let elapsed = Date().timeIntervalSince(started)
+                        let extended = elapsed >= DictationLimits.extendedRecordingDuration
+                        try? await Task.sleep(for: extended ? .seconds(1 - elapsed.truncatingRemainder(dividingBy: 1)) : .milliseconds(100))
                         guard !Task.isCancelled, let self, self.generation == token else { return }
-                        self.advanceRecording(to: Date().timeIntervalSince(started))
-                        self.refreshTargetAcceptance()
+                        let currentElapsed = Date().timeIntervalSince(started)
+                        let wholeSecond = Int(currentElapsed)
+                        if wholeSecond != lastRecordedSecond {
+                            lastRecordedSecond = wholeSecond
+                            self.advanceRecording(to: currentElapsed)
+                        }
+                        self.refreshTargetAcceptance(minimumInterval: extended ? .seconds(10) : .seconds(1))
                         self.updateSendKeystroke()
                     }
                 }
@@ -1366,6 +1378,8 @@ final class AppModel {
 
     func advanceRecording(to duration: TimeInterval) {
         recordingDuration = duration
+        let extended = duration >= DictationLimits.extendedRecordingDuration
+        if isExtendedRecording != extended { isExtendedRecording = extended }
         let hour = DictationLimits.reminderHour(after: duration)
         guard hour > remindedHour else { return }
         remindedHour = hour
