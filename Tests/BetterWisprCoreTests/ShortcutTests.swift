@@ -49,7 +49,7 @@ import Testing
     #expect(commandShift.plainChordModifiers == [.command, .shift])
     #expect(commandShift.displayName == "⌘ ⇧")
     #expect(commandShift.usesShift)
-    #expect(commandShift.cancelModifiers == [[]])
+    #expect(commandShift.cancelModifiers == [[], [.command, .shift]])
     let commandOptionShift = try #require(DictationShortcut(keyCode: UInt32(kVK_RightShift), modifiers: [.command, .option], key: "Right Shift"))
     #expect(commandOptionShift.isPlainChord)
     #expect(commandOptionShift.plainChordModifiers == [.command, .option, .shift])
