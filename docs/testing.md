@@ -147,6 +147,77 @@ other cleanup providers were not run.
 The structured layout is currently bounded to 20 items. Model output can vary; a likely list may take several seconds longer because it needs a separate layout call. A passing text trial does not establish general
 recognition accuracy or verify microphone, shortcut and paste permissions.
 
+## Cohere Transcribe 2 check, 2026-12-18
+
+Environment: Apple M5 Pro with 24 GB, macOS 27.2.1, FluidAudio 0.18.7, debug
+`BetterWisprCLI` from the working tree unless a line says release. This Mac has the Command Line Tools
+without Xcode, and their toolchain lacks the `FoundationModelsMacros` and
+`SwiftUIMacros` plugins. Every build and test below therefore ran with the
+`@Generable`, `@Entry` and `@State` macros replaced by hand in uncommitted
+copies of `MeetingNotesGenerator.swift` and the app's views. The tree as
+committed was not built.
+
+- `--download-model cohere-transcribe-2-nano` installed the v3 encoder, v4
+  decoder, vocabulary and word timestamp head in 32 s, using 568 MB on disk.
+  `--download-model cohere-transcribe-2` took 87 s and uses 4.1 GB.
+- `make offline-test` passed for both models: with the network denied, the JFK
+  clip came back word for word and four seconds of digital silence came back
+  empty. Before the provider skipped silent windows, Cohere Transcribe 2 wrote
+  "I'm gonna go ahead and put that in the middle." for that silence; Nano
+  wrote nothing. Four seconds of white noise at about -46 and -30 dBFS and a
+  50 Hz hum came back empty from both without the skip.
+- Four `say` clips with Spoken language on automatic: 10.7 s English, 8.5 s
+  French, 1.7 s English and 53.2 s English, which takes two overlapping
+  windows. Both models returned every word of each clip, the French one in
+  French. Parakeet Ultra returned the same words, so these clips show that the
+  models run, not which is more accurate.
+- Nano, four clips in one process: 0.24 to 0.32 s for each clip of about 10 s
+  and 1.35 s for the 53 s clip, with a peak memory footprint of 74 MB.
+- Cohere Transcribe 2: maximum resident size 3.9 to 4.2 GB, peak memory
+  footprint under 200 MB. Its encoder took about 1 s for a window in the
+  fastest calls and 9.6 to 11.5 s in most, with little CPU time, while the Mac
+  had 3.5 of 4 GB of swap in use, so a clip of about 10 s took between 1.5 and
+  13 s. With `computeUnits: .all` the first clip took 69 s, later clips 0.4 to
+  0.5 s, and the maximum resident size reached 16.6 GB, so the provider keeps
+  FluidAudio's default for the 2.0 models.
+- Cohere Transcribe (03-2026) with FluidAudio 0.18.7: a new download installs
+  the same encoder, v2 decoder and vocabulary as before. With FluidAudio's new
+  default compute units each window took about 20 s, 87.6 s for the 53 s clip.
+  With `.all`, which 0.17.5 loaded it with, the first clip took 99.8 s, later
+  clips 0.78 to 0.84 s and the 53 s clip 4.6 s, with a maximum resident size of
+  6.6 GB. The provider passes `.all` for this model.
+- Parakeet Ultra as installed by BetterWispr 0.1.6 loaded and transcribed the
+  same clips.
+- Release build (Swift 6.4.2 from the Command Line Tools): the first version of
+  this change made one `loadModels` call with
+  `decoderVariant: original ? .v2 : nil, computeUnits: original ? .all : nil`.
+  The debug CLI loaded the v4 decoder for the 2.0 models, but the release app
+  and the release CLI asked for v2 and failed every dictation with "Decoder not
+  found at …/cohere_decoder_cache_external_v2.mlmodelc (variant: v2)". Printing
+  the two values before the call made the release build pass nil again, so the
+  values were right and the optimized call was not. The provider now makes one
+  call per checkpoint with constant arguments. With that, the release CLI
+  returned every word of the 10.7 s, 8.5 s French and 53.2 s clips from Nano
+  (0.27 to 0.80 s), Cohere Transcribe 2 (1.2 to 12.8 s) and 03-2026 (66 to 71 s
+  for each separate run, the first prediction in a process as in the November
+  check), and nothing for digital silence from the 2.0 models. 03-2026 wrote
+  "Thank you." for that silence; this was not compared with FluidAudio 0.17.5.
+- `swift test --no-parallel` passed 578 tests. `python3 scripts/localization.py check`,
+  `Tests/localization_tools_check.py`, `Tests/evaluate_check.py` and
+  `Tests/release_check.py` passed.
+  `phraseBoosterCountsAsInstalledOnlyAfterACompletedInstall` needed its
+  stand-in model folders to hold `coremldata.bin` and `model.mil`, which
+  FluidAudio 0.18.7 requires before it counts a compiled model as cached. A
+  phrase booster installed by 0.1.6 holds both.
+- The release app was installed and used for one dictation with Nano before
+  the fix above: the shortcut recorded and the provider failed with that error.
+  A dictation after the fix has not been confirmed.
+- **Not exercised:** the Models install button, the Spoken language label in
+  Settings, the idle warm-up, a completed live dictation, meeting notes and
+  media transcription; a build with Xcode's toolchain; macOS 14 and 15;
+  Japanese and Chinese; recorded speech other than the JFK clip; and a
+  representative accuracy corpus.
+
 ## Cohere Transcribe check, 2026-11-13
 
 Environment: Apple M4 Pro, macOS 27.2.1, `BetterWisprCLI` from the working tree.
@@ -1425,7 +1496,9 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   "Transcript cancelled" with Undo and pastes nothing. Once the capsule is idle,
   Escape reaches TextEdit again. Escape never stops a running notetaker. With a
   ⌘ ⌥ dictation shortcut, ⌘ ⌥ Escape still opens Force Quit while dictating.
-  With an Fn shortcut, pressing Esc while holding Fn cancels.
+  With an Fn shortcut, pressing Esc while holding Fn cancels. With a ⌘ ⇧ dictation
+  shortcut, holding the chord and pressing Esc cancels, bare Esc still cancels
+  hands-free, and Escape reaches the app once the capsule is idle.
 - [ ] On macOS 26 or later with Reduce Transparency off, dictate over a plain white
   window. The capsule stays dark and its white text and icons stay readable. Repeat
   with Reduce Transparency on, where the capsule is an opaque dark fill.
@@ -2149,6 +2222,9 @@ were not exercised in this UI pass.
 - [ ] The microphone list in Settings and in the card matches System Settings,
   Sound, Input, and never lists "CADefaultDeviceAggregate" or
   "BetterWispr Meeting Audio", including while a meeting is recording.
+- [ ] With BetterWispr already running, join a Teams desktop call with the mic
+  on. Dismiss the meeting prompt, leave the call, then start a second call
+  without quitting either app. Check that the prompt appears once in each call.
 - [ ] Meeting prompt position: with Top center chosen, join a Zoom call and a
   Google Meet call. "Meeting detected" appears top center below the menu bar
   and the notch, on the display holding the call window (try a second display

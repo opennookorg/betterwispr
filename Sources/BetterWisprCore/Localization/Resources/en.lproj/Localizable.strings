@@ -48,6 +48,10 @@
 "%@, waiting for keys" = "%@, waiting for keys";
 "%@h so far. %@ It stops by itself at about %@h." = "%@h so far. %@ It stops by itself at about %@h.";
 "%@× typing speed" = "%@× typing speed";
+"%ld dictations and the audio of failed ones will be deleted from this Mac. Usage totals and Insights will shrink, because they count saved dictations. This can’t be undone." = "%ld dictations and the audio of failed ones will be deleted from this Mac. Usage totals and Insights will shrink, because they count saved dictations. This can’t be undone.";
+"%ld dictations were removed from this Mac." = "%ld dictations were removed from this Mac.";
+"1 dictation and the audio of failed ones will be deleted from this Mac. This can’t be undone." = "1 dictation and the audio of failed ones will be deleted from this Mac. This can’t be undone.";
+"1 dictation was removed from this Mac." = "1 dictation was removed from this Mac.";
 "1h so far. %@ It stops by itself at about %@h." = "1h so far. %@ It stops by itself at about %@h.";
 "1 other app" = "1 other app";
 "1.28 GB" = "1.28 GB";
@@ -210,6 +214,8 @@
 "Choosing Use sends dictation and meeting audio to that endpoint. Provider charges and retention policies apply. API keys are kept in macOS Keychain; vocabulary replacements stay on your Mac. Open-source models need a server with a compatible transcription API." = "Choosing Use sends dictation and meeting audio to that endpoint. Provider charges and retention policies apply. API keys are kept in macOS Keychain; vocabulary replacements stay on your Mac. Open-source models need a server with a compatible transcription API.";
 "Chosen in Settings" = "Chosen in Settings";
 "Claude Desktop and Cursor" = "Claude Desktop and Cursor";
+"Clean now" = "Clean now";
+"Clean now…" = "Clean now…";
 "Clean up selected text" = "Clean up selected text";
 "Cleaned up" = "Cleaned up";
 "Cleaning up…" = "Cleaning up…";
@@ -228,7 +234,11 @@
 "Codex transcription took too long. Check your connection or try a shorter recording." = "Codex transcription took too long. Check your connection or try a shorter recording.";
 "Codex · Subscription" = "Codex · Subscription";
 "Cohere Transcribe" = "Cohere Transcribe";
+"Cohere Transcribe 2" = "Cohere Transcribe 2";
+"Cohere Transcribe 2 Nano" = "Cohere Transcribe 2 Nano";
+"Cohere's large model for 14 languages, with punctuation. It detects the spoken language, uses about 4 GB of memory while loaded and is slower than Nano." = "Cohere's large model for 14 languages, with punctuation. It detects the spoken language, uses about 4 GB of memory while loaded and is slower than Nano.";
 "Cohere's model for 14 languages, with punctuation. It can't detect the language, so choose the spoken language in Settings." = "Cohere's model for 14 languages, with punctuation. It can't detect the language, so choose the spoken language in Settings.";
+"Cohere's small model for 14 languages, with punctuation. It detects the spoken language." = "Cohere's small model for 14 languages, with punctuation. It detects the spoken language.";
 "Combine the full transcript and your current thoughts using %@" = "Combine the full transcript and your current thoughts using %@";
 "Command" = "Command";
 "Configure and test notes models…" = "Configure and test notes models…";
@@ -263,6 +273,7 @@
 "Couldn’t access the API key in macOS Keychain (%@). Unlock your login keychain and try again." = "Couldn’t access the API key in macOS Keychain (%@). Unlock your login keychain and try again.";
 "Couldn’t change history retention" = "Couldn’t change history retention";
 "Couldn’t clean up" = "Couldn’t clean up";
+"Couldn’t clean up history" = "Couldn’t clean up history";
 "Couldn’t complete action" = "Couldn’t complete action";
 "Couldn’t continue recording." = "Couldn’t continue recording.";
 "Couldn’t copy" = "Couldn’t copy";
@@ -279,6 +290,7 @@
 "Couldn’t install yt-dlp. %@" = "Couldn’t install yt-dlp. %@";
 "Couldn’t list %@ models. Update the CLI and sign in with %@, then refresh. You can also enter an exact model ID." = "Couldn’t list %@ models. Update the CLI and sign in with %@, then refresh. You can also enter an exact model ID.";
 "Couldn’t listen for the modifier key. Try choosing the shortcut again." = "Couldn’t listen for the modifier key. Try choosing the shortcut again.";
+"Couldn’t lower other apps" = "Couldn’t lower other apps";
 "Couldn’t mute other apps" = "Couldn’t mute other apps";
 "Couldn’t remove %@: %@" = "Couldn’t remove %@: %@";
 "Couldn’t restore the original" = "Couldn’t restore the original";
@@ -301,7 +313,9 @@
 "Decisions" = "Decisions";
 "Delete" = "Delete";
 "Delete Mode" = "Delete Mode";
+"Delete all dictations?" = "Delete all dictations?";
 "Delete dictation" = "Delete dictation";
+"Delete every saved dictation right away" = "Delete every saved dictation right away";
 "Delete meeting…" = "Delete meeting…";
 "Delete older dictations?" = "Delete older dictations?";
 "Delete recording" = "Delete recording";
@@ -419,6 +433,7 @@
 "Hide capsule while dictating" = "Hide capsule while dictating";
 "Hindi" = "Hindi";
 "History" = "History";
+"History cleaned" = "History cleaned";
 "History could not be saved: %@" = "History could not be saved: %@";
 "History exported." = "History exported.";
 "History is off" = "History is off";
@@ -431,6 +446,7 @@
 "Hold or tap" = "Hold or tap";
 "Hold to speak and release to finish. Or tap once to dictate hands-free, then press again or click ✓ to finish." = "Hold to speak and release to finish. Or tap once to dictate hands-free, then press again or click ✓ to finish.";
 "Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is." = "Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is.";
+"Hold ⌃, ⌥ or ⌘ and press a key, press and release two modifiers together, or press an F-key. Esc leaves it as it is." = "Hold ⌃, ⌥ or ⌘ and press a key, press and release two modifiers together, or press an F-key. Esc leaves it as it is.";
 "Home" = "Home";
 "Hour" = "Hour";
 "Hugging Face didn’t send the model files. Check your internet connection and try again." = "Hugging Face didn’t send the model files. Check your internet connection and try again.";
@@ -496,6 +512,7 @@
 "Loading the speech model…" = "Loading the speech model…";
 "Looks for a new release on GitHub once a day." = "Looks for a new release on GitHub once a day.";
 "Lower filters help quiet voices but let more background noise through." = "Lower filters help quiet voices but let more background noise through.";
+"Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on; during a call it pauses or mutes them the way those settings did. Nothing is lowered during a meeting recording. On in a new workspace, and off in one saved before Music mode existed, so an upgrade keeps the music setting you had. On macOS 14.2 and later it lowers every app, and macOS asks to use system audio the first time it runs; before that, only Music and Spotify are lowered." = "Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on; during a call it pauses or mutes them the way those settings did. Nothing is lowered during a meeting recording. On in a new workspace, and off in one saved before Music mode existed, so an upgrade keeps the music setting you had. On macOS 14.2 and later it lowers every app, and macOS asks to use system audio the first time it runs; before that, only Music and Spotify are lowered.";
 "MP3, M4A, AAC, WAV, AIFF, CAF, FLAC, MP4, MOV or M4V" = "MP3, M4A, AAC, WAV, AIFF, CAF, FLAC, MP4, MOV or M4V";
 "Mail, Outlook, Superhuman, Spark, Mimestream, Airmail and Thunderbird." = "Mail, Outlook, Superhuman, Spark, Mimestream, Airmail and Thunderbird.";
 "Manage models…" = "Manage models…";
@@ -528,6 +545,7 @@
 "Mostly late at night" = "Mostly late at night";
 "Mostly mornings" = "Mostly mornings";
 "Move closer to your microphone and try again." = "Move closer to your microphone and try again.";
+"Music mode" = "Music mode";
 "Mute other apps while dictating" = "Mute other apps while dictating";
 "My notes model" = "My notes model";
 "My thoughts" = "My thoughts";
@@ -544,6 +562,7 @@
 "Needs Accessibility. Otherwise, text is copied." = "Needs Accessibility. Otherwise, text is copied.";
 "Needs Accessibility. Set “Press 🌐 key to” to “Do Nothing” in Keyboard settings." = "Needs Accessibility. Set “Press 🌐 key to” to “Do Nothing” in Keyboard settings.";
 "Needs Accessibility. Uses the left or right key you recorded." = "Needs Accessibility. Uses the left or right key you recorded.";
+"Needs Accessibility. Either side of each key works." = "Needs Accessibility. Either side of each key works.";
 "Needs Screen Recording. Allow BetterWispr under Privacy & Security, Screen & System Audio Recording in System Settings, then reopen BetterWispr." = "Needs Screen Recording. Allow BetterWispr under Privacy & Security, Screen & System Audio Recording in System Settings, then reopen BetterWispr.";
 "Needs attention" = "Needs attention";
 "Never" = "Never";
@@ -657,7 +676,7 @@
 "Press %@, say something, then press it again." = "Press %@, say something, then press it again.";
 "Press Return after pasting into Claude Desktop, or into Claude Code in the VS Code panel, Terminal or iTerm2. Elsewhere, text is only pasted. Hold Shift to paste only. Return also answers a Claude Code question, such as a permission prompt." = "Press Return after pasting into Claude Desktop, or into Claude Code in the VS Code panel, Terminal or iTerm2. Elsewhere, text is only pasted. Hold Shift to paste only. Return also answers a Claude Code question, such as a permission prompt.";
 "Press and release one modifier alone, or hold the modifiers and press another key." = "Press and release one modifier alone, or hold the modifiers and press another key.";
-"Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, use a key combination, or press an F-key. Esc cancels." = "Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, use a key combination, or press an F-key. Esc cancels.";
+"Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, press and release two modifiers together, use a key combination, or press an F-key. Esc cancels." = "Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, press and release two modifiers together, use a key combination, or press an F-key. Esc cancels.";
 "Press once to speak. Press again or click ✓ to finish." = "Press once to speak. Press again or click ✓ to finish.";
 "Press to toggle" = "Press to toggle";
 "Previews Parakeet’s recognition in the capsule while you record. The pasted text is still the full recognition." = "Previews Parakeet’s recognition in the capsule while you record. The pasted text is still the full recognition.";
@@ -745,6 +764,7 @@
 "Setup" = "Setup";
 "Share Insights" = "Share Insights";
 "Share meetings with AI apps" = "Share meetings with AI apps";
+"How loud other apps’ audio stays while you speak." = "How loud other apps’ audio stays while you speak.";
 "Shift" = "Shift";
 "Shortcut" = "Shortcut";
 "Shorter text is left as is." = "Shorter text is left as is.";
@@ -831,6 +851,8 @@
 "That phrase is already in your vocabulary." = "That phrase is already in your vocabulary.";
 "The API key contains spaces or unsupported characters. Paste only the key." = "The API key contains spaces or unsupported characters. Paste only the key.";
 "The app or selection changed. Paste the cleaned text with ⌘V." = "The app or selection changed. Paste the cleaned text with ⌘V.";
+"The audio of failed dictations was removed from this Mac." = "The audio of failed dictations was removed from this Mac.";
+"The audio of failed dictations will be deleted from this Mac. This can’t be undone." = "The audio of failed dictations will be deleted from this Mac. This can’t be undone.";
 "The built-in model couldn’t prepare its reply format." = "The built-in model couldn’t prepare its reply format.";
 "The built-in model couldn’t start on this Mac." = "The built-in model couldn’t start on this Mac.";
 "The built-in model isn’t downloaded. Download it in Models." = "The built-in model isn’t downloaded. Download it in Models.";
@@ -843,6 +865,8 @@
 "The endpoint did not return a supported transcription response. Check its API format and model." = "The endpoint did not return a supported transcription response. Check its API format and model.";
 "The endpoint redirected the request. Enter its final URL in Models; audio and keys are never forwarded to redirects." = "The endpoint redirected the request. Enter its final URL in Models; audio and keys are never forwarded to redirects.";
 "The existing workspace could not be read, so it will not be overwritten. Back it up in %@ and restart." = "The existing workspace could not be read, so it will not be overwritten. Back it up in %@ and restart.";
+"The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac and is kept in History." = "The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac and is kept in History.";
+"The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac, and you can try it again now." = "The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac, and you can try it again now.";
 "The languages of Whisper Large v3 Turbo in a compressed build that takes less disk space." = "The languages of Whisper Large v3 Turbo in a compressed build that takes less disk space.";
 "The microphone stopped delivering audio. Reconnect it or choose another input in Settings." = "The microphone stopped delivering audio. Reconnect it or choose another input in Settings.";
 "The model returned an empty answer. Try again or choose another model." = "The model returned an empty answer. Try again or choose another model.";
@@ -913,6 +937,7 @@
 "Try another title or phrase." = "Try another title or phrase.";
 "Try it now" = "Try it now";
 "Turkish" = "Turkish";
+"Music mode replaces this. Turn it off to use it instead." = "Music mode replaces this. Turn it off to use it instead.";
 "Turn off meeting detection" = "Turn off meeting detection";
 "Turn on Apple Intelligence in System Settings, or choose another notes model in Models." = "Turn on Apple Intelligence in System Settings, or choose another notes model in Models.";
 "Turn on Save dictation history to find and reuse what you said." = "Turn on Save dictation history to find and reuse what you said.";
@@ -955,6 +980,7 @@
 "Vocabulary" = "Vocabulary";
 "Vocabulary fixes" = "Vocabulary fixes";
 "Voice commands" = "Voice commands";
+"Volume while dictating" = "Volume while dictating";
 "Wait before sending" = "Wait before sending";
 "Wait for the bars to move, then speak and release." = "Wait for the bars to move, then speak and release.";
 "Waiting for Calendar access. Choose Allow… for Calendar under Permissions." = "Waiting for Calendar access. Choose Allow… for Calendar under Permissions.";
@@ -1017,6 +1043,7 @@
 "create the system audio tap" = "create the system audio tap";
 "day" = "day";
 "dictated" = "dictated";
+"find the output audio device" = "find the output audio device";
 "finish" = "finish";
 "from history" = "from history";
 "github.com or mail.google.com/mail" = "github.com or mail.google.com/mail";
@@ -1029,6 +1056,8 @@
 "older than 3 months" = "older than 3 months";
 "prior 30 days" = "prior 30 days";
 "prior 7 days" = "prior 7 days";
+"read the output audio device" = "read the output audio device";
+"read the output audio format" = "read the output audio format";
 "read the system audio format" = "read the system audio format";
 "screen context off" = "screen context off";
 "screen context on" = "screen context on";
@@ -1046,9 +1075,11 @@
 "~1.6 GB" = "~1.6 GB";
 "~2.2 GB" = "~2.2 GB";
 "~330 MB" = "~330 MB";
+"~4.3 GB" = "~4.3 GB";
 "~490 MB" = "~490 MB";
 "~560 MB" = "~560 MB";
 "~580 MB" = "~580 MB";
+"~585 MB" = "~585 MB";
 "~650 MB" = "~650 MB";
 "~720 MB" = "~720 MB";
 "~730 MB" = "~730 MB";
@@ -1217,6 +1248,8 @@
 "Counts, never content: app and macOS version, chip type, how long and how many words each dictation had, its speech model, whether formatting ran, whether transcription failed, models added or removed, when meeting notes start and stop, onboarding steps reached, and which settings you change, as the setting name and chosen option." = "Counts, never content: app and macOS version, chip type, how long and how many words each dictation had, its speech model, whether formatting ran, whether transcription failed, models added or removed, when meeting notes start and stop, onboarding steps reached, and which settings you change, as the setting name and chosen option.";
 "Never sent: recordings, transcripts, clipboard contents, window titles, file paths, meeting content, prompts or API keys. A random install ID in your Keychain stands in for an account and is replaced when you turn this off. Turning this off stops every send at once and deletes queued events; unsent events otherwise stay on this Mac, at most 500." = "Never sent: recordings, transcripts, clipboard contents, window titles, file paths, meeting content, prompts or API keys. A random install ID in your Keychain stands in for an account and is replaced when you turn this off. Turning this off stops every send at once and deletes queued events; unsent events otherwise stay on this Mac, at most 500.";
 "Anonymous usage counts help improve BetterWispr. Turn them off in Settings › Privacy." = "Anonymous usage counts help improve BetterWispr. Turn them off in Settings › Privacy.";
+"Remove final period" = "Remove final period";
+"Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation." = "Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation.";
 "Call audio ended. Recording will stop shortly." = "Call audio ended. Recording will stop shortly.";
 "Keep recording" = "Keep recording";
 "Stop when the call ends" = "Stop when the call ends";
