@@ -431,7 +431,7 @@ private struct SetupTiles: View {
             ) { model.accessibilityGranted ? model.showSettings(.output, focus: "autoPaste", using: openSettings) : model.requestAccessibility() },
         ]
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { ForEach(tiles, id: \.title) { $0.frame(minWidth: 168, idealWidth: 168) } }
+            HStack(spacing: 12) { ForEach(tiles, id: \.title) { $0.frame(minWidth: 168, idealWidth: 168, maxHeight: .infinity) } }
             VStack(spacing: 12) { ForEach(tiles, id: \.title) { $0 } }
         }
         .task(id: speech.id) { subscriptionSignedIn = CodexSpeechProvider.isSignedIn }
@@ -472,16 +472,15 @@ private struct SetupTile: View {
                     }
                     Text(value)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                     Text(detail)
                         .font(.callout)
                         .foregroundStyle(ready ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.orange))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                        .lineLimit(2, reservesSpace: true)
                 }
             }
             .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(.cardFill, in: .rect(cornerRadius: 12, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)

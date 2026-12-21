@@ -77,6 +77,7 @@ struct InsightsView: View {
             .frame(maxWidth: .infinity)
             .animation(.ui, value: period)
         }
+        .defaultScrollAnchor(.top)
         .toolbar {
             ToolbarItem {
                 ShareLink(item: shareText(insights)) {

@@ -143,7 +143,7 @@ struct SettingsView: View {
                        info: L10n.tr(" Bluetooth headphones drop to call quality while recording.").trimmingCharacters(in: .whitespaces)) {
                 MicrophonePicker(model: model) { Text(L10n.tr("Microphone")) }
                     .labelsHidden()
-                    .frame(maxWidth: 240)
+                    .fixedSize()
             }
             .settingAnchor("microphone")
             SettingRow(L10n.tr("Input sensitivity"), info: L10n.tr("Lower filters help quiet voices but let more background noise through.")) {

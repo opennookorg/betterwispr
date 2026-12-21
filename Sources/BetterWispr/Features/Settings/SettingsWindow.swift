@@ -75,7 +75,10 @@ private struct SettingsPage: View {
             SettingsSearchField(text: $query)
                 .frame(maxWidth: 300)
                 .padding(.top, 12)
-                .padding(.bottom, 4)
+                .padding(.bottom, 10)
+                .frame(maxWidth: .infinity)
+                .background(.bar)
+                .overlay(alignment: .bottom) { Divider() }
             if searching {
                 SettingsSearchResults(query: query, open: open)
             } else {
@@ -113,12 +116,24 @@ private struct SettingsPage: View {
     }
 }
 
+/// A search field that doesn't take the window's opening focus, so Settings opens on its rows instead of on an empty cursor.
+private final class UnfocusedSearchField: NSSearchField {
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let window = self.window, window.firstResponder === self.currentEditor() else { return }
+            window.makeFirstResponder(nil)
+        }
+    }
+}
+
 /// A native search field; SwiftUI's searchable modifier would put it in the tab toolbar.
 private struct SettingsSearchField: NSViewRepresentable {
     @Binding var text: String
 
     func makeNSView(context: Context) -> NSSearchField {
-        let field = NSSearchField()
+        let field = UnfocusedSearchField()
         field.placeholderString = L10n.tr("Search settings")
         field.sendsSearchStringImmediately = true
         field.delegate = context.coordinator
