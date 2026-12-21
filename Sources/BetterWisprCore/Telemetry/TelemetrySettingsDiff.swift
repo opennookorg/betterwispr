@@ -34,6 +34,9 @@ public enum TelemetrySettingKey: String, CaseIterable, Sendable {
     case recognizeScreenText = "recognize_screen_text"
     case separateRoomVoices = "separate_room_voices"
     case rememberVoices = "remember_voices"
+    case voiceTranslationCommands = "voice_translation_commands"
+    case useMicrophoneKey = "use_microphone_key"
+    case preferredTranslationLanguage = "preferred_translation_language"
 }
 
 public struct TelemetrySettingChange: Equatable, Sendable {
@@ -90,6 +93,9 @@ public enum TelemetrySettingsDiff {
         case .recognizeScreenText: flag(settings.recognizeScreenText)
         case .separateRoomVoices: flag(settings.separateRoomVoices)
         case .rememberVoices: flag(settings.rememberVoices)
+        case .voiceTranslationCommands: flag(settings.voiceTranslationCommands)
+        case .useMicrophoneKey: flag(settings.usesInternalMicrophoneKey)
+        case .preferredTranslationLanguage: settings.preferredTranslationLanguage
         }
     }
 
