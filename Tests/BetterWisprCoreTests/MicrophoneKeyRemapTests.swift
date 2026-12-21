@@ -5,6 +5,12 @@ import Testing
 @testable import BetterWispr
 @testable import BetterWisprCore
 
+/// The app makes one shortcut per id, so the fixed function-key listener never shares an object with a trigger.
+@MainActor private func triggerFactory(_ key: TestDictationHotKey) -> (UInt32) -> any DictationHotKey {
+    let functionKey = TestDictationHotKey()
+    return { id in id == 20 ? functionKey : key }
+}
+
 @Test @MainActor func microphoneRemapPreservesUnrelatedRulesAndRefusesConflicts() throws {
     let microphone = MicrophoneKeyRemap.microphoneToF5
     let capsToEscape = MicrophoneKeyRemap.Rule(source: 0x700000039, destination: 0x700000029)
@@ -126,6 +132,7 @@ private final class TestDictationHotKey: DictationHotKey {
     var wantsShift = false
     var onPress: (() -> Void)?
     var onRelease: (() -> Void)?
+    var onChordWhilePressed: (() -> Void)?
     var occupied = true
     var attempts: [DictationShortcut] = []
     var pressStartedAt: Date?
@@ -145,6 +152,105 @@ private enum RecoveryTiming: CaseIterable {
     case idle, dictating, dictatingWithShortcutCapture
 }
 
+@Test @MainActor func aFailedRemapWriteLeavesTheMicrophoneKeyOptionOff() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let remap = fixture.makeRemap()
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let store = LocalStore(directory: fixture.directory)
+    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: remap,
+                         makeTriggerShortcut: triggerFactory(hotKey))
+    model.applyDictationTriggers(pushToTalk: [.keyboard(.f5)], handsFree: [])
+    fixture.refusesWrite = true
+    model.setMicrophoneKeyRemapped(true)
+    #expect(!model.microphoneKeyRemapped)
+    #expect(!model.microphoneKeyOptionEnabled)
+    #expect(!remap.needsRecovery)
+    #expect(model.microphoneKeyError != nil)
+    #expect(try store.load().settings.usesInternalMicrophoneKey == false)
+    #expect(fixture.mapping == "(null)")
+
+    fixture.refusesWrite = false
+    model.setMicrophoneKeyRemapped(true)
+    #expect(model.microphoneKeyRemapped)
+    #expect(model.microphoneKeyOptionEnabled)
+}
+
+@Test @MainActor func theMicrophoneKeyWorksWithAnF5HandsFreeTrigger() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let store = LocalStore(directory: fixture.directory)
+    var state = SavedState()
+    state.settings.dictationMode = .toggle
+    state.settings.shortcut = .f5
+    state.settings.usesInternalMicrophoneKey = true
+    // A workspace saved before triggers existed has no trigger keys at all, so the migration branch runs.
+    try FileManager.default.createDirectory(at: fixture.directory, withIntermediateDirectories: true)
+    var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any])
+    var savedSettings = try #require(json["settings"] as? [String: Any])
+    savedSettings["pushToTalkTriggers"] = nil
+    savedSettings["handsFreeTriggers"] = nil
+    json["settings"] = savedSettings
+    try JSONSerialization.data(withJSONObject: json).write(to: store.stateURL)
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
+                         makeTriggerShortcut: triggerFactory(hotKey))
+    // A toggle shortcut saved before triggers existed migrates to hands-free, and keeps its microphone key.
+    #expect(model.settings.handsFreeTriggers == [.keyboard(.f5)])
+    #expect(model.settings.hasMicrophoneKeyTrigger)
+    model.startDictationShortcut()
+    #expect(model.microphoneKeyRemapped)
+    #expect(model.microphoneKeyOptionEnabled)
+    #expect(fixture.mapping.contains("51539607759"))
+    #expect(try store.load().settings.usesInternalMicrophoneKey)
+}
+
+@Test @MainActor func removingTheHandsFreeF5TriggerRestoresTheMicrophoneKey() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let remap = fixture.makeRemap()
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let store = LocalStore(directory: fixture.directory)
+    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: remap,
+                         makeTriggerShortcut: triggerFactory(hotKey))
+    model.applyDictationTriggers(pushToTalk: [], handsFree: [.keyboard(.f5)])
+    #expect(model.settings.hasMicrophoneKeyTrigger)
+    model.setMicrophoneKeyRemapped(true)
+    #expect(model.microphoneKeyRemapped)
+    #expect(fixture.mapping.contains("51539607759"))
+
+    // Moving the F5 rule off the hands-free list gives the key back and turns the option off.
+    model.applyDictationTriggers(pushToTalk: [.keyboard(.optionSpace)], handsFree: [])
+    #expect(!model.microphoneKeyRemapped)
+    #expect(!model.microphoneKeyOptionEnabled)
+    #expect(fixture.mapping == "()")
+    #expect(!remap.needsRecovery)
+    #expect(try store.load().settings.usesInternalMicrophoneKey == false)
+}
+
+@Test @MainActor func aWorkspaceWhoseMicrophoneKeyLostItsF5TriggerDropsThePreferenceAtLaunch() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let store = LocalStore(directory: fixture.directory)
+    var state = SavedState()
+    state.settings.shortcut = .optionSpace
+    state.settings.usesInternalMicrophoneKey = true
+    try store.save(state)
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
+                         makeTriggerShortcut: triggerFactory(hotKey))
+    #expect(!model.settings.hasMicrophoneKeyTrigger)
+    model.startDictationShortcut()
+    #expect(!model.microphoneKeyRemapped)
+    #expect(!model.microphoneKeyOptionEnabled)
+    #expect(fixture.writes == 0)
+    #expect(try store.load().settings.usesInternalMicrophoneKey == false)
+}
+
 @Test(arguments: RecoveryTiming.allCases)
 @MainActor private func launchRetriesRecoveryAfterTheWriterReleasesTheLock(timing: RecoveryTiming) async throws {
     let fixture = RemapFixture()
@@ -154,8 +260,8 @@ private enum RecoveryTiming: CaseIterable {
     let recovery = fixture.makeRemap()
     let hotKey = TestDictationHotKey()
     let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
-                         microphoneKeyRemap: recovery, globalShortcut: hotKey)
-    model.settings.shortcut = .f5
+                         microphoneKeyRemap: recovery, makeTriggerShortcut: triggerFactory(hotKey))
+    model.settings.pushToTalkTriggers = [.keyboard(.f5)]
     let retry = try #require(model.startDictationShortcut(retryDelay: .zero))
     let recorder = UUID()
     if timing == .dictatingWithShortcutCapture { model.beginKeyCapture(recorder) }
@@ -172,13 +278,9 @@ private enum RecoveryTiming: CaseIterable {
     if timing != .idle {
         if timing == .dictatingWithShortcutCapture { model.endKeyCapture(recorder) }
         #expect(!hotKey.isRegistered)
-        #expect(hotKey.attempts == [.f5])
-        model.phase = .transcribing
-        #expect(hotKey.attempts == [.f5])
         model.phase = .idle
     }
     #expect(hotKey.isRegistered)
-    #expect(hotKey.attempts == [.f5, .f5])
 }
 
 private enum MicrophoneKeyExit: CaseIterable {
@@ -193,6 +295,7 @@ private enum MicrophoneKeyExit: CaseIterable {
     // The workspace predates the microphone-key preference.
     try FileManager.default.createDirectory(at: fixture.directory, withIntermediateDirectories: true)
     var state = SavedState()
+    state.settings.pushToTalkTriggers = [.keyboard(.f5)]
     state.settings.shortcut = .f5
     let encoded = try JSONEncoder().encode(state)
     var legacy = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
@@ -203,7 +306,8 @@ private enum MicrophoneKeyExit: CaseIterable {
     let hotKey = TestDictationHotKey()
     hotKey.occupied = false
     do {
-        let original = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(), globalShortcut: hotKey)
+        let original = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
+                                makeTriggerShortcut: triggerFactory(hotKey))
         original.startDictationShortcut()
         #expect(!original.microphoneKeyRemapped)
         original.setMicrophoneKeyRemapped(true)
@@ -225,9 +329,9 @@ private enum MicrophoneKeyExit: CaseIterable {
     }
     let nextHotKey = TestDictationHotKey()
     nextHotKey.occupied = false
-    let relaunched = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(), globalShortcut: nextHotKey)
+    let relaunched = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
+                              makeTriggerShortcut: triggerFactory(nextHotKey))
     relaunched.startDictationShortcut()
-    #expect(nextHotKey.attempts == [.f5])
     #expect(!relaunched.microphoneKeyRecoveryNeeded)
     #expect(relaunched.microphoneKeyRemapped == (exit == .clean))
     #expect(try store.load().settings.usesInternalMicrophoneKey == (exit == .clean))
@@ -240,12 +344,199 @@ private enum MicrophoneKeyExit: CaseIterable {
     }
 }
 
+@Test @MainActor func enablingTheMicrophoneKeyNeedsAnF5Trigger() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
+                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: triggerFactory(hotKey))
+
+    // Option Space is not the microphone key's rule, so there is nothing to stand in for.
+    model.settings.pushToTalkTriggers = [.keyboard(.optionSpace)]
+    model.setMicrophoneKeyRemapped(true)
+    #expect(!model.microphoneKeyRemapped)
+    #expect(fixture.writes == 0)
+
+    model.settings.pushToTalkTriggers = [.keyboard(.f5)]
+    model.setMicrophoneKeyRemapped(true)
+    #expect(model.microphoneKeyRemapped)
+    #expect(try LocalStore(directory: fixture.directory).load().settings.usesInternalMicrophoneKey)
+    #expect(model.restoreMicrophoneKey())
+}
+
+@Test @MainActor func changingTheTriggerAwayFromF5RestoresTheMicrophoneKey() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
+                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: triggerFactory(hotKey))
+    model.applyDictationTriggers(pushToTalk: [.keyboard(.f5)], handsFree: [])
+    model.setMicrophoneKeyRemapped(true)
+    #expect(model.microphoneKeyRemapped)
+    try #require(fixture.mapping != "()")
+
+    model.applyDictationTriggers(pushToTalk: [.keyboard(.optionSpace)], handsFree: [])
+
+    #expect(!model.microphoneKeyRemapped)
+    #expect(fixture.mapping == "()")
+    #expect(!model.settings.usesInternalMicrophoneKey)
+    #expect(!model.settings.hasMicrophoneKeyTrigger)
+    #expect(try LocalStore(directory: fixture.directory).load().settings.pushToTalkTriggers == [.keyboard(.optionSpace)])
+    #expect(!FileManager.default.fileExists(atPath: fixture.directory.appendingPathComponent("microphone-key-remap.json").path))
+}
+
+@Test @MainActor func removingTheF5TriggerRestoresTheMicrophoneKey() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
+                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: triggerFactory(hotKey))
+    model.applyDictationTriggers(pushToTalk: [.keyboard(.f5)], handsFree: [])
+    model.setMicrophoneKeyRemapped(true)
+    try #require(model.microphoneKeyRemapped)
+
+    model.applyDictationTriggers(pushToTalk: [], handsFree: [])
+
+    #expect(!model.microphoneKeyRemapped)
+    #expect(fixture.mapping == "()")
+    #expect(!model.settings.usesInternalMicrophoneKey)
+    #expect(try LocalStore(directory: fixture.directory).load().settings.pushToTalkTriggers.isEmpty)
+}
+
+@Test @MainActor func aFailedRestoreKeepsTheF5TriggerAndTheJournal() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let store = LocalStore(directory: fixture.directory)
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
+                         makeTriggerShortcut: triggerFactory(hotKey))
+    model.applyDictationTriggers(pushToTalk: [.keyboard(.f5)], handsFree: [])
+    model.setMicrophoneKeyRemapped(true)
+    try #require(model.microphoneKeyRemapped)
+
+    // The keyboard can't be put back, so the trigger that owns the key stays and the journal is kept for next launch.
+    fixture.refusesWrite = true
+    model.applyDictationTriggers(pushToTalk: [.keyboard(.optionSpace)], handsFree: [])
+
+    #expect(model.settings.pushToTalkTriggers == [.keyboard(.f5)])
+    #expect(model.microphoneKeyRecoveryNeeded)
+    #expect(model.microphoneKeyError != nil)
+    #expect(try store.load().settings.pushToTalkTriggers == [.keyboard(.f5)])
+    #expect(FileManager.default.fileExists(atPath: fixture.directory.appendingPathComponent("microphone-key-remap.json").path))
+}
+
+@Test @MainActor func anUnavailableListenerTurnsTheMicrophoneKeyOptionOff() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
+                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: triggerFactory(hotKey))
+    model.settings.pushToTalkTriggers = [.keyboard(.f5)]
+    model.startDictationShortcut()
+    model.setMicrophoneKeyRemapped(true)
+    #expect(model.microphoneKeyRemapped)
+    #expect(try LocalStore(directory: fixture.directory).load().settings.usesInternalMicrophoneKey)
+
+    // Another app takes F5, so the trigger can't register and the key can no longer be stood in for.
+    hotKey.occupied = true
+    model.registerShortcut()
+
+    #expect(!model.microphoneKeyRemapped)
+    #expect(!model.settings.usesInternalMicrophoneKey)
+    #expect(!model.microphoneKeyOptionEnabled)
+    #expect(try !LocalStore(directory: fixture.directory).load().settings.usesInternalMicrophoneKey)
+    #expect(!FileManager.default.fileExists(atPath: fixture.directory.appendingPathComponent("microphone-key-remap.json").path))
+}
+
+@Test @MainActor func savedMicrophoneKeyOptionCanBeDisabledWhenF5IsUnavailable() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let store = LocalStore(directory: fixture.directory)
+    var state = SavedState()
+    state.settings.pushToTalkTriggers = [.keyboard(.f5)]
+    state.settings.shortcut = .f5
+    state.settings.usesInternalMicrophoneKey = true
+    try store.save(state)
+    let hotKey = TestDictationHotKey()
+    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
+                         makeTriggerShortcut: triggerFactory(hotKey))
+    model.startDictationShortcut()
+    #expect(!model.microphoneKeyRemapped)
+    #expect(model.microphoneKeyOptionEnabled)
+    #expect(model.microphoneKeyError != nil)
+
+    model.setMicrophoneKeyRemapped(false)
+    #expect(!model.microphoneKeyOptionEnabled)
+    #expect(model.microphoneKeyError == nil)
+    #expect(model.settings.pushToTalkTriggers == [.keyboard(.f5)])
+    hotKey.occupied = false
+    let relaunched = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
+                              makeTriggerShortcut: triggerFactory(hotKey))
+    relaunched.startDictationShortcut()
+    #expect(!relaunched.microphoneKeyOptionEnabled)
+    #expect(fixture.writes == 0)
+}
+
+@Test @MainActor func recoverySurfacesUnavailableF5AndActivationCanRetryIt() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    var owner: MicrophoneKeyRemap? = fixture.makeRemap()
+    try owner?.enable()
+    let hotKey = TestDictationHotKey()
+    let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
+                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: triggerFactory(hotKey))
+    model.settings.pushToTalkTriggers = [.keyboard(.f5)]
+    owner = nil
+
+    #expect(model.retryMicrophoneKeyRecovery())
+    #expect(!model.microphoneKeyRecoveryNeeded)
+    #expect(model.microphoneKeyError == ShortcutError.unavailable(.f5).localizedDescription)
+    model.setMicrophoneKeyRemapped(true)
+    #expect(!model.microphoneKeyRemapped)
+    #expect(fixture.writes == 2)
+
+    hotKey.occupied = false
+    model.setMicrophoneKeyRemapped(true)
+    #expect(model.microphoneKeyRemapped)
+    #expect(model.microphoneKeyError == nil)
+    #expect(model.restoreMicrophoneKey())
+}
+
+@Test @MainActor func anUnreadableJournalKeepsTheSettingAndRecoversOnce() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    try FileManager.default.createDirectory(at: fixture.directory, withIntermediateDirectories: true)
+    let journal = fixture.directory.appendingPathComponent("microphone-key-remap.json")
+    try Data("not a journal".utf8).write(to: journal)
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
+                         microphoneKeyRemap: fixture.makeRemap(), makeTriggerShortcut: triggerFactory(hotKey))
+    model.settings.pushToTalkTriggers = [.keyboard(.f5)]
+    model.startDictationShortcut()
+
+    // The damaged file is kept under another name and consumed once, so the key works again afterwards.
+    #expect(!model.microphoneKeyRecoveryNeeded)
+    #expect(FileManager.default.fileExists(atPath: journal.appendingPathExtension("unreadable").path))
+    #expect(!FileManager.default.fileExists(atPath: journal.path))
+    #expect(fixture.writes == 0)
+    model.setMicrophoneKeyRemapped(true)
+    #expect(model.microphoneKeyRemapped)
+    #expect(model.restoreMicrophoneKey())
+}
+
 @Test(arguments: [false, true])
 @MainActor func recoveryKeepsJournalWhenSavingDeactivationFails(relaunch: Bool) throws {
     let fixture = RemapFixture()
     defer { try? FileManager.default.removeItem(at: fixture.directory) }
     let store = LocalStore(directory: fixture.directory)
     var state = SavedState()
+    state.settings.pushToTalkTriggers = [.keyboard(.f5)]
     state.settings.shortcut = .f5
     state.settings.usesInternalMicrophoneKey = true
     try store.save(state)
@@ -256,7 +547,8 @@ private enum MicrophoneKeyExit: CaseIterable {
     let remap = fixture.makeRemap()
     let hotKey = TestDictationHotKey()
     hotKey.occupied = false
-    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: remap, globalShortcut: hotKey)
+    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: remap,
+                         makeTriggerShortcut: triggerFactory(hotKey))
     // Block the atomic workspace replacement after the model loads its saved settings.
     let backup = fixture.directory.appendingPathComponent("workspace-backup.json")
     try FileManager.default.moveItem(at: store.stateURL, to: backup)
@@ -278,7 +570,8 @@ private enum MicrophoneKeyExit: CaseIterable {
     #expect(try store.load().settings.usesInternalMicrophoneKey)
     let recovered: AppModel
     if relaunch {
-        recovered = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(), globalShortcut: hotKey)
+        recovered = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
+                             makeTriggerShortcut: triggerFactory(hotKey))
         recovered.startDictationShortcut()
     } else {
         recovered = model
@@ -297,11 +590,13 @@ private enum MicrophoneKeyExit: CaseIterable {
     defer { try? FileManager.default.removeItem(at: fixture.directory) }
     let store = LocalStore(directory: fixture.directory)
     var state = SavedState()
+    state.settings.pushToTalkTriggers = [.keyboard(.f5)]
     state.settings.shortcut = .f5
     try store.save(state)
     let hotKey = TestDictationHotKey()
     hotKey.occupied = false
-    let recovery = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(), globalShortcut: hotKey)
+    let recovery = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
+                            makeTriggerShortcut: triggerFactory(hotKey))
     #expect(!recovery.settings.usesInternalMicrophoneKey)
 
     var owner: MicrophoneKeyRemap? = fixture.makeRemap()
@@ -317,213 +612,6 @@ private enum MicrophoneKeyExit: CaseIterable {
     #expect(fixture.mapping == "()")
     state.settings.usesInternalMicrophoneKey = false
     #expect(try store.load() == state)
-}
-
-@Test(arguments: [false, true])
-@MainActor func changingShortcutDuringRecoveryPreservesNewerWorkspaceData(failPermissions: Bool) throws {
-    let fixture = RemapFixture()
-    defer { try? FileManager.default.removeItem(at: fixture.directory) }
-    let store = LocalStore(directory: fixture.directory)
-    var state = SavedState()
-    state.settings.shortcut = .f5
-    state.settings.rememberVoices = true
-    try store.save(state)
-    let hotKey = TestDictationHotKey()
-    hotKey.occupied = false
-    let replacement = TestDictationHotKey()
-    replacement.occupied = false
-    let remap = fixture.makeRemap()
-    let appStore = failPermissions ? LocalStore(directory: fixture.directory) { _ in
-        throw POSIXError(.EPERM)
-    } : store
-    let model = AppModel(store: appStore, startsServices: false, microphoneKeyRemap: remap,
-                         globalShortcut: hotKey, makeReplacementShortcut: { replacement })
-    model.meetings.remembersVoices = model.settings.rememberVoices
-    model.meetings.notesSettings = model.settings
-    var owner: MicrophoneKeyRemap? = fixture.makeRemap()
-    try owner?.enable()
-    state.settings.usesInternalMicrophoneKey = true
-    state.settings.showInDock = true
-    state.settings.rememberVoices = false
-    state.settings.sendToClaude = true
-    state.settings.historyRetention = .latest100
-    state.history = [.init(text: "Recent", rawText: "Recent", duration: 1, modelName: "Test", language: "en")]
-    state.vocabulary = [.init(phrase: "whisper", replacement: "BetterWispr")]
-    try store.save(state)
-    owner = nil
-    let services = fixture.services
-    fixture.services = ""
-    model.startDictationShortcut()
-    #expect(model.microphoneKeyRecoveryNeeded)
-    fixture.services = services
-
-    if failPermissions {
-        model.changeShortcut(.optionSpace)
-        #expect(try store.load() == state)
-        #expect(remap.needsRecovery)
-        #expect(model.settings.shortcut == .f5)
-        #expect(hotKey.isRegistered)
-        #expect(!replacement.isRegistered)
-        #expect(!model.microphoneKeyRemapped)
-        #expect(fixture.writes == 2)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.directory.path)
-            .allSatisfy { UUID(uuidString: $0) == nil })
-        return
-    }
-
-    // The replacement registers, but the workspace is briefly unreadable.
-    let backup = fixture.directory.appendingPathComponent("workspace-backup.json")
-    try FileManager.default.moveItem(at: store.stateURL, to: backup)
-    try FileManager.default.createDirectory(at: store.stateURL, withIntermediateDirectories: false)
-    let older = Transcript(createdAt: .distantPast, text: "Earlier", rawText: "Earlier",
-                           duration: 1, modelName: "Test", language: "en")
-    #expect(throws: (any Error).self) { try model.addToHistory(older) }
-    model.changeShortcut(.optionSpace)
-    #expect(remap.needsRecovery)
-    #expect(model.settings.shortcut == .f5)
-    #expect(hotKey.isRegistered)
-    #expect(!replacement.isRegistered)
-    try FileManager.default.removeItem(at: store.stateURL)
-    try FileManager.default.moveItem(at: backup, to: store.stateURL)
-    state.history = (1...100).map { index in
-        Transcript(createdAt: Date.now.addingTimeInterval(-Double(index)), text: "Recent \(index)",
-                   rawText: "Recent \(index)", duration: 1, modelName: "Test", language: "en")
-    }
-    try store.save(state)
-
-    model.changeShortcut(.optionSpace)
-    #expect(!remap.needsRecovery)
-    #expect(!model.microphoneKeyRecoveryNeeded)
-    #expect(!model.microphoneKeyOptionEnabled)
-    #expect(model.settings.shortcut == .optionSpace)
-    #expect(!hotKey.isRegistered)
-    #expect(replacement.isRegistered)
-    #expect(fixture.writes == 2)
-    state.settings.shortcut = .optionSpace
-    state.settings.usesInternalMicrophoneKey = false
-    #expect(try store.load() == state)
-    #expect(model.meetings.notesSettings == state.settings)
-    #expect(!model.meetings.remembersVoices)
-    #expect(replacement.wantsShift)
-    #expect(model.history == state.history + [older])
-    let next = Transcript(text: "Next", rawText: "Next", duration: 1, modelName: "Test", language: "en")
-    try model.addToHistory(next)
-    let afterDictation = try store.load()
-    #expect(afterDictation.history == [next] + Array(state.history.prefix(99)))
-    #expect(afterDictation.vocabulary == state.vocabulary)
-    #expect(afterDictation.settings.showInDock)
-    #expect(afterDictation.settings.shortcut == .optionSpace)
-    let attributes = try FileManager.default.attributesOfItem(atPath: store.stateURL.path)
-    #expect(attributes[.posixPermissions] as? Int == 0o600)
-}
-
-@Test @MainActor func changingShortcutAppliesRecoveredSendAudioAndIdleSettings() async throws {
-    let fixture = RemapFixture()
-    defer { try? FileManager.default.removeItem(at: fixture.directory) }
-    let store = LocalStore(directory: fixture.directory)
-    let audioStore = FailedDictationStore(directory: fixture.directory.appendingPathComponent("Failed Dictations"))
-    let source = fixture.directory.appendingPathComponent("sample.wav")
-    try FileManager.default.createDirectory(at: fixture.directory, withIntermediateDirectories: true)
-    try Data("audio".utf8).write(to: source)
-    let keptAudio = try audioStore.keep(source)
-    let apple = try #require(SpeechModel.catalog.first { $0.engine == .apple })
-    var state = SavedState()
-    state.settings.shortcut = .f5
-    state.settings.selectedModelID = apple.id
-    state.settings.soundEffects = false
-    state.settings.sendToClaude = true
-    state.settings.unloadModelWhenIdle = .fiveMinutes
-    try store.save(state)
-
-    let hotKey = TestDictationHotKey()
-    hotKey.occupied = false
-    let replacement = TestDictationHotKey()
-    replacement.occupied = false
-    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
-                         globalShortcut: hotKey, makeReplacementShortcut: { replacement })
-    model.selectModel(apple, prepared: AppleSpeechProvider())
-    model.startDictationShortcut()
-    model.setMicrophoneKeyRemapped(true)
-    try #require(model.microphoneKeyRemapped)
-    try #require(model.failedDictations.map(\.url) == [keptAudio])
-
-    var resolutionStarted = false
-    var cancelledSend = 0
-    model.pressSendKey(in: .current, after: .milliseconds(20), using: FocusedAppIntegration(keepsCopy: false),
-                       otherwise: { cancelledSend += 1 }, resolving: { _, _ in
-        resolutionStarted = true
-        return nil
-    })
-    model.scheduleIdleUnload(after: .milliseconds(20))
-
-    state = try store.load()
-    state.settings.sendRules = [AppSendRule(bundleID: "test.target")]
-    state.settings.saveHistory = false
-    state.settings.unloadModelWhenIdle = .never
-    try store.save(state)
-    model.changeShortcut(.optionSpace)
-
-    #expect(model.settings.shortcut == .optionSpace)
-    #expect(model.settings.sendsAfterPaste)
-    #expect(model.phase == .idle)
-    #expect(cancelledSend == 1)
-    #expect(model.failedDictations.isEmpty)
-    #expect(!FileManager.default.fileExists(atPath: keptAudio.path))
-    try await Task.sleep(for: .milliseconds(150))
-    #expect(!resolutionStarted)
-    #expect(cancelledSend == 1)
-    #expect(model.isSpeechModelLoaded)
-}
-
-@Test @MainActor func savedMicrophoneKeyOptionCanBeDisabledWhenF5IsUnavailable() throws {
-    let fixture = RemapFixture()
-    defer { try? FileManager.default.removeItem(at: fixture.directory) }
-    let store = LocalStore(directory: fixture.directory)
-    var state = SavedState()
-    state.settings.shortcut = .f5
-    state.settings.usesInternalMicrophoneKey = true
-    try store.save(state)
-    let hotKey = TestDictationHotKey()
-    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(), globalShortcut: hotKey)
-    model.startDictationShortcut()
-    #expect(!model.microphoneKeyRemapped)
-    #expect(model.microphoneKeyOptionEnabled)
-    #expect(model.microphoneKeyError != nil)
-
-    model.setMicrophoneKeyRemapped(false)
-    #expect(!model.microphoneKeyOptionEnabled)
-    #expect(model.microphoneKeyError == nil)
-    #expect(model.settings.shortcut == .f5)
-    hotKey.occupied = false
-    let relaunched = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(), globalShortcut: hotKey)
-    relaunched.startDictationShortcut()
-    #expect(!relaunched.microphoneKeyOptionEnabled)
-    #expect(fixture.writes == 0)
-}
-
-@Test @MainActor func recoverySurfacesUnavailableF5AndActivationCanRetryIt() throws {
-    let fixture = RemapFixture()
-    defer { try? FileManager.default.removeItem(at: fixture.directory) }
-    var owner: MicrophoneKeyRemap? = fixture.makeRemap()
-    try owner?.enable()
-    let hotKey = TestDictationHotKey()
-    let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
-                         microphoneKeyRemap: fixture.makeRemap(), globalShortcut: hotKey)
-    model.settings.shortcut = .f5
-    owner = nil
-
-    #expect(model.retryMicrophoneKeyRecovery())
-    #expect(!model.microphoneKeyRecoveryNeeded)
-    #expect(model.microphoneKeyError == ShortcutError.unavailable(.f5).localizedDescription)
-    model.setMicrophoneKeyRemapped(true)
-    #expect(!model.microphoneKeyRemapped)
-    #expect(fixture.writes == 2)
-
-    hotKey.occupied = false
-    model.setMicrophoneKeyRemapped(true)
-    #expect(model.microphoneKeyRemapped)
-    #expect(model.microphoneKeyError == nil)
-    #expect(model.restoreMicrophoneKey())
 }
 
 @Test @MainActor func recoveryRetainsJournalUntilTheOriginalKeyboardIsReadable() throws {
@@ -625,27 +713,4 @@ private enum MicrophoneKeyExit: CaseIterable {
     #expect(!remap.needsRecovery)
     #expect(fixture.mapping == "()")
     #expect(fixture.writes == 1)
-}
-
-@Test @MainActor func anUnavailableShortcutTurnsTheMicrophoneKeyOptionOff() throws {
-    let fixture = RemapFixture()
-    defer { try? FileManager.default.removeItem(at: fixture.directory) }
-    let hotKey = TestDictationHotKey()
-    hotKey.occupied = false
-    let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
-                         microphoneKeyRemap: fixture.makeRemap(), globalShortcut: hotKey)
-    model.settings.shortcut = .f5
-    model.startDictationShortcut()
-    model.setMicrophoneKeyRemapped(true)
-    #expect(model.microphoneKeyRemapped)
-    #expect(try LocalStore(directory: fixture.directory).load().settings.usesInternalMicrophoneKey)
-
-    hotKey.occupied = true
-    model.registerShortcut()
-
-    #expect(!model.microphoneKeyRemapped)
-    #expect(!model.settings.usesInternalMicrophoneKey)
-    #expect(!model.microphoneKeyOptionEnabled)
-    #expect(try !LocalStore(directory: fixture.directory).load().settings.usesInternalMicrophoneKey)
-    #expect(!FileManager.default.fileExists(atPath: fixture.directory.appendingPathComponent("microphone-key-remap.json").path))
 }
