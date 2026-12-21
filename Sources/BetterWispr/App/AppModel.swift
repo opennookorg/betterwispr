@@ -324,21 +324,23 @@ final class AppModel {
             storageReadable = true
         } catch {
             statusMessage = L10n.tr("Could not read your saved workspace. It has been left untouched: %@", String(error.localizedDescription))
-            // The workspace was left untouched, so the defaults stand. The
-            // switch shows off, because that file holds the user's choice.
-            settings.telemetryEnabled = false
             loadedSettings = AppSettings()
             storageReadable = false
         }
-        storageIsReadable = storageReadable
+        // The workspace holds the person's choice, so an unreadable one keeps
+        // the switch off rather than falling back to the default.
+        var effectiveSettings = loadedSettings
+        if !storageReadable { effectiveSettings.telemetryEnabled = false }
         let examplesStore = StyleExampleStore(url: store.directory.appendingPathComponent("style-examples.json"))
         if let examples = try? examplesStore.load() {
             styleExamples = examples
             styleExampleStore = examplesStore
         }
-        let reporter = TelemetryReporter(store: store, enabled: storageReadable && loadedSettings.telemetryEnabled)
+        let reporter = TelemetryReporter(store: store, enabled: storageReadable && effectiveSettings.telemetryEnabled)
         telemetry = reporter
         meetings.telemetry = reporter
+        settings = effectiveSettings
+        storageIsReadable = storageReadable
         meetingDetector.timeout = settings.meetingPromptTimeout.seconds
         if storageIsReadable, !settings.saveHistory { deleteKeptAudio() } else { pruneFailedDictations() }
         guard startsServices else {
@@ -1959,6 +1961,9 @@ final class AppModel {
     /// Reports whitelisted setting keys as enum cases only, and applies the
     /// telemetry switch at once, so turning it off stops sends and clears the queue.
     private func reportTelemetrySettings() {
+        // An unreadable workspace cannot save a choice, so the switch stays off
+        // instead of showing on while nothing could be sent.
+        if !storageIsReadable { settings.telemetryEnabled = false }
         telemetry.setEnabled(storageIsReadable && settings.telemetryEnabled)
         guard storageIsReadable else { return }
         guard let baseline = telemetryBaseline else {

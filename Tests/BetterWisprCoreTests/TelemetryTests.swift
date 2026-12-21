@@ -485,6 +485,12 @@ private func makeClient(_ store: TelemetryStore, _ transport: any TelemetryTrans
     let untouched = try Data(contentsOf: store.stateURL)
     #expect(untouched == broken)
 
+    // Turning it on cannot stick while the choice cannot be saved.
+    model.settings.telemetryEnabled = true
+    model.saveSettings()
+    #expect(!model.settings.telemetryEnabled)
+    #expect(!model.telemetry.isSwitchedOn)
+
     // Losing the file also means no baseline, so defaults are never reported as
     // edits. The next readable launch starts its diff from the saved settings.
     #expect(model.pendingTelemetryChanges.isEmpty)
