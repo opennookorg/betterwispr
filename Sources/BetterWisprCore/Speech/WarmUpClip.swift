@@ -1,11 +1,12 @@
 import AVFoundation
 import Foundation
 
-/// One second of quiet 16 kHz noise for throwaway transcriptions. Never zeros or a peak below the -60 dBFS gate FluidAudio's Cohere pipeline
-/// skips, because Whisper and Cohere Transcribe 2 both drop inaudible audio and would warm up nothing.
+/// One second of quiet 16 kHz noise for throwaway transcriptions. Never zeros or a peak under the -60 dBFS gate FluidAudio's Cohere pipeline
+/// skips: a window it measures as silent never reaches the encoder, so the warm-up would do nothing.
 public enum WarmUpClip {
     public static func url() throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appending(path: "betterwispr-warm-up.caf")
+        // A name of its own so a quiet clip cached by an earlier build is not reused for the new amplitude.
+        let url = FileManager.default.temporaryDirectory.appending(path: "betterwispr-warm-up-noise.caf")
         guard !FileManager.default.fileExists(atPath: url.path) else { return url }
         let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
         let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 16_000)!
