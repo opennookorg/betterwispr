@@ -687,7 +687,7 @@ private struct ShortcutRecorder: View {
             return stop()
         }
         modifierCandidate = nil
-        if held.isEmpty { gesture = modifiers } else { gesture.formUnion(modifiers) }
+        if modifiers.rawValue.nonzeroBitCount > held.rawValue.nonzeroBitCount { gesture = modifiers }
         if modifiers.isEmpty, gesture.rawValue.nonzeroBitCount >= 2, gesture.isDisjoint(with: .function),
            let own = DictationShortcut.modifier(for: UInt32(keyCode)), gesture.contains(own),
            let key = Self.keyNames[keyCode],

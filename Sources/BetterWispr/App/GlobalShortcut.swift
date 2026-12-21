@@ -58,7 +58,8 @@ final class GlobalShortcut {
                     MainActor.assumeIsolated { self?.chordKeyDown() }
                 }
             }
-            guard localMonitor != nil, globalMonitor != nil else {
+            guard localMonitor != nil, globalMonitor != nil,
+                  !shortcut.isPlainChord || (keyDownLocal != nil && keyDownGlobal != nil) else {
                 unregister()
                 throw ShortcutError.monitorUnavailable
             }
