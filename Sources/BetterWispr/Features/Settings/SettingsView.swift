@@ -152,6 +152,8 @@ struct SettingsView: View {
                 }
 
                 SettingsSection(L10n.tr("After you speak")) {
+                    SettingToggle(L10n.tr("Remove final period"), caption: L10n.tr("Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation."), isOn: setting(\.removeFinalPeriod))
+                    RowDivider()
                     SettingToggle(L10n.tr("Write numbers as digits"), caption: L10n.tr("“Two PRs for the ticket sixty-seven” becomes “2 PRs for the ticket 67”, in any language. Turn off to keep numbers as spoken words."), isOn: setting(\.writesNumbersAsDigits))
                     RowDivider()
                     SettingToggle(L10n.tr("Paste into the active app"), caption: L10n.tr("Needs Accessibility. Otherwise, text is copied."), isOn: setting(\.autoPaste))

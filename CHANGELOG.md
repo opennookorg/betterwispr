@@ -6,6 +6,9 @@ All notable changes to BetterWispr are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Remove final period, an optional switch in Settings > After you speak. Removes the final sentence-ending period from dictation in any language, including Russian, after cleanup and vocabulary replacements. Internal periods, ellipses, dotted abbreviations and other punctuation stay unchanged. Off by default; History keeps the original transcription.
+
 ### Fixed
 - Detect Google Meet calls whose browser window title uses a nonbreaking space in "Google Meet". Meeting detection now treats Unicode whitespace as ordinary spaces when matching window titles.
 - Offer the notetaker when a Teams call starts even if Core Audio only announces a change in general audio activity. BetterWispr checks that the app is using the microphone before offering to take notes.
