@@ -65,7 +65,7 @@ import Testing
     let abandoned = try file("betterwispr-\(UUID().uuidString).caf", age: day + 60)
     let kept = [
         try file("betterwispr-\(UUID().uuidString).caf", age: day - 60),
-        try file("betterwispr-warm-up.caf", age: day * 2),
+        try file("betterwispr-warm-up-noise.caf", age: day * 2),
         try file("betterwispr-warm-up-\(UUID().uuidString).caf", age: day * 2),
         try file("betterwispr-meeting-\(UUID().uuidString).caf", age: day * 2),
         try file("betterwispr-\(UUID().uuidString).wav", age: day * 2),
