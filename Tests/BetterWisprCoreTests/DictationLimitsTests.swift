@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import os
 import Testing
 @testable import BetterWisprCore
 
@@ -99,4 +100,36 @@ import Testing
     json["maximumRecordingDuration"] = 60
     decoded = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
     #expect(decoded.maximumRecordingDuration == .oneHour)
+}
+
+@Test func liveSampleTapStopsDeliveringOnceSampleLimitIsCrossedOrStopped() throws {
+    let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 960))
+    buffer.frameLength = 960
+    buffer.floatChannelData?[0].update(repeating: 0.25, count: 960)
+
+    let delivered = OSAllocatedUnfairLock(initialState: [[Float]]())
+    let tap = LiveSampleTap(maximumSamples: 500) { samples in
+        delivered.withLock { $0.append(samples) }
+    }
+
+    tap.receive(buffer)
+    #expect(!tap.isStopped)
+    tap.receive(buffer)
+    #expect(tap.isStopped)
+    tap.receive(buffer)
+    tap.receive(buffer)
+
+    let chunks = delivered.withLock { $0 }
+    #expect(chunks.count == 2)
+    #expect(chunks.reduce(0) { $0 + $1.count } > 500)
+
+    let manualDelivered = OSAllocatedUnfairLock(initialState: 0)
+    let manualTap = LiveSampleTap(maximumSamples: 10_000) { samples in
+        manualDelivered.withLock { $0 += samples.count }
+    }
+    manualTap.stop()
+    #expect(manualTap.isStopped)
+    manualTap.receive(buffer)
+    #expect(manualDelivered.withLock { $0 } == 0)
 }

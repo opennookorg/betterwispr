@@ -52,7 +52,8 @@ public final class LiveTranscriber {
 
     public nonisolated static let sampleRate = 16_000
     /// The preview stops following after ten minutes to bound memory; the dictation itself keeps recording.
-    static let maximumSamples = 605 * sampleRate
+    /// Public because `AudioRecorder.start` caps its live tap at the same count from nonisolated code.
+    public nonisolated static let maximumSamples = 605 * sampleRate
     nonisolated static let minimumSamples = ASRConstants.minimumRequiredSamples(forSampleRate: sampleRate)
     private static let padding = [Float](repeating: 0, count: sampleRate)
     static let minimumSegmentSamples = 4 * sampleRate
@@ -63,6 +64,10 @@ public final class LiveTranscriber {
     public var onUpdate: (@MainActor (LiveTranscript) -> Void)?
     /// Called with each piece's text once it has been recognized, in order.
     public var onSegment: (@MainActor (String) -> Void)?
+    /// Called once when received audio crosses `maximumSamples`, so callers can stop converting live tap buffers.
+    public var onSampleLimit: (@MainActor () -> Void)?
+    /// Whether live sample buffering has exceeded the preview cap and stopped accepting new audio.
+    public var hasReachedMaximumSamples: Bool { receivedSamples > maximumSamples }
     /// Final text for the recording up to `segmentedSamples`, one entry per piece.
     public private(set) var segments: [String] = []
     /// How many 16 kHz samples from the start of the recording `segments` cover; always a cut between words.
@@ -74,14 +79,21 @@ public final class LiveTranscriber {
     private var segmentedWords = 0
     private var segmenting = false
     private var segmentsFailed = false
+    private var notifiedSampleLimit = false
     private let interval: Duration
+    private let maximumSamples: Int
     private var samples: [Float] = []
     private var passedCount = 0
     private var engine = WordAgreementEngine()
     private var loop: Task<Void, Never>?
 
-    public init(interval: Duration = .seconds(1)) {
+    public convenience init(interval: Duration = .seconds(1)) {
+        self.init(interval: interval, maximumSamples: Self.maximumSamples)
+    }
+
+    init(interval: Duration = .seconds(1), maximumSamples: Int) {
         self.interval = interval
+        self.maximumSamples = maximumSamples
     }
 
     /// Keeps samples from recording start so the first pass covers speech before the recognizer was ready.
@@ -93,7 +105,14 @@ public final class LiveTranscriber {
     public func append(_ chunk: [Float]) {
         guard state == .buffering || state == .running else { return }
         receivedSamples += chunk.count
-        samples += chunk.prefix(Self.maximumSamples - samples.count)
+        guard !notifiedSampleLimit else { return }
+        if samples.count < maximumSamples {
+            samples += chunk.prefix(maximumSamples - samples.count)
+        }
+        if receivedSamples > maximumSamples {
+            notifiedSampleLimit = true
+            onSampleLimit?()
+        }
     }
 
     public func start(pass: @escaping Pass, segment: Segment? = nil) {
@@ -106,6 +125,10 @@ public final class LiveTranscriber {
                 await self.runPass(pass)
                 if let segment { await self.recognizeConfirmedPiece(segment) }
                 guard self.state == .running else { return }
+                if self.hasReachedMaximumSamples && !self.hasPendingPass {
+                    self.samples.removeAll(keepingCapacity: false)
+                    return
+                }
             }
         }
     }
@@ -118,11 +141,12 @@ public final class LiveTranscriber {
         if !segmenting { loop?.cancel() }
         await loop?.value
         loop = nil
+        samples.removeAll(keepingCapacity: false)
         state = .stopped
     }
 
     /// Whether stopping can recognize only the audio after `segments`: there are pieces and the buffer holds the whole recording.
-    public var hasPieces: Bool { !segments.isEmpty && receivedSamples <= Self.maximumSamples }
+    public var hasPieces: Bool { !segments.isEmpty && receivedSamples <= maximumSamples }
 
     /// The preview's first word after `segmentedSamples`, which the recognized rest of the recording must start with.
     public var wordAfterPieces: String? {
@@ -133,7 +157,13 @@ public final class LiveTranscriber {
     public func cancel() {
         loop?.cancel()
         loop = nil
+        samples.removeAll(keepingCapacity: false)
         state = .stopped
+    }
+
+    private var hasPendingPass: Bool {
+        let seek = min(samples.count, Int(engine.seekTime * Double(Self.sampleRate)))
+        return samples.count - seek >= Self.minimumSamples && samples.count - passedCount >= Self.minimumSamples
     }
 
     private func runPass(_ pass: Pass) async {
