@@ -219,7 +219,7 @@
 "Choose a %@ model in Models." = "Choisissez un modèle %@ dans Modèles.";
 "Choose a model" = "Choisir un modèle";
 "Choose a notes connection in Models." = "Choisissez une connexion de notes dans Modèles.";
-"Choose a speech model. Downloaded models run offline." = "Choisissez un modèle de reconnaissance vocale. Les modèles téléchargés fonctionnent hors ligne.";
+"Choose a speech model. Downloaded models run offline." = "Choisissez un modèle vocal. Les modèles téléchargés fonctionnent hors ligne.";
 "Choose a supported language or Auto before transcription." = "Choisissez une langue prise en charge ou Auto avant la transcription.";
 "Choose your shortcuts for starting dictation." = "Choisissez vos raccourcis pour lancer la dictée.";
 "Choosing Use sends dictation and meeting audio to that endpoint. Provider charges and retention policies apply. API keys are kept in macOS Keychain; vocabulary replacements stay on your Mac. Open-source models need a server with a compatible transcription API." = "Choisir Utiliser envoie l’audio des dictées et des réunions à ce point d’accès. Les frais et règles de conservation du fournisseur s’appliquent. Les clés API sont conservées dans le Trousseau macOS ; les remplacements du vocabulaire restent sur votre Mac. Les modèles open source nécessitent un serveur doté d’une API de transcription compatible.";
@@ -387,7 +387,7 @@
 "Downloading %@…" = "Téléchargement de %@…";
 "Downloading audio…" = "Téléchargement de l’audio…";
 "Downloading… %@%%" = "Téléchargement… %@ %%";
-"Downloads when the speech model is ready." = "Téléchargement prévu quand le modèle de reconnaissance vocale sera prêt.";
+"Downloads when the speech model is ready." = "Téléchargement prévu quand le modèle vocal sera prêt.";
 "Drop an audio or video file" = "Déposer un fichier audio ou vidéo";
 "Edit mode" = "Modifier le mode";
 "Edit speech connection" = "Modifier la connexion de reconnaissance vocale";
@@ -440,7 +440,7 @@
 "Generated with %@" = "Généré avec %@";
 "German" = "Allemand";
 "Get Model" = "Obtenir un modèle";
-"Get the speech model" = "Obtenir le modèle de reconnaissance vocale";
+"Get the speech model" = "Obtenir le modèle vocal";
 "Getting ready…" = "Préparation…";
 "GitHub didn’t return yt-dlp (HTTP %@). Try again later." = "GitHub n’a pas renvoyé yt-dlp (HTTP %@). Réessayez plus tard.";
 "Good afternoon" = "Bon après-midi";
@@ -533,7 +533,7 @@
 "Listening…" = "À l’écoute…";
 "Lists apps that are open or that you dictated into recently." = "Liste les apps ouvertes ou dans lesquelles vous avez dicté récemment.";
 "Live preview" = "Aperçu en direct";
-"Loading the speech model…" = "Chargement du modèle de reconnaissance vocale…";
+"Loading the speech model…" = "Chargement du modèle vocal…";
 "Looks for a new release on GitHub once a day." = "Recherche une nouvelle version sur GitHub une fois par jour.";
 "Lower filters help quiet voices but let more background noise through." = "Un filtre plus faible capte mieux les voix discrètes, mais laisse passer davantage de bruit de fond.";
 "Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on; during a call it pauses or mutes them the way those settings did. Nothing is lowered during a meeting recording. On in a new workspace, and off in one saved before Music mode existed, so an upgrade keeps the music setting you had. On macOS 14.2 and later it lowers every app, and macOS asks to use system audio the first time it runs; before that, only Music and Spotify are lowered." = "Baisse le son des autres apps, comme YouTube Music, Spotify et Musique, pendant que vous parlez, puis le remonte. Remplace la mise en pause de la musique et la coupure des autres apps lorsqu’il est activé ; pendant un appel, il les met en pause ou les coupe comme ces réglages le faisaient. Rien n’est baissé pendant un enregistrement de réunion. Activé dans un nouvel espace de travail et désactivé dans un espace enregistré avant le mode musique, afin qu’une mise à jour conserve le réglage du mode musique choisi. À partir de macOS 14.2, il baisse toutes les apps et macOS demande l’autorisation d’utiliser l’audio système la première fois ; avant cela, seuls Music et Spotify sont baissés.";
