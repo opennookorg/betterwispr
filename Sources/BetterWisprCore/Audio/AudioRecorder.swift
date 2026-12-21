@@ -43,7 +43,7 @@ public enum AudioRecordingError: LocalizedError {
 public final class AudioRecorder {
     public var onLevel: (@MainActor @Sendable (VoiceLevels) -> Void)?
     public var onError: (@MainActor (any Error) -> Void)?
-    /// Called once when the file reaches its configured frame limit (`maximumDuration`), until the recording stops.
+    /// Called once per session when the file reaches its configured frame limit (`maximumDuration`).
     public var onFrameLimit: (@MainActor () -> Void)?
     /// How long the running recording may last at its file's sample rate.
     public var maximumDuration: TimeInterval? { writer.map { Double($0.frameLimit) / $0.sampleRate } }
