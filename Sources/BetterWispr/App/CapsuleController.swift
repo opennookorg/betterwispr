@@ -269,6 +269,11 @@ final class CapsuleController {
         glide?.cancel()
         glide = nil
         fadeGeneration += 1
+        // A superseded fade may be mid-way to alpha 0; this move owns the panel now, so bring it back.
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            panel.animator().alphaValue = 1
+        }
         guard animated, panel.frame.origin != origin, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             panel.alphaValue = 1
             panel.setFrameOrigin(origin)
