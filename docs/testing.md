@@ -424,8 +424,8 @@ the event sequence but not real delivery, so these need a live run.
   Settings > Dictation > Shortcuts: the first stops and only the second captures.
 - [ ] Settings > Output > Send keys > Add App… doesn't list Terminal or iTerm2 while they are
   open. Send to Claude still sends to Claude Code in them.
-- [ ] Change the dictation shortcut to a rule's key: the row says it clashes, and a
-  dictation into that app is pasted, not sent.
+- [ ] Add a rule's key as a dictation trigger in the Shortcuts dialog: the row says
+  it clashes, and a dictation into that app is pasted, not sent.
 - [ ] Dictate into that app. The text is pasted and the recorded key arrives, with
   no stray modifier: a bare Return must not land as ⇧Return or ⌥Return, including
   when the shortcut's Option is still held after the paste.
@@ -1544,8 +1544,8 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   offers Undo for five seconds when speech was captured, then removes the
   session's temporary audio. Escape still cancels shortcut capture
   in Settings without changing the saved shortcut.
-- [ ] With TextEdit focused, speak and press Escape during toggle-mode recording,
-  during transcription, and while still holding ⌥ Space in hold mode. Each shows
+- [ ] With TextEdit focused, speak and press Escape during a hands-free recording,
+  during transcription, and while still holding ⌥ Space in push to talk. Each shows
   "Transcript cancelled" with Undo and pastes nothing. Once the capsule is idle,
   Escape reaches TextEdit again. Escape never stops a running notetaker. With a
   ⌘ ⌥ dictation shortcut, ⌘ ⌥ Escape still opens Force Quit while dictating.
@@ -1555,7 +1555,38 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
 - [ ] On macOS 26 or later with Reduce Transparency off, dictate over a plain white
   window. The capsule stays dark and its white text and icons stay readable. Repeat
   with Reduce Transparency on, where the capsule is an opaque dark fill.
-- [ ] Hold mode: Settings > Dictation > Shortcuts names it "Hold or tap" and its caption
+- [ ] Push to talk: Settings > Shortcut shows "Dictation shortcuts" and its
+  caption, and Configure… opens the Shortcuts dialog with ⌥ Space under Push to
+  talk. Hold ⌥ Space, speak, release. The 96 × 28 point capsule shows only the
+  wider waveform, with no cancel or finish buttons. Text is inserted once. Tap
+  ⌥ Space briefly, both before and after the bars move; no hands-free pill
+  appears, it shows "Keep holding ⌥ Space." and pastes nothing.
+- [ ] Hands-free: double-tap fn with the capsule idle. The 108 × 28 point pill
+  appears with separate × and ✓ controls and stays after the key is released.
+  Double-tap fn again and it finishes. Holding fn for longer than a tap while fn
+  is not a push-to-talk trigger does nothing. Repeat the double-tap inside
+  another app so the fix does not depend on the capsule having focus.
+- [ ] Function-key interception, with fn not listed as a push-to-talk trigger:
+  a single 🌐 press no longer opens the emoji picker or starts macOS dictation,
+  fn ⌫ deletes, fn ← and fn → move, and an F-key still performs its system
+  action. With fn listed under Push to talk, holding fn dictates and fn ⌫
+  passes through: the dictation ends on the fn release and nothing is left
+  recording. A chord made after the microphone opened ends that dictation the
+  way letting go of a push-to-talk key does, so a chord with nothing said shows
+  "No speech heard."; a quick chord before the microphone opens shows nothing.
+  This holds while BetterWispr's key tap is running. With Press 🌐 key to set to
+  Do Nothing, or Input Monitoring denied, fn is heard by a modifier listener
+  instead, and the same chord ends the same way: a quick fn ⌫ does not hand the
+  session to hands-free listening, and fn with a second modifier such as ⌘
+  ends it too.
+- [ ] A second trigger in the same group: add a side mouse button or F-key to
+  Push to talk, hold it, and tap the other push-to-talk trigger while holding
+  it. The dictation keeps recording until the trigger that started it is
+  released.
+- [ ] Modifier-only trigger: add Right ⌥ to Push to talk with Accessibility
+  granted. Hold Right ⌥, speak, release; text is inserted once. Without
+  Accessibility the dialog offers the grant.
+- [ ] Hold mode: Settings > Shortcut names it "Hold or tap" and its caption
   explains both. Hold ⌥ Space, speak, release. The 96 × 28 point capsule
   shows only the wider waveform, with no cancel or finish buttons. Text is
   inserted once. Tap ⌥ Space briefly; recording stays active hands-free and
@@ -1588,7 +1619,17 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   it hides and a toast points to Floating recording capsule in Settings; Undo
   brings it back. Turning that setting off hides it too.
   Dictating while it is hidden still shows the capsule.
-- [ ] Toggle mode: press ⌥ Space once and speak. The 108 × 28 point capsule has
+- [ ] Upgrading a Hold or tap workspace: with a workspace saved before this
+  change whose shortcut was Option Space and whose mode was Hold or tap, launch
+  the build. Settings > Shortcut lists ⌥ Space under Push to talk, holding it
+  dictates and releasing finishes, and tapping it briefly still hands over to
+  hands-free listening with the pill and its × and ✓ controls, which pressing it
+  again finishes. Adding a new trigger offers no way to choose that tap, and
+  removing ⌥ Space takes the tap with it.
+- [ ] A hands-free trigger: in the Shortcuts dialog move ⌥ Space from Push to
+  talk to Hands-free mode, removing it from the first group before adding it to
+  the second, because the dialog refuses a trigger both groups share. Press ⌥
+  Space once and speak. The 108 × 28 point capsule has
   nine waveform bars, a gray × button and a white ✓ button. The circles are
   18 points across with 24-point hit areas. Clicking ✓
   finishes, as does pressing ⌥ Space again; clicking the waveform does nothing.
@@ -1695,28 +1736,32 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   one rounded glass card, with a warning/title row, message below and a dismiss
   button. Accessibility errors keep the Allow action; errors during a meeting
   retain Stop notetaker. Check reduced motion, reduced transparency and increased contrast.
-- [ ] In Settings, click the keyboard shortcut and press a new combination such as
-  ⌃⌥D. ⌥ Space no longer starts dictation; the new shortcut works in hold and
-  toggle mode and is still set after relaunch. While recording a shortcut, Esc
-  cancels and keeps the old one. Held modifiers show on the button as you press
-  them. A letter alone or with only ⇧, or multiple modifiers released without
-  a key are refused with feedback. An F-key alone such as F5 is accepted.
-  A shortcut another app holds shows a toast and the old one keeps
-  working. Reset restores ⌥ Space.
-- [ ] In Settings, press and release left Option alone. With Accessibility enabled,
-  it saves as Left Option, works in hold and toggle mode inside BetterWispr and
-  TextEdit, and survives relaunch. Repeat for right Option, Control, Shift and
-  Command, and for Fn (🌐), which saves as Fn. Fn with ⌘ or another modifier, and
-  arrow or F-key presses while holding Fn, must not start dictation. The
-  opposite-side key alone must not trigger dictation. Releasing the
-  chosen key must finish hold mode even if another modifier is down. Recording
-  ⌥ Space must still save the combination, not Option alone. Cancelling capture,
-  leaving Settings and resetting must remove the temporary listeners.
-- [ ] With Accessibility denied, selecting a modifier-only shortcut explains the
-  required permission and keeps the previous shortcut. Revoke permission with a
-  saved modifier shortcut, relaunch, then grant it again and return to BetterWispr;
-  the saved shortcut resumes working. Ordinary combinations remain available.
-- [ ] On a fresh install, open Settings > Dictation > Shortcuts and confirm the Cancel
+- [ ] In the Shortcuts dialog, remove ⌥ Space from Push to talk and add ⌃⌥D
+  there instead. ⌥ Space no longer starts dictation; ⌃⌥D holds dictation and is
+  still set after relaunch. Repeat for a two-modifier chord such as ⌘ ⇧, which
+  also dictates only while both keys are held. While recording a shortcut, Esc
+  cancels and keeps the old one. Held modifiers show as you press them. A letter
+  alone or with only ⇧ is refused with a beep. An F-key alone such as F5 is
+  accepted. A trigger another app already holds is saved, and the status bar in
+  the dashboard warns that dictation has no shortcut until another is chosen,
+  while the rest of the triggers keep working; the dialog itself says nothing.
+  Reset to default restores ⌥ Space.
+- [ ] In the Shortcuts dialog, add left Option alone under Push to talk. With
+  Accessibility enabled, it saves as Left Option, holds dictation inside
+  BetterWispr and TextEdit, and survives relaunch. Repeat for right Option,
+  Control, Shift and Command, and for Fn (🌐), which saves as Fn. Fn with ⌘ or
+  another modifier, and arrow or F-key presses while holding Fn, must not start
+  dictation. The opposite-side key alone must not trigger dictation. Releasing
+  the chosen key must finish the dictation even if another modifier is down.
+  Recording ⌥ Space must still save the combination, not Option alone.
+  Cancelling capture, closing the dialog and Reset must remove the temporary
+  listeners.
+- [ ] With Accessibility denied, adding a modifier-only trigger saves it and the
+  dialog explains the missing permission with an Allow… button, while the
+  trigger does nothing until it is granted. Revoke permission with a saved
+  modifier trigger, relaunch, then grant it again and return to BetterWispr; it
+  resumes working. Ordinary combinations remain available.
+- [ ] On a fresh install, open Settings > Shortcut and confirm the Cancel
   shortcut is empty and its caption says Escape still cancels. Record ⌃⌥K. With
   no dictation running, confirm ⌃⌥K still reaches other apps. Start a dictation
   into another app, press ⌃⌥K, and confirm the capsule shows Cancelled, no text
@@ -2567,9 +2612,13 @@ Checked against the built bundle on a 1512 x 982 display:
 
 ## Dictation translation
 
-- [ ] In Settings > Shortcut, choose F5 and enable the internal microphone key.
-  With standard function keys off, press the microphone key without Fn from
-  TextEdit. Test toggle and hold modes, and verify automatic paste. Turn the
+- [ ] In the Shortcuts dialog, add F5 under Push to talk and turn on Use the
+  internal keyboard's microphone key, which appears with an F5 rule in either
+  list. With standard function keys off, press the microphone key without Fn
+  from TextEdit: holding it dictates and releasing it finishes. Verify automatic
+  paste. Move F5 to Hands-free and repeat: the option stays on and the same
+  press now toggles. Moving F5 out of both lists, or resetting the dialog, turns
+  the option off and restores the key. Turn the
   option off and verify that the same key opens Apple Dictation when configured
   to do so. Repeat with an unrelated keyboard remapping, then with a conflicting
   mapping. Check that the unrelated rule survives and the conflict is refused.

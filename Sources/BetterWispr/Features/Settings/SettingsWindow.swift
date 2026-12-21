@@ -85,7 +85,7 @@ private struct SettingsPage: View {
                 ScrollViewReader { proxy in
                     Group {
                         if tab == .about {
-                            AboutView(updater: model.updater, shortcut: model.settings.shortcut)
+                            AboutView(updater: model.updater, shortcut: model.settings.primaryShortcut)
                         } else {
                             SettingsView(model: model, tab: tab)
                         }
@@ -236,12 +236,11 @@ struct SettingsEntry: Identifiable {
             SettingsEntry(id: "showInDock", tab: .general, section: startup, title: L10n.tr("Show in Dock"), detail: L10n.tr("When off, use the menu bar to open BetterWispr. Your dictation shortcut still works.")),
             SettingsEntry(id: "unloadModel", tab: .general, section: performance, title: L10n.tr("Unload speech model when idle"), detail: L10n.tr("Frees memory between dictations. The next dictation loads the model again, so it can take a moment longer to finish.")),
 
-            SettingsEntry(id: "shortcutDictation", tab: .dictation, section: shortcuts, title: L10n.tr("Keyboard shortcut"), detail: L10n.tr("Starts dictation from any app.")),
+            SettingsEntry(id: "shortcutDictation", tab: .dictation, section: shortcuts, title: L10n.tr("Dictation shortcuts"),
+                          detail: [L10n.tr("Starts dictation from any app."), L10n.tr("Push to talk"), L10n.tr("Hands-free mode"), L10n.tr("Double-tap fn"), L10n.tr("Use the internal keyboard’s microphone key"), L10n.tr("Configure…")].joined(separator: " ")),
             SettingsEntry(id: "shortcutCancel", tab: .dictation, section: shortcuts, title: L10n.tr("Cancel shortcut"), detail: L10n.tr("Also cancels a dictation from any app. Esc always does.")),
             SettingsEntry(id: "shortcutSelectedText", tab: .dictation, section: shortcuts, title: L10n.tr("Clean up selected text"), detail: L10n.tr("Edits the text you select in any app with your cleanup provider from Style. English only.")),
             SettingsEntry(id: "shortcutFormat", tab: .dictation, section: shortcuts, title: L10n.tr("Dictate and format"), detail: L10n.tr("Dictates, then shapes the text for the app you’re in, such as an email or a chat message, with your cleanup provider from Style. English only.")),
-            SettingsEntry(id: "behavior", tab: .dictation, section: shortcuts, title: L10n.tr("Behavior"),
-                          detail: [L10n.tr("Hold or tap"), L10n.tr("Hold only"), L10n.tr("Press to toggle")].joined(separator: " ")),
             SettingsEntry(id: "microphone", tab: .dictation, section: microphone, title: L10n.tr("Input device"), detail: L10n.tr("Follows your Sound settings.") + L10n.tr(" Bluetooth headphones drop to call quality while recording.")),
             SettingsEntry(id: "inputSensitivity", tab: .dictation, section: microphone, title: L10n.tr("Input sensitivity"), detail: L10n.tr("Lower filters help quiet voices but let more background noise through.")),
             SettingsEntry(id: "language", tab: .dictation, section: language, title: L10n.tr("Spoken language"), detail: L10n.tr("A fixed language gives more consistent results.")),

@@ -72,10 +72,11 @@ struct HomeView: View {
                         .font(.headline)
                     if model.settings.saveHistory {
                         ShortcutSentence(
-                            format: model.settings.dictationMode != .toggle
+                            format: model.settings.primaryShortcutIsHeld
                                 ? L10n.tr("Hold %@ in any app and your words will show up here.")
                                 : L10n.tr("Press %@ in any app and your words will show up here."),
-                            shortcut: model.settings.shortcut)
+                            label: model.settings.primaryTriggerName,
+                            spoken: model.settings.primaryTriggerSpokenName)
                         .foregroundStyle(.secondary)
                     } else {
                         Text(L10n.tr("Turn on Save dictation history to find and reuse what you said."))
@@ -164,10 +165,10 @@ private struct DictationPanel: View {
                 Text(greeting)
             } else {
                 ShortcutSentence(
-                    format: model.settings.dictationMode != .toggle
+                    format: model.settings.primaryShortcutIsHeld
                         ? L10n.tr("Hold %@ to dictate anywhere")
                         : L10n.tr("Press %@ to dictate anywhere"),
-                    shortcut: model.settings.shortcut, spacing: 6)
+                    label: model.settings.primaryTriggerName, spoken: model.settings.primaryTriggerSpokenName, spacing: 6)
             }
         }
     }
@@ -217,8 +218,7 @@ private struct DictationPanel: View {
                 + Text(verbatim: " · ")
                 + Text(location.isOnDevice ? L10n.tr("Runs on this Mac") : location.disclosure))
                 .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+                .fixedSize(horizontal: false, vertical: true)        }
     }
 
     @ViewBuilder private var actions: some View {
