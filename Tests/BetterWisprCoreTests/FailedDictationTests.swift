@@ -72,7 +72,7 @@ private final class FailingDictation {
     let store: FailedDictationStore
     var recording: DictationRecording?
 
-    init(duration: TimeInterval = 1, mediaPauser: MediaPauser = MediaPauser()) throws {
+    init(duration: TimeInterval = 1, mediaPauser: MediaPauser = MediaPauser(players: NoMediaPlayers(), otherApps: nil, ducking: nil)) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         audio = folder.appendingPathComponent("betterwispr-test.caf")
         try Data("synthetic audio".utf8).write(to: audio)
@@ -577,6 +577,7 @@ private let longDictation = DictationLimits.confirmationDuration + 60
 @Test @MainActor func theHardStopUnmutesOtherAppsBeforeTranscribing() async throws {
     let players = FakeMediaPlayers([:])
     let dictation = try FailingDictation(mediaPauser: MediaPauser(players: players, otherApps: players, callInProgress: { false }))
+    dictation.model.settings.musicModeWhileDictating = false
     dictation.model.settings.muteOtherAppsWhileDictating = true
     dictation.model.phase = .recording
     await dictation.model.mediaPauser.pending?.value
@@ -591,6 +592,7 @@ private let longDictation = DictationLimits.confirmationDuration + 60
 @Test @MainActor func otherAppsAreAudibleWhileTheQuestionCardWaits() async throws {
     let players = FakeMediaPlayers([:])
     let dictation = try FailingDictation(duration: longDictation, mediaPauser: MediaPauser(players: players, otherApps: players, callInProgress: { false }))
+    dictation.model.settings.musicModeWhileDictating = false
     dictation.model.settings.muteOtherAppsWhileDictating = true
     dictation.model.phase = .recording
     dictation.model.phase = .transcribing

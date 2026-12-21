@@ -48,6 +48,10 @@
 "%@, waiting for keys" = "%@, en attente des touches";
 "%@h so far. %@ It stops by itself at about %@h." = "%@ h écoulées. %@ L’enregistrement s’arrête automatiquement après environ %@ h.";
 "%@× typing speed" = "%@× la vitesse de saisie";
+"%ld dictations and the audio of failed ones will be deleted from this Mac. Usage totals and Insights will shrink, because they count saved dictations. This can’t be undone." = "%ld dictées et l’audio des dictées en échec seront supprimés de ce Mac. Les totaux d’utilisation et les Statistiques diminueront, car ils comptent les dictées enregistrées. C’est irréversible.";
+"%ld dictations were removed from this Mac." = "%ld dictées ont été supprimées de ce Mac.";
+"1 dictation and the audio of failed ones will be deleted from this Mac. This can’t be undone." = "1 dictée et l’audio des dictées en échec seront supprimés de ce Mac. C’est irréversible.";
+"1 dictation was removed from this Mac." = "1 dictée a été supprimée de ce Mac.";
 "1h so far. %@ It stops by itself at about %@h." = "1 heure écoulée. %@ L’enregistrement s’arrête automatiquement après environ %@ h.";
 "1 other app" = "1 autre app";
 "1.28 GB" = "1,28 Go";
@@ -210,6 +214,8 @@
 "Choosing Use sends dictation and meeting audio to that endpoint. Provider charges and retention policies apply. API keys are kept in macOS Keychain; vocabulary replacements stay on your Mac. Open-source models need a server with a compatible transcription API." = "Choisir Utiliser envoie l’audio des dictées et des réunions à ce point d’accès. Les frais et règles de conservation du fournisseur s’appliquent. Les clés API sont conservées dans le Trousseau macOS ; les remplacements du vocabulaire restent sur votre Mac. Les modèles open source nécessitent un serveur doté d’une API de transcription compatible.";
 "Chosen in Settings" = "Choisi dans les Réglages";
 "Claude Desktop and Cursor" = "Claude Desktop et Cursor";
+"Clean now" = "Nettoyer maintenant";
+"Clean now…" = "Nettoyer maintenant…";
 "Clean up selected text" = "Nettoyer le texte sélectionné";
 "Cleaned up" = "Nettoyé";
 "Cleaning up…" = "Nettoyage…";
@@ -228,7 +234,11 @@
 "Codex transcription took too long. Check your connection or try a shorter recording." = "La transcription Codex a pris trop de temps. Vérifiez votre connexion ou essayez un enregistrement plus court.";
 "Codex · Subscription" = "Codex · Abonnement";
 "Cohere Transcribe" = "Cohere Transcribe";
+"Cohere Transcribe 2" = "Cohere Transcribe 2";
+"Cohere Transcribe 2 Nano" = "Cohere Transcribe 2 Nano";
+"Cohere's large model for 14 languages, with punctuation. It detects the spoken language, uses about 4 GB of memory while loaded and is slower than Nano." = "Grand modèle de Cohere pour 14 langues, avec ponctuation. Il détecte la langue parlée, utilise environ 4 Go de mémoire une fois chargé et est plus lent que Nano.";
 "Cohere's model for 14 languages, with punctuation. It can't detect the language, so choose the spoken language in Settings." = "Modèle de Cohere pour 14 langues, avec ponctuation. Il ne détecte pas la langue : choisissez la langue parlée dans les Réglages.";
+"Cohere's small model for 14 languages, with punctuation. It detects the spoken language." = "Petit modèle de Cohere pour 14 langues, avec ponctuation. Il détecte la langue parlée.";
 "Combine the full transcript and your current thoughts using %@" = "Combiner la transcription complète et vos notes actuelles avec %@";
 "Command" = "Commande";
 "Configure and test notes models…" = "Configurer et tester les modèles de notes…";
@@ -263,6 +273,7 @@
 "Couldn’t access the API key in macOS Keychain (%@). Unlock your login keychain and try again." = "Impossible d’accéder à la clé API dans le Trousseau macOS (%@). Déverrouillez votre trousseau de session et réessayez.";
 "Couldn’t change history retention" = "Impossible de modifier la durée de conservation de l’historique";
 "Couldn’t clean up" = "Impossible de nettoyer";
+"Couldn’t clean up history" = "Impossible de nettoyer l’historique";
 "Couldn’t complete action" = "Impossible de terminer l’action";
 "Couldn’t continue recording." = "Impossible de poursuivre l’enregistrement.";
 "Couldn’t copy" = "Impossible de copier";
@@ -279,6 +290,7 @@
 "Couldn’t install yt-dlp. %@" = "Impossible d’installer yt-dlp. %@";
 "Couldn’t list %@ models. Update the CLI and sign in with %@, then refresh. You can also enter an exact model ID." = "Impossible d’afficher les modèles %@. Mettez l’outil en ligne de commande à jour et connectez-vous avec %@, puis actualisez. Vous pouvez aussi saisir un identifiant de modèle exact.";
 "Couldn’t listen for the modifier key. Try choosing the shortcut again." = "Impossible de détecter la touche de modification. Choisissez à nouveau le raccourci.";
+"Couldn’t lower other apps" = "Impossible de baisser le son des autres apps";
 "Couldn’t mute other apps" = "Impossible de couper le son des autres apps";
 "Couldn’t remove %@: %@" = "Impossible de supprimer %@ : %@";
 "Couldn’t restore the original" = "Impossible de rétablir l’original";
@@ -301,7 +313,9 @@
 "Decisions" = "Décisions";
 "Delete" = "Supprimer";
 "Delete Mode" = "Supprimer le mode";
+"Delete all dictations?" = "Supprimer toutes les dictées ?";
 "Delete dictation" = "Supprimer la dictée";
+"Delete every saved dictation right away" = "Supprimer immédiatement toutes les dictées enregistrées";
 "Delete meeting…" = "Supprimer la réunion…";
 "Delete older dictations?" = "Supprimer les anciennes dictées ?";
 "Delete recording" = "Supprimer l’enregistrement";
@@ -419,6 +433,7 @@
 "Hide capsule while dictating" = "Masquer la capsule pendant la dictée";
 "Hindi" = "Hindi";
 "History" = "Historique";
+"History cleaned" = "Historique nettoyé";
 "History could not be saved: %@" = "Impossible d’enregistrer l’historique : %@";
 "History exported." = "Historique exporté.";
 "History is off" = "Historique désactivé";
@@ -496,6 +511,7 @@
 "Loading the speech model…" = "Chargement du modèle de reconnaissance vocale…";
 "Looks for a new release on GitHub once a day." = "Recherche une nouvelle version sur GitHub une fois par jour.";
 "Lower filters help quiet voices but let more background noise through." = "Un filtre plus faible capte mieux les voix discrètes, mais laisse passer davantage de bruit de fond.";
+"Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on; during a call it pauses or mutes them the way those settings did. Nothing is lowered during a meeting recording. On in a new workspace, and off in one saved before Music mode existed, so an upgrade keeps the music setting you had. On macOS 14.2 and later it lowers every app, and macOS asks to use system audio the first time it runs; before that, only Music and Spotify are lowered." = "Baisse le son des autres apps, comme YouTube Music, Spotify et Musique, pendant que vous parlez, puis le remonte. Remplace la mise en pause de la musique et la coupure des autres apps lorsqu’il est activé ; pendant un appel, il les met en pause ou les coupe comme ces réglages le faisaient. Rien n’est baissé pendant un enregistrement de réunion. Activé dans un nouvel espace de travail et désactivé dans un espace enregistré avant le mode musique, afin qu’une mise à jour conserve le réglage du mode musique choisi. À partir de macOS 14.2, il baisse toutes les apps et macOS demande l’autorisation d’utiliser l’audio système la première fois ; avant cela, seuls Music et Spotify sont baissés.";
 "MP3, M4A, AAC, WAV, AIFF, CAF, FLAC, MP4, MOV or M4V" = "MP3, M4A, AAC, WAV, AIFF, CAF, FLAC, MP4, MOV ou M4V";
 "Mail, Outlook, Superhuman, Spark, Mimestream, Airmail and Thunderbird." = "Mail, Outlook, Superhuman, Spark, Mimestream, Airmail et Thunderbird.";
 "Manage models…" = "Gérer les modèles…";
@@ -528,6 +544,7 @@
 "Mostly late at night" = "Surtout tard dans la nuit";
 "Mostly mornings" = "Surtout le matin";
 "Move closer to your microphone and try again." = "Rapprochez-vous du microphone et réessayez.";
+"Music mode" = "Mode musique";
 "Mute other apps while dictating" = "Couper le son des autres apps pendant la dictée";
 "My notes model" = "Mon modèle de notes";
 "My thoughts" = "Mes notes";
@@ -745,6 +762,7 @@
 "Setup" = "Configuration";
 "Share Insights" = "Partager les statistiques";
 "Share meetings with AI apps" = "Partager les réunions avec les apps d’IA";
+"How loud other apps’ audio stays while you speak." = "Volume des autres apps pendant que vous parlez.";
 "Shift" = "Maj";
 "Shortcut" = "Raccourci";
 "Shorter text is left as is." = "Les textes plus courts sont conservés tels quels.";
@@ -831,6 +849,8 @@
 "That phrase is already in your vocabulary." = "Cette expression figure déjà dans votre vocabulaire.";
 "The API key contains spaces or unsupported characters. Paste only the key." = "La clé API contient des espaces ou des caractères non pris en charge. Collez uniquement la clé.";
 "The app or selection changed. Paste the cleaned text with ⌘V." = "L’app ou la sélection a changé. Collez le texte nettoyé avec ⌘V.";
+"The audio of failed dictations was removed from this Mac." = "L’audio des dictées en échec a été supprimé de ce Mac.";
+"The audio of failed dictations will be deleted from this Mac. This can’t be undone." = "L’audio des dictées en échec sera supprimé de ce Mac. C’est irréversible.";
 "The built-in model couldn’t prepare its reply format." = "Le modèle intégré n’a pas pu préparer son format de réponse.";
 "The built-in model couldn’t start on this Mac." = "Le modèle intégré n’a pas pu démarrer sur ce Mac.";
 "The built-in model isn’t downloaded. Download it in Models." = "Le modèle intégré n’est pas téléchargé. Téléchargez-le dans Modèles.";
@@ -843,6 +863,8 @@
 "The endpoint did not return a supported transcription response. Check its API format and model." = "Le point d’accès n’a pas renvoyé de réponse de transcription prise en charge. Vérifiez son format d’API et son modèle.";
 "The endpoint redirected the request. Enter its final URL in Models; audio and keys are never forwarded to redirects." = "Le point d’accès a redirigé la requête. Saisissez son URL finale dans Modèles ; l’audio et les clés ne sont jamais transmis aux redirections.";
 "The existing workspace could not be read, so it will not be overwritten. Back it up in %@ and restart." = "L’espace de travail existant n’a pas pu être lu et ne sera donc pas écrasé. Sauvegardez-le dans %@, puis redémarrez.";
+"The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac and is kept in History." = "Les dix premières minutes ont été envoyées à %@ pendant l’enregistrement et ne peuvent pas être retirées. Le reste est resté sur votre Mac et est conservé dans l’Historique.";
+"The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac, and you can try it again now." = "Les dix premières minutes ont été envoyées à %@ pendant l’enregistrement et ne peuvent pas être retirées. Le reste est resté sur votre Mac, et vous pouvez réessayer maintenant.";
 "The languages of Whisper Large v3 Turbo in a compressed build that takes less disk space." = "Les langues de Whisper Large v3 Turbo dans une version compressée qui occupe moins d’espace disque.";
 "The microphone stopped delivering audio. Reconnect it or choose another input in Settings." = "Le microphone ne transmet plus d’audio. Rebranchez-le ou choisissez une autre entrée dans les Réglages.";
 "The model returned an empty answer. Try again or choose another model." = "Le modèle a renvoyé une réponse vide. Réessayez ou choisissez un autre modèle.";
@@ -913,6 +935,7 @@
 "Try another title or phrase." = "Essayez un autre titre ou une autre expression.";
 "Try it now" = "Essayez maintenant";
 "Turkish" = "Turc";
+"Music mode replaces this. Turn it off to use it instead." = "Le mode musique remplace cette option. Désactivez-le pour l’utiliser.";
 "Turn off meeting detection" = "Désactiver la détection des réunions";
 "Turn on Apple Intelligence in System Settings, or choose another notes model in Models." = "Activez Apple Intelligence dans Réglages Système ou choisissez un autre modèle de notes dans Modèles.";
 "Turn on Save dictation history to find and reuse what you said." = "Activez « Enregistrer l’historique des dictées » pour retrouver et réutiliser ce que vous avez dit.";
@@ -955,6 +978,7 @@
 "Vocabulary" = "Vocabulaire";
 "Vocabulary fixes" = "Corrections du Vocabulaire";
 "Voice commands" = "Commandes vocales";
+"Volume while dictating" = "Volume pendant la dictée";
 "Wait before sending" = "Délai avant l’envoi";
 "Wait for the bars to move, then speak and release." = "Attendez que les barres bougent, puis parlez et relâchez.";
 "Waiting for Calendar access. Choose Allow… for Calendar under Permissions." = "En attente de l’accès à Calendrier. Choisissez Autoriser… pour Calendrier dans Autorisations.";
@@ -1017,6 +1041,7 @@
 "create the system audio tap" = "créer la capture de l’audio système";
 "day" = "jour";
 "dictated" = "dictée effectuée";
+"find the output audio device" = "trouver le périphérique de sortie audio";
 "finish" = "terminer";
 "from history" = "de l’historique";
 "github.com or mail.google.com/mail" = "github.com ou mail.google.com/mail";
@@ -1029,6 +1054,8 @@
 "older than 3 months" = "de plus de 3 mois";
 "prior 30 days" = "les 30 jours précédents";
 "prior 7 days" = "les 7 jours précédents";
+"read the output audio device" = "lire le périphérique de sortie audio";
+"read the output audio format" = "lire le format audio de sortie";
 "read the system audio format" = "lire le format audio système";
 "screen context off" = "contexte à l’écran désactivé";
 "screen context on" = "contexte à l’écran activé";
@@ -1046,9 +1073,11 @@
 "~1.6 GB" = "~1,6 Go";
 "~2.2 GB" = "~2,2 Go";
 "~330 MB" = "~330 Mo";
+"~4.3 GB" = "~4,3 Go";
 "~490 MB" = "~490 Mo";
 "~560 MB" = "~560 Mo";
 "~580 MB" = "~580 Mo";
+"~585 MB" = "~585 Mo";
 "~650 MB" = "~650 Mo";
 "~720 MB" = "~720 Mo";
 "~730 MB" = "~730 Mo";
@@ -1212,3 +1241,9 @@
 "Maybe" = "Peut-être";
 "Awaiting reply" = "En attente de réponse";
 "Organizer" = "Organisateur";
+"Remove final period" = "Supprimer le point final";
+"Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation." = "Supprime le point final dans toutes les langues. Conserve les points à l’intérieur de la dictée, les points de suspension et les autres signes de ponctuation.";
+"Call audio ended. Recording will stop shortly." = "L’audio de l’appel s’est arrêté. L’enregistrement va se terminer.";
+"Keep recording" = "Continuer l’enregistrement";
+"Stop when the call ends" = "Arrêter à la fin de l’appel";
+"Stop notes started during a recognized call after the call app releases its audio. You can keep recording from the meeting note." = "Si la prise de notes a commencé pendant un appel reconnu, elle s’arrête lorsque l’application libère l’audio. Vous pouvez poursuivre l’enregistrement depuis la note.";
