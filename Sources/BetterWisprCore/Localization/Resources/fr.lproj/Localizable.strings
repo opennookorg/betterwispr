@@ -1196,9 +1196,7 @@
 "Send this transcript to %@ for translation?" = "Envoyer cette transcription à %@ pour la traduire ?";
 "You can copy the original if you decline." = "Vous pouvez copier l’original si vous refusez.";
 "Translate" = "Traduire";
-"Translation was not sent." = "Le texte n’a pas été envoyé pour traduction.";
 "Translating to %@…" = "Traduction en %@…";
-"Ollama (%@)" = "Ollama (%@)";
 "Turn off translation for this dictation" = "Couper la traduction pour cette dictée";
 "Translation language" = "Langue de traduction";
 

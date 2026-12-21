@@ -72,7 +72,9 @@ func completesOrRecoversTheWholeDictation(flow: TranslationFlowCase) async throw
     model.settings.cleanup = .none
     model.settings.soundEffects = false
     model.settings.saveHistory = true
-    model.settings.translationSelection = .ollama("test-model")
+    let connection = SpeechConnection(api: .openAICompatible)
+    model.settings.notesConnections = [connection]
+    model.settings.translationSelection = .connection(connection.id)
     let parakeet = try #require(SpeechModel.catalog.first { $0.engine == .parakeet })
     model.selectModel(parakeet, prepared: speech)
     let recording = DictationRecording(audio: RecordedAudio(url: url, duration: 2, hasSpeech: true), model: parakeet,
@@ -94,7 +96,7 @@ func completesOrRecoversTheWholeDictation(flow: TranslationFlowCase) async throw
     while !model.phase.isAsking && model.isBusy && ContinuousClock.now < deadline {
         try await Task.sleep(for: .milliseconds(10))
     }
-    #expect(model.phase == .asking(.translate(destination: L10n.tr("Ollama (%@)", "test-model"))))
+    #expect(model.phase == .asking(.translate(destination: connection.endpoint)))
     #expect(requests.isEmpty)
     if flow == .quitDuringApproval {
         model.keepDictationForQuit()
@@ -163,4 +165,94 @@ func completesOrRecoversTheWholeDictation(flow: TranslationFlowCase) async throw
     #expect(restarted.settings.language == "fr")
     #expect(restarted.nextTranslationLanguage == nil)
     #expect(restarted.recordingTranslationLanguage == nil)
+}
+
+@MainActor
+private func translationFixture(dictated text: String, in folder: URL,
+                                translate: @escaping (String, String, AppSettings) async throws -> String,
+                                prepare: (inout AppSettings) -> Void) throws -> (recording: DictationRecording, model: AppModel) {
+    let url = folder.appendingPathComponent("test.wav")
+    let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 16_000))
+    buffer.frameLength = 16_000
+    let channel = try #require(buffer.floatChannelData?[0])
+    channel.update(repeating: 0, count: Int(buffer.frameLength))
+    do {
+        let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        try file.write(from: buffer)
+    }
+
+    let speech = TranslationFlowSpeechProvider(tail: text, whole: text)
+    let model = AppModel(store: LocalStore(directory: folder), startsServices: false, translateDictation: translate)
+    model.settings.language = "fr"
+    model.settings.autoPaste = false
+    model.settings.copyToClipboard = false
+    model.settings.cleanup = .none
+    model.settings.soundEffects = false
+    prepare(&model.settings)
+    let parakeet = try #require(SpeechModel.catalog.first { $0.engine == .parakeet })
+    model.selectModel(parakeet, prepared: speech)
+    let recording = DictationRecording(audio: RecordedAudio(url: url, duration: 1, hasSpeech: true), model: parakeet,
+                                       settings: model.settings, vocabulary: [], target: nil)
+    recording.translationLanguage = "en"
+    return (recording, model)
+}
+
+@MainActor
+private func settle(_ model: AppModel, timeout: Duration = .seconds(3)) async throws {
+    let deadline = ContinuousClock.now.advanced(by: timeout)
+    while (model.phase.isAsking || model.isBusy) && ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(10))
+    }
+}
+
+@Test @MainActor func aLocalProviderTranslatesWithoutAsking() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    var requests: [String] = []
+    let (recording, model) = try translationFixture(dictated: "Le build est prêt.", in: folder, translate: { source, target, _ in
+        requests.append("\(source) -> \(target)")
+        return "The build is ready."
+    }, prepare: { settings in
+        settings.translationSelection = .ollama("test-model")
+    })
+
+    model.transcribe(recording)
+    try await settle(model)
+
+    #expect(!model.phase.isAsking)
+    #expect(requests == ["Le build est prêt. -> en"])
+    #expect(model.partialTranscript == "The build is ready.")
+}
+
+@Test @MainActor func decliningTheRemoteProviderDeliversTheOriginal() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    var requests: [String] = []
+    let connection = SpeechConnection(api: .openAICompatible)
+    let (recording, model) = try translationFixture(dictated: "Le build est prêt.", in: folder, translate: { _, target, _ in
+        requests.append(target)
+        return "The build is ready."
+    }, prepare: { settings in
+        settings.saveHistory = true
+        settings.notesConnections = [connection]
+        settings.translationSelection = .connection(connection.id)
+    })
+
+    model.transcribe(recording)
+    let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+    while !model.phase.isAsking && model.isBusy && ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(model.phase == .asking(.translate(destination: connection.endpoint)))
+
+    model.answerQuestion(false)
+    try await settle(model)
+
+    #expect(requests.isEmpty)
+    #expect(model.partialTranscript == "Le build est prêt.")
+    #expect(model.history.map(\.text) == ["Le build est prêt."])
+    #expect(model.history.first?.translation == nil)
 }

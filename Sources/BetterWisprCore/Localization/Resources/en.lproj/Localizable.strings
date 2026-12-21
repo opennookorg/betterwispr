@@ -1196,9 +1196,7 @@
 "Send this transcript to %@ for translation?" = "Send this transcript to %@ for translation?";
 "You can copy the original if you decline." = "You can copy the original if you decline.";
 "Translate" = "Translate";
-"Translation was not sent." = "Translation was not sent.";
 "Translating to %@…" = "Translating to %@…";
-"Ollama (%@)" = "Ollama (%@)";
 "Turn off translation for this dictation" = "Turn off translation for this dictation";
 "Translation language" = "Translation language";
 

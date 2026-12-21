@@ -479,7 +479,8 @@ final class AppModel {
             try globalShortcut.register(settings.shortcut, withShift: wantsShiftShortcut(for: settings.shortcut))
             if statusMessage == shortcutWarning { statusMessage = "" }
         } catch {
-            if microphoneKeyRemapped { restoreMicrophoneKey() }
+            // The microphone key only reaches a shortcut that registered, so drop the option with it.
+            if microphoneKeyRemapped { restoreMicrophoneKey(disabling: true) }
             if retriesMicrophoneKeyShortcut { microphoneKeyError = error.localizedDescription }
             statusMessage = L10n.tr("%@ Use the menu bar or Record button to dictate, or choose another shortcut in Settings.", String(error.localizedDescription))
             shortcutWarning = statusMessage
@@ -542,7 +543,18 @@ final class AppModel {
                 try replacement.register(shortcut, withShift: wantsShiftShortcut(for: shortcut))
                 // Keep the old registration until the new shortcut has been saved.
                 // Journal removal can fail after the save. Use the saved shortcut in that case.
-                restoreMicrophoneKey(disabling: true, replacementShortcut: shortcut)
+                guard restoreMicrophoneKey(disabling: true, replacementShortcut: shortcut) else {
+                    // The saved keyboard state can't be cleared right now. Change the shortcut
+                    // anyway, so a mapping that can't be restored never blocks it.
+                    replacement.unregister()
+                    try globalShortcut.register(shortcut, withShift: wantsShiftShortcut(for: shortcut))
+                    settings.shortcut = shortcut
+                    settings.usesInternalMicrophoneKey = false
+                    if statusMessage == shortcutWarning { statusMessage = "" }
+                    microphoneKeyShortcutRetryPending = false
+                    saveSettings()
+                    return
+                }
                 guard settings.shortcut == shortcut else {
                     replacement.unregister()
                     return
@@ -691,6 +703,9 @@ final class AppModel {
             return false
         }
     }
+
+    /// The user declined sending a dictation to a remote translator.
+    private struct TranslationDeclined: Error {}
 
     private struct MicrophoneKeyPreferenceSaveError: LocalizedError {
         let message: String
@@ -1390,6 +1405,8 @@ final class AppModel {
                     do {
                         transcript = try await self.translatedTranscript(transcript, to: translationLanguage,
                                                                           settings: recording.settings, token: token)
+                    } catch is TranslationDeclined {
+                        // Declining the remote provider delivers the original dictation.
                     } catch {
                         guard self.generation == token, !Task.isCancelled else { return }
                         self.showTranslationFailure(transcript, language: translationLanguage, error: error, save: writingSettings.saveHistory)
@@ -1487,11 +1504,11 @@ final class AppModel {
         if let problem = DictationTranslator.problem(for: language, settings: translationSettings) {
             throw MeetingNotesError.unavailable(problem)
         }
+        // Only a provider that sends the text off this Mac asks first; Ollama runs on this Mac.
         let destination: String? = switch translationSettings.notesSelection {
         case .connection(let id): translationSettings.notesConnections.first { $0.id == id }?.endpoint
         case .cli(let cli): cli.name
-        case .ollama(let name): L10n.tr("Ollama (%@)", name)
-        case .apple, .builtIn: nil
+        case .apple, .builtIn, .ollama: nil
         }
         if let destination {
             let approved = await withCheckedContinuation { continuation in
@@ -1500,7 +1517,7 @@ final class AppModel {
             try Task.checkCancellation()
             guard generation == token else { throw CancellationError() }
             phase = .transcribing
-            guard approved else { throw MeetingNotesError.unavailable(L10n.tr("Translation was not sent.")) }
+            guard approved else { throw TranslationDeclined() }
         }
 
         let name = L10n.locale.localizedString(forIdentifier: language) ?? language

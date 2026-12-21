@@ -99,7 +99,21 @@ final class MicrophoneKeyRemap {
         // attempt that borrowed the lock releases it so another attempt can retry.
         defer { if restored || !alreadyOwned { unlock() } }
         guard needsRecovery else { restored = true; return false }
-        var journal = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: journalURL))
+        var journal: Journal
+        if let data = try? Data(contentsOf: journalURL), let decoded = try? JSONDecoder().decode(Journal.self, from: data) {
+            journal = decoded
+        } else {
+            // A journal we can't read still means our rule may be installed. Remove only that
+            // rule and keep the file, so a damaged journal can't lock the microphone key or the
+            // shortcut for good.
+            removeOurRule()
+            let unreadable = journalURL.appendingPathExtension("unreadable")
+            try? FileManager.default.removeItem(at: unreadable)
+            try? FileManager.default.moveItem(at: journalURL, to: unreadable)
+            try beforeRemovingJournal()
+            restored = true
+            return true
+        }
         if journal.keyboardRestored != true, journal.preparedOnly != true, journal.boot == (try bootSession()) {
             // hidutil can omit services when access is unavailable, even with exit status zero.
             guard let service = try keyboards().first(where: { $0.id == journal.serviceID }) else {
@@ -123,6 +137,15 @@ final class MicrophoneKeyRemap {
         try FileManager.default.removeItem(at: journalURL)
         restored = true
         return true
+    }
+
+    /// Removes just the rule this app adds, for a journal that can no longer say what it replaced.
+    private func removeOurRule() {
+        guard let services = try? keyboards() else { return }
+        for service in services {
+            guard let current = try? rules(on: service), current.contains(Self.microphoneToF5) else { continue }
+            try? write(current.filter { $0 != Self.microphoneToF5 }, to: service)
+        }
     }
 
     private static let keyboardMatch = #"{"PrimaryUsagePage":1,"PrimaryUsage":6}"#
