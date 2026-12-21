@@ -8,17 +8,14 @@ public enum MicrophoneActivity {
         processes().filter { running(kAudioProcessPropertyIsRunningInput, on: $0) == true }.compactMap { AudioInputs.string(kAudioProcessPropertyBundleID, of: $0) }
     }
 
-    /// nil means Core Audio could not establish the call app's state. Output keeps a muted call alive.
+    /// nil means Core Audio could not establish the state of a process belonging to the app. Output keeps a muted call alive.
     public static func hasActiveAudio(for appID: String) -> Bool? {
         let current = processes()
         guard !current.isEmpty else { return nil }
         var complete = true
         for process in current {
-            guard let bundle = AudioInputs.string(kAudioProcessPropertyBundleID, of: process) else {
-                complete = false
-                continue
-            }
-            guard MeetingPlatform.app(recording: bundle) == appID else { continue }
+            guard let bundle = AudioInputs.string(kAudioProcessPropertyBundleID, of: process),
+                  MeetingPlatform.app(recording: bundle) == appID else { continue }
             let input = running(kAudioProcessPropertyIsRunningInput, on: process)
             let output = running(kAudioProcessPropertyIsRunningOutput, on: process)
             if input == true || output == true { return true }
