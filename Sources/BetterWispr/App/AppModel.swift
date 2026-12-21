@@ -963,6 +963,7 @@ final class AppModel {
                     recording.uploadApproved = true
                     self.transcribe(recording)
                 } else {
+                    (self.provider as? APISpeechProvider)?.discardLiveUpload()
                     self.keepFailedDictation(recording)
                     self.fail(DictationFailure(title: L10n.tr("Not sent."), message: self.settings.saveHistory ? L10n.tr("The recording stayed on your Mac and is kept in History.") : L10n.tr("The recording stayed on your Mac. You can try it again now.")))
                 }

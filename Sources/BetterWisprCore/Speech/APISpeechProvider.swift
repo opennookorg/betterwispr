@@ -245,11 +245,14 @@ public final class APISpeechProvider: SpeechProvider {
                 try Task.checkCancellation()
                 guard let http = response as? HTTPURLResponse else { throw SpeechAPIError.invalidResponse }
                 if http.statusCode == 429 { return .tryAgain(SpeechAPIError.http(429), after: Self.retryPause(http)) }
-                if index < uploads.count - 1, !(200..<300).contains(http.statusCode) { continue }
-                let text = try Self.transcript(data, status: http.statusCode, api: connection.api)
-                // A server that decodes the compressed clip as something else answers with no text, so the WAV is sent instead.
-                if index < uploads.count - 1, text.isEmpty { continue }
-                return .text(text)
+                // A server that can't decode the compressed clip refuses it or answers with no usable text; the WAV is sent instead.
+                if index < uploads.count - 1 {
+                    if let text = try? Self.transcript(data, status: http.statusCode, api: connection.api), !text.isEmpty {
+                        return .text(text)
+                    }
+                    continue
+                }
+                return .text(try Self.transcript(data, status: http.statusCode, api: connection.api))
             } catch let error as URLError where error.code == .timedOut {
                 return .tryAgain(error, after: .zero)
             }
