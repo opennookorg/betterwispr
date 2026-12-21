@@ -535,23 +535,19 @@ func pendingSendStaysCancellableThroughTheFinalPromptCheck(delay: Duration) asyn
     #expect(origin(.bottomCenter) == CGPoint(x: 2252, y: 82))
     #expect(origin(.bottomLeft) == CGPoint(x: 1528, y: 82))
     #expect(origin(.bottomRight) == CGPoint(x: 2976, y: 82))
-    #expect(origin(.leftEdge) == CGPoint(x: 1512, y: 342.5))
-    #expect(origin(.rightEdge) == CGPoint(x: 3192, y: 342.5))
+    #expect(origin(.leftEdge) == CGPoint(x: 1512, y: 332.5))
+    #expect(origin(.rightEdge) == CGPoint(x: 3112, y: 332.5))
     #expect(CapsulePlacement.allCases.map { origin($0, atTop: true) } == Array(repeating: CGPoint(x: 2252, y: 811), count: 5))
 }
 
-@Test @MainActor func sideEdgeCapsulesTurnTheirLongAxisToFollowTheEdge() {
+@Test @MainActor func sideEdgeCapsulesAreTallColumnsThatKeepToTheEdge() {
     #expect(CapsulePlacement.bottomCenter.panelSize == CGSize(width: 440, height: 240))
     #expect(CapsulePlacement.bottomLeft.panelSize == CGSize(width: 440, height: 240))
     #expect(CapsulePlacement.bottomRight.panelSize == CGSize(width: 440, height: 240))
-    #expect(CapsulePlacement.leftEdge.panelSize == CGSize(width: 240, height: 440))
-    #expect(CapsulePlacement.rightEdge.panelSize == CGSize(width: 240, height: 440))
-    #expect(CapsulePlacement.bottomLeft.rotation == .zero && CapsulePlacement.bottomRight.rotation == .zero)
-    #expect(CapsulePlacement.leftEdge.rotation == .degrees(-90) && CapsulePlacement.rightEdge.rotation == .degrees(-90))
-    let left = CapsulePlacement.leftEdge.layoutInsets
-    #expect(left.top == 16 && left.leading == 8 && left.bottom == 12 && left.trailing == 8)
-    let right = CapsulePlacement.rightEdge.layoutInsets
-    #expect(right.top == 12 && right.leading == 8 && right.bottom == 16 && right.trailing == 8)
+    #expect(CapsulePlacement.leftEdge.panelSize == CGSize(width: 320, height: 460))
+    #expect(CapsulePlacement.rightEdge.panelSize == CGSize(width: 320, height: 460))
+    #expect(CapsulePlacement.leftEdge.panelSize.height > CapsulePlacement.leftEdge.panelSize.width)
+    #expect(CapsulePlacement.leftEdge.contentInsets.leading == 16 && CapsulePlacement.rightEdge.contentInsets.trailing == 16)
 }
 
 @Test @MainActor func sideEdgePlacementsStayInsideTheDockAndMenuBarOnNarrowScreens() {
@@ -559,8 +555,8 @@ func pendingSendStaysCancellableThroughTheFinalPromptCheck(delay: Duration) asyn
     let visible = CGRect(x: 60, y: 70, width: 1452, height: 875)
     let left = CapsuleController.origin(atTop: false, placement: .leftEdge, size: CapsulePlacement.leftEdge.panelSize, frame: frame, visibleFrame: visible, safeTop: 32)
     let right = CapsuleController.origin(atTop: false, placement: .rightEdge, size: CapsulePlacement.rightEdge.panelSize, frame: frame, visibleFrame: visible, safeTop: 32)
-    #expect(left == CGPoint(x: 60, y: 287.5))
-    #expect(right == CGPoint(x: 1272, y: 287.5))
+    #expect(left == CGPoint(x: 60, y: 277.5))
+    #expect(right == CGPoint(x: 1192, y: 277.5))
     #expect(left.x + CapsulePlacement.leftEdge.contentInsets.leading == 76)
     #expect(right.x + CapsulePlacement.rightEdge.panelSize.width - CapsulePlacement.rightEdge.contentInsets.trailing == 1496)
 }
@@ -571,10 +567,10 @@ func pendingSendStaysCancellableThroughTheFinalPromptCheck(delay: Duration) asyn
     #expect(CapsulePlacement.bottomCenter.pillOffset(for: pill, in: panel) == CGPoint(x: 160, y: 16))
     #expect(CapsulePlacement.bottomLeft.pillOffset(for: pill, in: panel) == CGPoint(x: 12, y: 16))
     #expect(CapsulePlacement.bottomRight.pillOffset(for: pill, in: panel) == CGPoint(x: 308, y: 16))
-    let upright = CGSize(width: 36, height: 120)
+    let upright = CGSize(width: 168, height: 200)
     let sidePanel = CapsulePlacement.leftEdge.panelSize
-    #expect(CapsulePlacement.leftEdge.pillOffset(for: upright, in: sidePanel) == CGPoint(x: 16, y: 160))
-    #expect(CapsulePlacement.rightEdge.pillOffset(for: upright, in: sidePanel) == CGPoint(x: 188, y: 160))
+    #expect(CapsulePlacement.leftEdge.pillOffset(for: upright, in: sidePanel) == CGPoint(x: 16, y: 130))
+    #expect(CapsulePlacement.rightEdge.pillOffset(for: upright, in: sidePanel) == CGPoint(x: 136, y: 130))
 }
 
 @Test @MainActor func aPlacementChangeKeepsThePillWhereItWasOnScreen() {

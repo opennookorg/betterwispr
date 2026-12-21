@@ -31,11 +31,11 @@ final class CapsuleHover {
             set(isHovering: false, target: nil)
             return
         }
-        // Keep the activation area stable while the small resting pill expands.
-        let width = max(120, surface.width)
-        let height = max(32, surface.height)
-        let activation = CGRect(x: surface.midX - width / 2 - 6, y: surface.maxY - height - 8,
-                                width: width + 12, height: height + 16)
+        // Keep the activation area stable while the small resting pill expands, whichever edge it rests on.
+        let width = max(132, surface.width + 12)
+        let height = max(48, surface.height + 16)
+        let activation = CGRect(x: surface.midX - width / 2, y: surface.midY - height / 2,
+                                width: width, height: height)
         let inside = activation.contains(point)
         let hit = [Target.microphone, .notetaker, .meetingNotes, .dictation].first { regions[$0]?.contains(point) == true }
         // Crossing the narrow gap between controls must not flash the tooltip off.
@@ -377,14 +377,11 @@ extension CapsulePlacement {
     static let capsuleWidth: CGFloat = 440
     static let capsuleHeight: CGFloat = 240
 
-    /// Half-turned on its side, a side-edge capsule is as tall as it is wide at the bottom.
+    /// A side capsule is a tall column: wide enough for its labels, with room beside it for a preview.
     var panelSize: CGSize {
         restsAtBottom ? CGSize(width: Self.capsuleWidth, height: Self.capsuleHeight)
-                      : CGSize(width: Self.capsuleHeight, height: Self.capsuleWidth)
+                      : CGSize(width: 320, height: 460)
     }
-
-    /// Side placements turn the whole capsule so its long axis follows the edge and its text reads bottom to top.
-    var rotation: Angle { restsAtBottom ? .zero : .degrees(-90) }
 
     /// Padding in panel space: side edges keep the pill the same 16 points off the screen edge.
     var contentInsets: EdgeInsets {
@@ -393,14 +390,6 @@ extension CapsulePlacement {
         case .leftEdge: EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 12)
         case .rightEdge: EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 16)
         }
-    }
-
-    /// The same padding expressed in the capsule's own layout, before a side placement turns it.
-    var layoutInsets: EdgeInsets {
-        let insets = contentInsets
-        guard !restsAtBottom else { return insets }
-        // A quarter turn clockwise puts the layout's top edge on the left and its leading edge at the bottom.
-        return EdgeInsets(top: insets.leading, leading: insets.bottom, bottom: insets.trailing, trailing: insets.top)
     }
 
     /// The panel origin's x: centered or at a margin along the bottom, flush with a side edge.
