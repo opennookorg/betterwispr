@@ -7,6 +7,7 @@ All notable changes to BetterWispr are listed here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- Detect Google Meet calls whose browser window title uses a nonbreaking space in "Google Meet". Meeting detection now treats Unicode whitespace as ordinary spaces when matching window titles.
 - Offer the notetaker when a Teams call starts even if Core Audio only announces a change in general audio activity. BetterWispr checks that the app is using the microphone before offering to take notes.
 
 ## [0.1.6] - 2026-11-13
