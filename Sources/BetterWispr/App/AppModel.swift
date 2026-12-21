@@ -1774,6 +1774,15 @@ final class AppModel {
         }
     }
 
+    /// What Clean now deletes, as the confirmation says it: every saved dictation, or only kept audio when none are left.
+    var cleanAllHistoryMessage: String {
+        switch history.count {
+        case 0: L10n.tr("The audio of failed dictations will be deleted from this Mac. This can’t be undone.")
+        case 1: L10n.tr("1 dictation and the audio of failed ones will be deleted from this Mac. This can’t be undone.")
+        default: L10n.tr("%ld dictations and the audio of failed ones will be deleted from this Mac. Usage totals and Insights will shrink, because they count saved dictations. This can’t be undone.", history.count)
+        }
+    }
+
     /// Deletes every saved dictation and the audio of failed ones right away. Usage totals and Insights shrink with
     /// them, because they count saved dictations; nothing else, such as learned writing examples, is touched.
     func deleteAllHistory() {
@@ -1787,10 +1796,12 @@ final class AppModel {
             return
         }
         deleteKeptAudio()
-        let count = previous.count
-        ToastWindow.shared.show(Toast(title: L10n.tr("History cleaned"),
-                                      message: count == 1 ? L10n.tr("1 dictation was removed from this Mac.") : L10n.tr("%ld dictations were removed from this Mac.", count),
-                                      systemImage: "trash"))
+        let message = switch previous.count {
+        case 0: L10n.tr("The audio of failed dictations was removed from this Mac.")
+        case 1: L10n.tr("1 dictation was removed from this Mac.")
+        default: L10n.tr("%ld dictations were removed from this Mac.", previous.count)
+        }
+        ToastWindow.shared.show(Toast(title: L10n.tr("History cleaned"), message: message, systemImage: "trash"))
     }
 
     func updateTranscript(_ transcript: Transcript, text: String) {

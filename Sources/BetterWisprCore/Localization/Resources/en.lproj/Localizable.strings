@@ -841,6 +841,8 @@
 "That phrase is already in your vocabulary." = "That phrase is already in your vocabulary.";
 "The API key contains spaces or unsupported characters. Paste only the key." = "The API key contains spaces or unsupported characters. Paste only the key.";
 "The app or selection changed. Paste the cleaned text with ⌘V." = "The app or selection changed. Paste the cleaned text with ⌘V.";
+"The audio of failed dictations was removed from this Mac." = "The audio of failed dictations was removed from this Mac.";
+"The audio of failed dictations will be deleted from this Mac. This can’t be undone." = "The audio of failed dictations will be deleted from this Mac. This can’t be undone.";
 "The built-in model couldn’t prepare its reply format." = "The built-in model couldn’t prepare its reply format.";
 "The built-in model couldn’t start on this Mac." = "The built-in model couldn’t start on this Mac.";
 "The built-in model isn’t downloaded. Download it in Models." = "The built-in model isn’t downloaded. Download it in Models.";

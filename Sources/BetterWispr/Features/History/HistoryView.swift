@@ -97,9 +97,7 @@ struct HistoryView: View {
             Button(L10n.tr("Clean now"), role: .destructive) { model.deleteAllHistory() }
             Button(L10n.tr("Cancel"), role: .cancel) {}
         } message: {
-            let count = model.history.count
-            Text(count == 1 ? L10n.tr("1 dictation and the audio of failed ones will be deleted from this Mac. This can’t be undone.")
-                            : L10n.tr("%ld dictations and the audio of failed ones will be deleted from this Mac. Usage totals and Insights will shrink, because they count saved dictations. This can’t be undone.", count))
+            Text(model.cleanAllHistoryMessage)
         }
     }
 
