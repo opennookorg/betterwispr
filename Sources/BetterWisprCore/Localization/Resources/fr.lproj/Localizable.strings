@@ -1214,3 +1214,7 @@
 "Organizer" = "Organisateur";
 "Remove final period" = "Supprimer le point final";
 "Removes the final period in any language. Keeps periods inside the dictation, ellipses and other punctuation." = "Supprime le point final dans toutes les langues. Conserve les points à l’intérieur de la dictée, les points de suspension et les autres signes de ponctuation.";
+"Call audio ended. Recording will stop shortly." = "L’audio de l’appel s’est arrêté. L’enregistrement va se terminer.";
+"Keep recording" = "Continuer l’enregistrement";
+"Stop when the call ends" = "Arrêter à la fin de l’appel";
+"Stop notes started during a recognized call after the call app releases its audio. You can keep recording from the meeting note." = "Si la prise de notes a commencé pendant un appel reconnu, elle s’arrête lorsque l’application libère l’audio. Vous pouvez poursuivre l’enregistrement depuis la note.";
