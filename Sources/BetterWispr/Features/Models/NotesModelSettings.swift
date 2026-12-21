@@ -105,11 +105,20 @@ struct NotesModelSettings: View {
                 .font(.caption).foregroundStyle(.secondary)
             if cli == .claudeCode { ClaudeCodeAnySignInSettings(model: model, testing: testing) }
         }
-        SummaryLanguagePicker(model: model)
-            .disabled(testing)
-        Text(MeetingNotesGenerator.summaryLanguageProblem(settings: model.settings)
-             ?? L10n.tr("Same as meeting uses the Spoken language set when the meeting was recorded. With automatic detection, notes follow the language spoken most."))
-            .font(.caption).foregroundStyle(.secondary)
+        LabeledContent {
+            SummaryLanguagePicker(model: model)
+                .labelsHidden()
+                .disabled(testing)
+        } label: {
+            HStack(spacing: 4) {
+                Text(L10n.tr("Summary language"))
+                InfoButton(title: L10n.tr("Summary language"), text: L10n.tr("Same as meeting uses the Spoken language set when the meeting was recorded. With automatic detection, notes follow the language spoken most."))
+            }
+            if let problem = MeetingNotesGenerator.summaryLanguageProblem(settings: model.settings) {
+                Text(problem)
+            }
+        }
+        // The test row's tasks cancel the request or CLI when this page is closed or Cancel is clicked.
         HStack {
             Button(testing ? L10n.tr("Testing…") : L10n.tr("Test notes model")) { result = nil; testing = true }
                 .disabled(testing || !model.canEditConnections || model.meetings.notesAvailability != .available)
@@ -118,19 +127,8 @@ struct NotesModelSettings: View {
                 Button(L10n.tr("Cancel")) { testing = false }
             }
             Button(L10n.tr("Refresh local models")) { Task { await model.meetings.refreshOllamaModels() } }
+            InfoButton(title: L10n.tr("Test notes model"), text: L10n.tr("Test sends only a short built-in sample to the selected notes model."))
         }
-        Text(L10n.tr("Test sends only a short built-in sample to the selected notes model."))
-            .font(.caption).foregroundStyle(.secondary)
-        if let result { Text(result).font(.callout).textSelection(.enabled) }
-        if case .unavailable(let reason) = model.meetings.notesAvailability {
-            Text(reason).font(.callout).foregroundStyle(.secondary)
-        }
-        NotesModelPicker(model: model, title: L10n.tr("Ask provider"), overrideSelection: \.askSelection)
-            .disabled(testing)
-        Text(L10n.tr("Ask sends the most relevant transcript lines and thoughts from the meetings you ask about to this model."))
-            .font(.caption).foregroundStyle(.secondary)
-        // A view task cancels the request or CLI when this page is closed or Cancel is clicked.
-        Color.clear.frame(height: 0)
             .task { await model.meetings.refreshOllamaModels() }
             .task(id: testing) {
                 guard testing else { return }
@@ -148,6 +146,20 @@ struct NotesModelSettings: View {
                 testing = false
             }
             .onChange(of: model.settings) { _, _ in result = nil }
+        if let result { Text(result).font(.callout).textSelection(.enabled) }
+        if case .unavailable(let reason) = model.meetings.notesAvailability {
+            Text(reason).font(.callout).foregroundStyle(.secondary)
+        }
+        LabeledContent {
+            NotesModelPicker(model: model, title: L10n.tr("Ask provider"), overrideSelection: \.askSelection)
+                .labelsHidden()
+                .disabled(testing)
+        } label: {
+            HStack(spacing: 4) {
+                Text(L10n.tr("Ask provider"))
+                InfoButton(title: L10n.tr("Ask provider"), text: L10n.tr("Ask sends the most relevant transcript lines and thoughts from the meetings you ask about to this model."))
+            }
+        }
     }
 }
 
@@ -192,6 +204,7 @@ private struct ClaudeCodeAnySignInSettings: View {
             .font(.caption).foregroundStyle(.secondary)
         if model.settings.claudeCodeAnySignIn {
             LabeledContent(L10n.tr("Sends to"), value: destination?.label ?? (problem == nil ? L10n.tr("Checking…") : L10n.tr("Unknown")))
+                .task(id: checks) { await readDestination() }
             if let problem { Text(problem).font(.caption).foregroundStyle(.secondary) }
             HStack {
                 if let destination {
@@ -210,7 +223,6 @@ private struct ClaudeCodeAnySignInSettings: View {
             if let destination, let confirmed, destination.label != confirmed {
                 Text(L10n.tr("This changed from %@. Nothing is sent until you confirm.", String(confirmed))).font(.caption).foregroundStyle(.secondary)
             }
-            Color.clear.frame(height: 0).task(id: checks) { await readDestination() }
         }
     }
 

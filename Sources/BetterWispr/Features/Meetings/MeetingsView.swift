@@ -17,14 +17,7 @@ struct MeetingsView: View {
                 noteBar(meeting)
                 MeetingDetailView(model: model, id: meeting.id, citation: $citation).id(meeting.id)
             } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 0) {
-                        NotesHome(model: model, onDelete: { meetingToDelete = $0 }, asking: $asking, onCite: cite).frame(minWidth: 460)
-                        Divider()
-                        CurrentNote(model: model).frame(width: 300)
-                    }
-                    NotesHome(model: model, onDelete: { meetingToDelete = $0 }, asking: $asking, onCite: cite)
-                }
+                NotesHome(model: model, onDelete: { meetingToDelete = $0 }, asking: $asking, onCite: cite)
             }
         }
         .background(.pageFill)
@@ -130,7 +123,6 @@ private struct NotesHome: View {
     @Binding var asking: AskQuestion?
     let onCite: (MeetingLine) -> Void
     @State private var query = ""
-    @State private var searching = false
 
     private var meetings: MeetingModel { model.meetings }
     private var filtered: [Meeting] {
@@ -138,72 +130,89 @@ private struct NotesHome: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                header
-                if searching {
-                    TextField(L10n.tr("Search notes"), text: $query)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityLabel(L10n.tr("Search meeting notes"))
+        PageColumn(spacing: 24) {
+            hero
+            if !meetings.meetings.isEmpty {
+                PageSearchField(prompt: L10n.tr("Search notes"), text: $query)
+                    .accessibilityLabel(L10n.tr("Search meeting notes"))
+                AskPanel(model: model, thread: .allMeetings, placeholder: L10n.tr("Ask about all your meetings"), asking: $asking, onCite: onCite)
+            }
+            if filtered.isEmpty, !query.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L10n.tr("No matching notes")).font(.headline)
+                    Text(L10n.tr("Try another title or phrase.")).foregroundStyle(.secondary)
                 }
-                if !meetings.meetings.isEmpty {
-                    AskPanel(model: model, thread: .allMeetings, placeholder: L10n.tr("Ask about all your meetings"), asking: $asking, onCite: onCite)
-                }
-                if filtered.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(query.isEmpty ? L10n.tr("Be in the conversation.") : L10n.tr("No matching notes"))
-                            .font(.system(size: 26, design: .serif))
-                        Text(query.isEmpty ? L10n.tr("Keep your thoughts, follow the transcript, and leave with a summary.") : L10n.tr("Try another title or phrase."))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.top, 20)
-                } else {
-                    ForEach(MeetingSection.group(filtered), id: \.title) { section in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(section.title)
-                                .font(.caption.weight(.semibold))
-                                .tracking(1)
-                                .textCase(.uppercase)
-                                .foregroundStyle(.secondary)
-                                .padding(.leading, 10)
-                                .padding(.bottom, 6)
-                            ForEach(section.meetings) { meeting in
+                .padding(.horizontal, 4)
+            } else {
+                ForEach(MeetingSection.group(filtered), id: \.title) { section in
+                    VStack(alignment: .leading, spacing: 7) {
+                        SectionHeader(section.title)
+                        GroupCard {
+                            ForEach(Array(section.meetings.enumerated()), id: \.element.id) { index, meeting in
+                                if index > 0 { Divider().padding(.leading, 56) }
                                 NoteRow(meetings: meetings, meeting: meeting, onDelete: onDelete)
                             }
                         }
                     }
                 }
             }
-            .padding(.horizontal, 36)
-            .padding(.vertical, 32)
-            .frame(maxWidth: 760, alignment: .leading)
-            .frame(maxWidth: .infinity)
         }
     }
 
-    private var header: some View {
-        let capturing = meetings.capturingID != nil
-        return HStack(spacing: 14) {
-            Text(L10n.tr("Notetaker")).font(.system(size: 26, weight: .semibold))
-            Spacer(minLength: 8)
-            Button { searching.toggle(); query = "" } label: { Image(systemName: "magnifyingglass") }
-                .buttonStyle(.borderless)
-                .help(L10n.tr("Search notes"))
-                .accessibilityLabel(L10n.tr("Search notes"))
+    /// The meeting being recorded, or an invitation to start one, with the notetaker's controls.
+    private var hero: some View {
+        let capturing = meetings.capturingID.flatMap(meetings.meeting)
+        return HStack(alignment: .center, spacing: 18) {
+            Image(systemName: capturing == nil ? "note.text" : "waveform")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.white)
+                .symbolEffect(.variableColor.iterative, isActive: capturing != nil)
+                .frame(width: 58, height: 58)
+                .background(Color.red.gradient, in: Circle())
+                .shadow(color: .red.opacity(0.28), radius: 8, y: 3)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                if let capturing {
+                    Button { meetings.selectedID = capturing.id } label: {
+                        Text(capturing.localizedDisplayTitle)
+                            .font(.system(size: 19, weight: .semibold))
+                            .multilineTextAlignment(.leading)
+                    }
+                    .buttonStyle(.plain)
+                    .help(L10n.tr("Open note"))
+                    HStack(spacing: 8) {
+                        Circle().fill(.red).frame(width: 7, height: 7).accessibilityHidden(true)
+                        Text(L10n.tr("Recording · %@", String(durationLabel(meetings.elapsed)))).monospacedDigit()
+                        Button(L10n.tr("Open beside your call")) { model.onShowNotetaker?(capturing.id) }
+                            .buttonStyle(.link)
+                    }
+                    .foregroundStyle(.secondary)
+                } else {
+                    Text(L10n.tr("Be in the conversation."))
+                        .font(.system(size: 19, weight: .semibold))
+                    Text(L10n.tr("Keep your thoughts, follow the transcript, and leave with a summary."))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             NotetakerSettings(model: model)
             Button {
-                if capturing { meetings.stop() } else { model.startNotetaker() }
+                if capturing != nil { meetings.stop() } else { model.startNotetaker() }
             } label: {
-                Label(capturing ? L10n.tr("Stop Notetaker") : L10n.tr("Start Notetaker"), systemImage: capturing ? "stop.circle" : "record.circle")
-                    .font(.system(size: 14, weight: .medium))
-                    .padding(.horizontal, 14)
-                    .frame(height: 34)
-                    .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .contentShape(Rectangle())
+                Label(capturing != nil ? L10n.tr("Stop Notetaker") : L10n.tr("Start Notetaker"),
+                      systemImage: capturing != nil ? "stop.fill" : "record.circle")
             }
-            .buttonStyle(.plain)
-            .disabled(!capturing && model.isBusy)
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
+            .controlSize(.large)
+            .fixedSize()
+            .disabled(capturing == nil && model.isBusy)
         }
+        .padding(20)
+        .background(.cardFill, in: .rect(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(capturing != nil ? Color.red.opacity(0.35) : .cardStroke))
+        .animation(.ui, value: capturing?.id)
     }
 }
 
@@ -262,34 +271,36 @@ private struct NoteRow: View {
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "doc.text")
-                .font(.system(size: 15))
-                .foregroundStyle(.secondary)
-                .frame(width: 38, height: 38)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(meeting.localizedDisplayTitle).font(.system(size: 15)).lineLimit(1)
-                HStack(spacing: 5) {
-                    Text(meeting.createdAt.formatted(date: .omitted, time: .shortened))
-                    if let status {
-                        Text("•")
-                        Text(status).foregroundStyle(meetings.capturingID == meeting.id ? .green : .secondary)
-                    } else if canSummarize {
-                        Text("•")
-                        Button(L10n.tr("Generate summary")) { meetings.generateNotes(meeting.id) }
-                            .buttonStyle(.plain)
-                            .underline()
-                    }
+        HStack(spacing: 12) {
+            SymbolTile(symbol: "doc.text.fill", color: .indigo, size: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(meeting.localizedDisplayTitle).fontWeight(.medium).lineLimit(1)
+                if let status {
+                    Text(status)
+                        .font(.callout)
+                        .foregroundStyle(meetings.capturingID == meeting.id ? .red : .secondary)
+                } else if !meeting.snippet.isEmpty {
+                    Text(meeting.snippet)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else if canSummarize {
+                    Button(L10n.tr("Generate summary")) { meetings.generateNotes(meeting.id) }
+                        .buttonStyle(.link)
+                        .font(.callout)
                 }
+            }
+            Spacer(minLength: 8)
+            Text(meeting.createdAt.formatted(date: .omitted, time: .shortened))
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(hovering ? Color.primary.opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(hovering ? Color.primary.opacity(0.035) : .clear)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture { meetings.selectedID = meeting.id }
@@ -318,51 +329,6 @@ private struct NoteRow: View {
 
     private var canSummarize: Bool {
         meeting.summary == nil && meeting.hasContent && !meetings.isActive(meeting.id) && meetings.notesAvailability == .available
-    }
-}
-
-/// The meeting in progress, or the latest one, shown beside the list of notes.
-private struct CurrentNote: View {
-    let model: AppModel
-
-    private var meetings: MeetingModel { model.meetings }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if let meeting = (meetings.activeMeetingID ?? meetings.meetings.first?.id).flatMap(meetings.meeting) {
-                Button { meetings.selectedID = meeting.id } label: {
-                    Text(meeting.localizedDisplayTitle)
-                        .font(.system(size: 20, weight: .semibold))
-                        .multilineTextAlignment(.leading)
-                }
-                .buttonStyle(.plain)
-                .help(L10n.tr("Open note"))
-                Text("\(meeting.createdAt.noteDay) • \(meeting.createdAt.formatted(date: .omitted, time: .shortened))")
-                    .foregroundStyle(.secondary)
-                if meetings.capturingID == meeting.id {
-                    HStack(spacing: 8) {
-                        Circle().fill(.green).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text(L10n.tr("Recording · %@", String(durationLabel(meetings.elapsed)))).monospacedDigit()
-                    }
-                    .font(.callout)
-                    .padding(.top, 6)
-                    Button(L10n.tr("Open beside your call")) { model.onShowNotetaker?(meeting.id) }
-                        .buttonStyle(.link)
-                } else if !meeting.snippet.isEmpty {
-                    Text(meeting.snippet)
-                        .foregroundStyle(.secondary)
-                        .lineSpacing(4)
-                        .lineLimit(8)
-                        .padding(.top, 6)
-                }
-            } else {
-                Text(L10n.tr("Your current note appears here.")).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 28)
-        .padding(.vertical, 40)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

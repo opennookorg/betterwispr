@@ -2,12 +2,11 @@ import BetterWisprCore
 import SwiftUI
 
 enum AppPage: String, CaseIterable, Identifiable {
-    case overview, insights, meetings, calendar, transcribe, history, models, vocabulary, style, settings, about
+    case overview, history, transcribe, meetings, insights, models, style, vocabulary
 
     static let sections: [(title: String?, pages: [AppPage])] = [
-        (nil, [.overview, .insights, .meetings, .calendar, .transcribe, .history]),
-        (L10n.tr("Personalize"), [.models, .vocabulary, .style]),
-        (L10n.tr("App"), [.settings, .about]),
+        (nil, [.overview, .history, .transcribe, .meetings, .insights]),
+        (L10n.tr("Personalize"), [.models, .style, .vocabulary]),
     ]
 
     var id: String { rawValue }
@@ -15,15 +14,12 @@ enum AppPage: String, CaseIterable, Identifiable {
         switch self {
         case .overview: L10n.tr("Home")
         case .meetings: L10n.tr("Notetaker")
-        case .calendar: L10n.tr("Calendar")
         case .insights: L10n.tr("Insights")
         case .transcribe: L10n.tr("Transcribe")
         case .history: L10n.tr("History")
         case .models: L10n.tr("Models")
         case .vocabulary: L10n.tr("Vocabulary")
         case .style: L10n.tr("Style")
-        case .settings: L10n.tr("Settings")
-        case .about: L10n.tr("About")
         }
     }
     var symbol: String {
@@ -31,14 +27,11 @@ enum AppPage: String, CaseIterable, Identifiable {
         case .overview: "house"
         case .insights: "chart.bar"
         case .meetings: "note.text"
-        case .calendar: "calendar"
         case .transcribe: "waveform"
         case .history: "clock"
         case .models: "cpu"
         case .vocabulary: "character.book.closed"
         case .style: "textformat"
-        case .settings: "gearshape"
-        case .about: "info.circle"
         }
     }
 }
@@ -46,6 +39,7 @@ enum AppPage: String, CaseIterable, Identifiable {
 struct DashboardView: View {
     @Bindable var model: AppModel
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -57,7 +51,12 @@ struct DashboardView: View {
                 ForEach(AppPage.sections, id: \.pages) { section in
                     Section {
                         ForEach(section.pages) { page in
-                            Label(page.title, systemImage: page.symbol).tag(page)
+                            Label {
+                                Text(page.title)
+                            } icon: {
+                                Image(systemName: page.symbol).foregroundStyle(.tint)
+                            }
+                            .tag(page)
                         }
                     } header: {
                         if let title = section.title { Text(title) }
@@ -65,17 +64,7 @@ struct DashboardView: View {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack(spacing: 6) {
-                    Text(L10n.tr("Version %@", String(AboutView.version)))
-                        .textSelection(.enabled)
-                    Text("·").accessibilityHidden(true)
-                    Link(L10n.tr("What’s new"), destination: AboutView.changelog)
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                SidebarSettingsButton { model.showSettings(using: openSettings) }
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
         } detail: {
@@ -89,8 +78,14 @@ struct DashboardView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(.ui, value: model.selectedPage)
-            .modifier(ThemedPage())
+            .modifier(MainPage())
             .navigationTitle(model.selectedPage.title)
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    DictationStatus(model: model)
+                    DictationButton(model: model)
+                }
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !model.statusMessage.isEmpty { statusBar }
             }
@@ -112,15 +107,12 @@ struct DashboardView: View {
         switch model.selectedPage {
         case .overview: HomeView(model: model)
         case .insights: InsightsView(history: model.history, savesHistory: model.settings.saveHistory)
-        case .meetings: MeetingsView(model: model)
-        case .calendar: CalendarView(model: model)
+        case .meetings: NotetakerPage(model: model)
         case .transcribe: TranscribeView(model: model)
         case .history: HistoryView(model: model)
         case .models: ModelsView(model: model)
         case .vocabulary: VocabularyView(model: model)
         case .style: StyleView(model: model)
-        case .settings: SettingsView(model: model)
-        case .about: AboutView(updater: model.updater, shortcut: model.settings.primaryShortcut)
         }
     }
 
@@ -137,5 +129,117 @@ struct DashboardView: View {
         .padding(.vertical, 8)
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
+    }
+}
+
+/// Meeting notes and the calendar they come from, switched from the toolbar.
+private struct NotetakerPage: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Group {
+            if model.meetingsShowsCalendar {
+                CalendarView(model: model)
+            } else {
+                MeetingsView(model: model)
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker(L10n.tr("Notetaker"), selection: $model.meetingsShowsCalendar) {
+                    Text(L10n.tr("Notes")).tag(false)
+                    Text(L10n.tr("Calendar")).tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+        }
+    }
+}
+
+/// What dictation is doing and which speech model it uses, at a glance in the toolbar.
+private struct DictationStatus: View {
+    let model: AppModel
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(color)
+                .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+            Text(title)
+            Text(verbatim: "·").accessibilityHidden(true)
+            Text(model.selectedModel.localizedName)
+                .lineLimit(1)
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 6)
+        .accessibilityElement(children: .combine)
+        .animation(.ui, value: model.phase)
+    }
+
+    private var title: String {
+        switch model.phase {
+        case .recording: L10n.tr("Listening…")
+        case .transcribing, .sending: L10n.tr("Transcribing…")
+        case .preparing: L10n.tr("Preparing…")
+        case .asking: L10n.tr("Waiting for your answer…")
+        case .translationFailed: L10n.tr("Couldn’t translate dictation")
+        case .idle, .failed, .unpasted, .cancelled, .completed: L10n.tr("Ready")
+        }
+    }
+
+    private var color: Color {
+        switch model.phase {
+        case .recording: .red
+        case .transcribing, .sending, .preparing, .asking: .orange
+        case .translationFailed: .red
+        case .idle, .failed, .unpasted, .cancelled, .completed: .green
+        }
+    }
+}
+
+private struct DictationButton: View {
+    let model: AppModel
+
+    var body: some View {
+        let recording = model.phase == .recording
+        Button { model.toggleRecording() } label: {
+            Label(recording ? L10n.tr("Finish Dictation") : L10n.tr("Start Dictation"),
+                  systemImage: recording ? "stop.fill" : "mic.fill")
+                .labelStyle(.titleAndIcon)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(recording ? .red : .accentColor)
+        .disabled(model.phase == .preparing || model.phase == .transcribing)
+        .help(model.settings.shortcut.displayName)
+    }
+}
+
+private struct SidebarSettingsButton: View {
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Label {
+                Text(L10n.tr("Settings…"))
+            } icon: {
+                Image(systemName: "gearshape").foregroundStyle(.tint)
+            }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color.primary.opacity(hovering ? 0.07 : 0), in: .rect(cornerRadius: 6, style: .continuous))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 10)
+        .onHover { hovering = $0 }
+        .animation(.ui, value: hovering)
+        .help(L10n.tr("Settings…") + " ⌘,")
     }
 }

@@ -67,6 +67,7 @@
 "7 days" = "7 days";
 "@code_kartik on X" = "@code_kartik on X";
 "A few seconds from %@ couldn’t be transcribed. %@" = "A few seconds from %@ couldn’t be transcribed. %@";
+"A smaller Cohere model with punctuation and automatic language detection across 14 languages." = "A smaller Cohere model with punctuation and automatic language detection across 14 languages.";
 "A fixed language gives more consistent results." = "A fixed language gives more consistent results.";
 "A key combination, a modifier alone, two modifiers together or a side mouse button. Esc cancels." = "A key combination, a modifier alone, two modifiers together or a side mouse button. Esc cancels.";
 "A lighter multilingual Whisper model with a smaller download." = "A lighter multilingual Whisper model with a smaller download.";
@@ -182,6 +183,7 @@
 "BetterWispr: Ready" = "BetterWispr: Ready";
 "Bring it all together" = "Bring it all together";
 "Bring your own model" = "Bring your own model";
+"Brings back the app and window where you started dictating if you switched away, then pastes there. When off, switching away copies text for manual paste." = "Brings back the app and window where you started dictating if you switched away, then pastes there. When off, switching away copies text for manual paste.";
 "Broadest language coverage, including languages Parakeet does not support." = "Broadest language coverage, including languages Parakeet does not support.";
 "Browse the code and every release." = "Browse the code and every release.";
 "Built-in model · %@" = "Built-in model · %@";
@@ -759,6 +761,7 @@
 "Restart BetterWispr to finish updating to %@." = "Restart BetterWispr to finish updating to %@.";
 "Results vary by model." = "Results vary by model.";
 "Retry" = "Retry";
+"Return to starting window" = "Return to starting window";
 "Run in Terminal." = "Run in Terminal.";
 "Runs on this Mac" = "Runs on this Mac";
 "Same as %@" = "Same as %@";
@@ -1311,6 +1314,43 @@
 "Maybe" = "Maybe";
 "Awaiting reply" = "Awaiting reply";
 "Organizer" = "Organizer";
+
+/* Settings window */
+"Settings tab: General" = "General";
+"Settings tab: Dictation" = "Dictation";
+"Settings tab: Output" = "Output";
+"Settings tab: Feedback" = "Feedback";
+"Settings tab: Meetings" = "Meetings";
+"Settings tab: Privacy" = "Privacy";
+"Startup" = "Startup";
+"Performance" = "Performance";
+"Shortcuts" = "Shortcuts";
+"Input device" = "Input device";
+"Language" = "Language";
+"Insert text" = "Insert text";
+"Send after pasting" = "Send after pasting";
+"Recording capsule" = "Recording capsule";
+"Sounds" = "Sounds";
+"Customize sounds" = "Customize sounds";
+"Other audio while you dictate" = "Other audio while you dictate";
+"Meeting detection" = "Meeting detection";
+"Learning" = "Learning";
+"Search settings" = "Search settings";
+"More about %@" = "More about %@";
+"Show List…" = "Show List…";
+"Say “comma”, “new line”, “scratch that” and more." = "Say “comma”, “new line”, “scratch that” and more.";
+"Presses Return after pasting into Claude Desktop or Claude Code." = "Presses Return after pasting into Claude Desktop or Claude Code.";
+"Notes" = "Notes";
+
+/* Main window redesign */
+"Hold %@ to dictate anywhere" = "Hold %@ to dictate anywhere";
+"Press %@ to dictate anywhere" = "Press %@ to dictate anywhere";
+"Transcribe a File" = "Transcribe a File";
+"Heard as “%@”" = "Heard as “%@”";
+"Downloaded" = "Downloaded";
+"Available to download" = "Available to download";
+"Cloud · only when you choose one" = "Cloud · only when you choose one";
+"Meeting notes" = "Meeting notes";
 "Privacy" = "Privacy";
 "Share anonymous usage data" = "Share anonymous usage data";
 "Counts, never content: app and macOS version, chip type, how long and how many words each dictation had, its speech model, whether formatting ran, whether transcription failed, models added or removed, when meeting notes start and stop, onboarding steps reached, and which settings you change, as the setting name and chosen option." = "Counts, never content: app and macOS version, chip type, how long and how many words each dictation had, its speech model, whether formatting ran, whether transcription failed, models added or removed, when meeting notes start and stop, onboarding steps reached, and which settings you change, as the setting name and chosen option.";
@@ -1322,3 +1362,11 @@
 "Keep recording" = "Keep recording";
 "Stop when the call ends" = "Stop when the call ends";
 "Stop notes started during a recognized call after the call app releases its audio. You can keep recording from the meeting note." = "Stop notes started during a recognized call after the call app releases its audio. You can keep recording from the meeting note.";
+
+/* Settings integration */
+"Translation" = "Translation";
+"The language the menu bar and the capsule start from. Recognition stays in the spoken language." = "The language the menu bar and the capsule start from. Recognition stays in the spoken language.";
+"Say a phrase such as “translate to French” while dictating to translate that dictation. Off by default. The phrase is left out of the translated text." = "Say a phrase such as “translate to French” while dictating to translate that dictation. Off by default. The phrase is left out of the translated text.";
+"Translation runs once, on the finished text, with the translation provider in Models. A remote provider receives the finished dictation text after you approve sending it." = "Translation runs once, on the finished text, with the translation provider in Models. A remote provider receives the finished dictation text after you approve sending it.";
+"Deletes every saved dictation and the audio of ones that couldn’t be transcribed, right away. Usage totals and Insights shrink with them." = "Deletes every saved dictation and the audio of ones that couldn’t be transcribed, right away. Usage totals and Insights shrink with them.";
+"Anonymous usage counts" = "Anonymous usage counts";

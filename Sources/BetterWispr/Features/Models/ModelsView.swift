@@ -13,32 +13,36 @@ struct ModelsView: View {
     @State private var subscriptionSignedIn = false
     @State private var appleSpeechAvailable = true
 
+    private var onDeviceModels: [SpeechModel] { SpeechModel.catalog }
+    private var downloadedModels: [SpeechModel] { onDeviceModels.filter { model.isModelInstalled($0) && $0.id != model.selectedModel.id } }
+    private var availableModels: [SpeechModel] { onDeviceModels.filter { !model.isModelInstalled($0) } }
+
     var body: some View {
         Form {
             Section {
-                ForEach(SpeechModel.catalog) { speechModel in
+                currentModel
+            }
+
+            Section {
+                ForEach(downloadedModels) { speechModel in
                     modelRow(speechModel)
                 }
             } header: {
-                Text(L10n.tr("On this Mac"))
-            } footer: {
-                Label(L10n.tr("These models process audio on your Mac. Parakeet, Whisper and Cohere need an internet connection only for installation. Parakeet sizes include the 100 MB phrase booster, which downloads once and is shared."), systemImage: "internaldrive")
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .foregroundStyle(.secondary)
+                sectionHeader(L10n.tr("Downloaded"), info: L10n.tr("These models process audio on your Mac. Parakeet, Whisper and Cohere need an internet connection only for installation. Parakeet sizes include the 100 MB phrase booster, which downloads once and is shared."))
+            }
+
+            if !availableModels.isEmpty {
+                Section {
+                    ForEach(availableModels) { speechModel in
+                        modelRow(speechModel)
+                    }
+                } header: {
+                    sectionHeader(L10n.tr("Available to download"))
+                }
             }
 
             Section {
-                modelRow(.codex)
-            } header: {
-                Text(L10n.tr("Subscription transcription"))
-            } footer: {
-                Text(L10n.tr("Audio goes to ChatGPT using your Codex subscription through an unofficial endpoint. Sign in with codex login in Terminal. Account access and limits can change."))
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            Section {
+                modelRow(.codex, info: L10n.tr("Audio goes to ChatGPT using your Codex subscription through an unofficial endpoint. Sign in with codex login in Terminal. Account access and limits can change."))
                 ForEach(model.settings.speechConnections) { connection in
                     VStack(alignment: .leading, spacing: 8) {
                         modelRow(connection.speechModel)
@@ -49,28 +53,30 @@ struct ModelsView: View {
                                 catch { self.error = error.localizedDescription }
                             }
                         }
+                        .controlSize(.small)
+                        .padding(.leading, 46)
                         .disabled(!model.canEditConnections)
                     }
                 }
                 Button(L10n.tr("Add connection…"), systemImage: "plus") { editingNotes = false; editing = SpeechConnection() }
+                    .buttonStyle(.borderless)
                     .disabled(!model.canEditConnections)
             } header: {
-                Text(L10n.tr("Bring your own model"))
+                sectionHeader(L10n.tr("Cloud · only when you choose one"))
             } footer: {
                 Text(L10n.tr("Choosing Use sends dictation and meeting audio to that endpoint. Provider charges and retention policies apply. API keys are kept in macOS Keychain; vocabulary replacements stay on your Mac. Open-source models need a server with a compatible transcription API."))
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             Section {
                 builtInModelRow
                 NotesModelSettings(model: model)
                 ForEach(model.settings.notesConnections) { connection in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(connection.name).fontWeight(.medium)
-                            Text(connection.modelID).font(.caption).foregroundStyle(.secondary)
-                            Text(connection.endpoint).font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        SymbolTile(symbol: "network", color: .purple, size: 34)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(connection.name).fontWeight(.semibold)
+                            Text(connection.modelID).font(.callout).foregroundStyle(.secondary)
+                            Text(connection.endpoint).font(.caption).foregroundStyle(.tertiary)
                         }
                         Spacer()
                         Button(L10n.tr("Edit…")) { editingNotes = true; editing = connection }
@@ -89,13 +95,10 @@ struct ModelsView: View {
                     editingNotes = true
                     editing = connection
                 }
+                .buttonStyle(.borderless)
                 .disabled(!model.canEditConnections)
             } header: {
-                Text(L10n.tr("Meeting notes · Bring your own LLM"))
-            } footer: {
-                Text(L10n.tr("The selected notes model processes the transcript and your thoughts after recording, and whenever you generate a summary. The built-in model runs on this Mac and needs an internet connection only to download. Claude Code and Codex use their signed-in subscriptions. For meeting notes only, you can allow any Claude Code sign-in and confirm where it sends text. API connections use your key and provider billing. Cloud choices send meeting text to that provider; speech recognition is selected separately. When Auto cleanup in Style is Medium, this model also edits your English dictation unless you choose another cleanup provider in Style, and Claude Code then needs a subscription."))
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                sectionHeader(L10n.tr("Meeting notes"), info: L10n.tr("The selected notes model processes the transcript and your thoughts after recording, and whenever you generate a summary. The built-in model runs on this Mac and needs an internet connection only to download. Claude Code and Codex use their signed-in subscriptions. For meeting notes only, you can allow any Claude Code sign-in and confirm where it sends text. API connections use your key and provider billing. Cloud choices send meeting text to that provider; speech recognition is selected separately. When Auto cleanup in Style is Medium, this model also edits your English dictation unless you choose another cleanup provider in Style, and Claude Code then needs a subscription."))
             }
 
             Section {
@@ -111,101 +114,21 @@ struct ModelsView: View {
             }
 
             Section {
-                if model.speakerDetectionInstalled {
-                    Label(L10n.tr("Speaker detection is on. BetterWispr tells the voices on the call apart on this Mac and labels them Speaker 1, Speaker 2 and so on. The labels are a first guess that can change while the meeting records, and a more careful pass replaces them when it ends. Rename them above the transcript."), systemImage: "checkmark.circle")
-                        .foregroundStyle(.secondary)
-                    Toggle(isOn: setting(\.separateRoomVoices)) {
-                        Text(L10n.tr("Tell apart people in the room"))
-                        Text(L10n.tr("Also separates the voices on your microphone. The voice your microphone hears longest stays Me and the others get their own speaker numbers, so if someone near you talks more than you do, move your lines back to Me. Your microphone audio is kept on this Mac until the speakers are found, then deleted."))
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    LabeledContent {
-                        if model.meetings.isRecordingMyVoice {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            if model.meetings.hasMyVoice { Button(L10n.tr("Remove"), role: .destructive, action: model.meetings.forgetMyVoice) }
-                            Button(model.meetings.hasMyVoice ? L10n.tr("Record Again") : L10n.tr("Record My Voice")) {
-                                Task { await model.meetings.recordMyVoice() }
-                            }
-                            .disabled(model.isBusy || model.meetings.capturing != nil)
-                        }
-                    } label: {
-                        Text(L10n.tr("My voice"))
-                        Text(model.meetings.isRecordingMyVoice
-                            ? L10n.tr("Recording. Keep talking for 30 seconds.")
-                            : model.meetings.myVoiceMessage ?? L10n.tr("Record 30 seconds of yourself talking without long pauses. BetterWispr saves a profile of your voice on this Mac and deletes the recording. When it tells apart people in the room, the microphone voice closest to your profile stays Me, even if someone near you talks more. Without a profile, or when no voice is close to it, the voice heard longest stays Me. Your profile is never uploaded, but Time Machine backs it up. Forget Voices deletes it too."))
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    Toggle(isOn: setting(\.rememberVoices)) {
-                        Text(L10n.tr("Remember named voices"))
-                        Text(L10n.tr("When you name a speaker, a profile of that voice is saved on this Mac. In later meetings, a speaker who sounds like a saved voice shows that name as a suggestion in its name menu, and no name is filled in until you choose one. Name speakers before you quit BetterWispr, because a meeting’s voices are held only in memory until then. A voice profile can identify a person, so ask people before you name them. Profiles are never uploaded, but Time Machine backs them up. Suggestions use SpeakerKit’s cutoff for grouping voices within one meeting, which wasn’t tuned for matching across meetings."))
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    LabeledContent {
-                        Button(L10n.tr("Forget Voices…"), role: .destructive) { forgettingVoices = true }
-                    } label: {
-                        Text(L10n.tr("Remembered voices"))
-                        Text(forgetFailure ?? L10n.tr("Deletes every saved voice profile. Names already in your meetings stay. Deleting a meeting deletes the profiles named in it."))
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .foregroundStyle(forgetFailure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
-                    }
-                    .confirmationDialog(L10n.tr("Forget every remembered voice?"), isPresented: $forgettingVoices) {
-                        Button(L10n.tr("Forget Voices"), role: .destructive) {
-                            do {
-                                try model.meetings.forgetVoices()
-                                forgetFailure = nil
-                            } catch {
-                                forgetFailure = L10n.tr("Couldn’t forget voices. %@", String(error.localizedDescription))
-                            }
-                        }
-                    }
-                } else {
-                    let installation = model.installation?.id == AppModel.speakerDetectionID ? model.installation : nil
-                    let installing = installation != nil && installation?.failure == nil
-                    LabeledContent {
-                        if installing {
-                            Button(L10n.tr("Cancel"), action: model.cancelInstallation)
-                        } else {
-                            Button(installation == nil ? L10n.tr("Download") : L10n.tr("Retry")) { model.installSpeakerDetection() }
-                                .disabled(model.isInstalling)
-                        }
-                    } label: {
-                        Text(L10n.tr("Speaker detection"))
-                        Text(L10n.tr("Tells the voices on the other side of a call apart after each meeting, so the transcript and notes show who said what. Runs on this Mac."))
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    if let installation {
-                        if installing { ProgressView(value: installation.progress) }
-                        Text(installation.failure.map { L10n.tr("Download stopped: %@", String($0)) } ?? installation.progressLabel)
-                            .font(.caption)
-                            .foregroundStyle(installing ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
-                    }
-                }
+                speakerRows
             } header: {
-                Text(L10n.tr("Meeting speakers"))
+                sectionHeader(L10n.tr("Meeting speakers"))
             } footer: {
                 Text(L10n.tr("Your microphone is Me. People in the room with you stay part of Me unless speaker detection tells them apart."))
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             Section {
-                LabeledContent {
+                SettingRow(L10n.tr("Improve accuracy"), info: L10n.tr("Larger models handle accents and challenging audio better, but use more memory and take longer. A quiet microphone, the correct language and your personal vocabulary also make a difference.")) {
                     Button(L10n.tr("Open Vocabulary")) { model.selectedPage = .vocabulary }
-                } label: {
-                    Text(L10n.tr("Improve accuracy"))
-                    Text(L10n.tr("Larger models handle accents and challenging audio better, but use more memory and take longer. A quiet microphone, the correct language and your personal vocabulary also make a difference."))
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
-        .formStyle(.grouped)
+        .cardFormStyle()
+        .environment(\.inSettingsForm, true)
         .task { subscriptionSignedIn = CodexSpeechProvider.isSignedIn }
         .task(id: model.settings.language) { appleSpeechAvailable = model.appleSpeechAvailable }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -220,30 +143,141 @@ struct ModelsView: View {
         } message: { Text(error ?? "") }
     }
 
+    /// The speech model dictation uses now, shown large like the hero cards on Home and Notetaker.
+    private var currentModel: some View {
+        let speechModel = model.selectedModel
+        let location = speechModel.processingLocation
+        return HStack(alignment: .center, spacing: 18) {
+            Image(systemName: symbol(for: speechModel.engine))
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 58, height: 58)
+                .background(tint(for: speechModel.engine).gradient, in: Circle())
+                .shadow(color: tint(for: speechModel.engine).opacity(0.3), radius: 8, y: 3)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                    Text(speechModel.localizedName)
+                        .font(.system(size: 19, weight: .semibold))
+                    if model.isModelInstalled(speechModel) {
+                        TagChip(title: L10n.tr("Active"), color: .green)
+                    } else {
+                        TagChip(title: L10n.tr("Not downloaded yet"), color: .orange)
+                    }
+                }
+                Text(speechModel.localizedDetail)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 4) {
+                    Image(systemName: location.isOnDevice ? "lock.laptopcomputer" : "network")
+                    Text(location.isOnDevice ? L10n.tr("Runs on this Mac") : location.disclosure)
+                    Text(verbatim: "·")
+                    Text(speechModel.localizedSizeLabel)
+                    if let names = speechModel.localizedLanguageNames {
+                        Text(verbatim: "·")
+                        if names.count == 1 { Text(names[0]) } else { LanguagesButton(names: names) }
+                    }
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 8)
+    }
+
     @ViewBuilder private var builtInModelRow: some View {
         let installation = model.installation?.id == AppModel.builtInModelID ? model.installation : nil
         let installing = installation != nil && installation?.failure == nil
-        LabeledContent {
-            if installing {
-                Button(L10n.tr("Cancel"), action: model.cancelInstallation)
-            } else if model.meetings.builtInModelInstalled {
-                Button(L10n.tr("Remove"), role: .destructive, action: model.removeBuiltInModel)
-                    .disabled(model.isInstalling || !model.canEditConnections)
-            } else {
-                Button(installation == nil ? L10n.tr("Download") : L10n.tr("Retry"), action: model.installBuiltInModel)
-                    .disabled(model.isInstalling)
+        HStack(spacing: 12) {
+            SymbolTile(symbol: "sparkles", color: .orange, size: 34)
+            SettingRow(L10n.tr("Built-in model · %@", String(BuiltInModel.displayName)),
+                       caption: model.meetings.builtInModelInstalled ? L10n.tr("Runs on this Mac") : String(BuiltInModel.localizedSizeLabel),
+                       info: L10n.tr("Writes meeting notes and edits Medium dictation on this Mac, with no app or account to set up. %@ download. Uses about 1.5 GB of memory while it works and frees it after five idle minutes.", String(BuiltInModel.localizedSizeLabel))) {
+                if installing {
+                    Button(L10n.tr("Cancel"), action: model.cancelInstallation)
+                } else if model.meetings.builtInModelInstalled {
+                    Button(L10n.tr("Remove"), role: .destructive, action: model.removeBuiltInModel)
+                        .disabled(model.isInstalling || !model.canEditConnections)
+                } else {
+                    Button(installation == nil ? L10n.tr("Download") : L10n.tr("Retry"), action: model.installBuiltInModel)
+                        .disabled(model.isInstalling)
+                }
             }
-        } label: {
-            Text(L10n.tr("Built-in model · %@", String(BuiltInModel.displayName)))
-            Text(L10n.tr("Writes meeting notes and edits Medium dictation on this Mac, with no app or account to set up. %@ download. Uses about 1.5 GB of memory while it works and frees it after five idle minutes.", String(BuiltInModel.localizedSizeLabel)))
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
         }
         if let installation {
+            installationStatus(installation, installing: installing)
+        }
+    }
+
+    @ViewBuilder private var speakerRows: some View {
+        if model.speakerDetectionInstalled {
+            SettingRow(L10n.tr("Speaker detection"), info: L10n.tr("Speaker detection is on. BetterWispr tells the voices on the call apart on this Mac and labels them Speaker 1, Speaker 2 and so on. The labels are a first guess that can change while the meeting records, and a more careful pass replaces them when it ends. Rename them above the transcript.")) {
+                TagChip(title: L10n.tr("Active"), color: .green)
+            }
+            SettingToggle(L10n.tr("Tell apart people in the room"),
+                          info: L10n.tr("Also separates the voices on your microphone. The voice your microphone hears longest stays Me and the others get their own speaker numbers, so if someone near you talks more than you do, move your lines back to Me. Your microphone audio is kept on this Mac until the speakers are found, then deleted."),
+                          isOn: setting(\.separateRoomVoices))
+            SettingRow(L10n.tr("My voice"),
+                       caption: model.meetings.isRecordingMyVoice ? L10n.tr("Recording. Keep talking for 30 seconds.") : model.meetings.myVoiceMessage,
+                       info: L10n.tr("Record 30 seconds of yourself talking without long pauses. BetterWispr saves a profile of your voice on this Mac and deletes the recording. When it tells apart people in the room, the microphone voice closest to your profile stays Me, even if someone near you talks more. Without a profile, or when no voice is close to it, the voice heard longest stays Me. Your profile is never uploaded, but Time Machine backs it up. Forget Voices deletes it too.")) {
+                if model.meetings.isRecordingMyVoice {
+                    ProgressView().controlSize(.small)
+                } else {
+                    if model.meetings.hasMyVoice { Button(L10n.tr("Remove"), role: .destructive, action: model.meetings.forgetMyVoice) }
+                    Button(model.meetings.hasMyVoice ? L10n.tr("Record Again") : L10n.tr("Record My Voice")) {
+                        Task { await model.meetings.recordMyVoice() }
+                    }
+                    .disabled(model.isBusy || model.meetings.capturing != nil)
+                }
+            }
+            SettingToggle(L10n.tr("Remember named voices"),
+                          info: L10n.tr("When you name a speaker, a profile of that voice is saved on this Mac. In later meetings, a speaker who sounds like a saved voice shows that name as a suggestion in its name menu, and no name is filled in until you choose one. Name speakers before you quit BetterWispr, because a meeting’s voices are held only in memory until then. A voice profile can identify a person, so ask people before you name them. Profiles are never uploaded, but Time Machine backs them up. Suggestions use SpeakerKit’s cutoff for grouping voices within one meeting, which wasn’t tuned for matching across meetings."),
+                          isOn: setting(\.rememberVoices))
+            SettingRow(L10n.tr("Remembered voices"), caption: forgetFailure,
+                       info: L10n.tr("Deletes every saved voice profile. Names already in your meetings stay. Deleting a meeting deletes the profiles named in it.")) {
+                Button(L10n.tr("Forget Voices…"), role: .destructive) { forgettingVoices = true }
+            }
+            .confirmationDialog(L10n.tr("Forget every remembered voice?"), isPresented: $forgettingVoices) {
+                Button(L10n.tr("Forget Voices"), role: .destructive) {
+                    do {
+                        try model.meetings.forgetVoices()
+                        forgetFailure = nil
+                    } catch {
+                        forgetFailure = L10n.tr("Couldn’t forget voices. %@", String(error.localizedDescription))
+                    }
+                }
+            }
+        } else {
+            let installation = model.installation?.id == AppModel.speakerDetectionID ? model.installation : nil
+            let installing = installation != nil && installation?.failure == nil
+            SettingRow(L10n.tr("Speaker detection"), info: L10n.tr("Tells the voices on the other side of a call apart after each meeting, so the transcript and notes show who said what. Runs on this Mac.")) {
+                if installing {
+                    Button(L10n.tr("Cancel"), action: model.cancelInstallation)
+                } else {
+                    Button(installation == nil ? L10n.tr("Download") : L10n.tr("Retry")) { model.installSpeakerDetection() }
+                        .disabled(model.isInstalling)
+                }
+            }
+            if let installation {
+                installationStatus(installation, installing: installing)
+            }
+        }
+    }
+
+    @ViewBuilder private func installationStatus(_ installation: ModelInstallation, installing: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             if installing { ProgressView(value: installation.progress) }
             Text(installation.failure.map { L10n.tr("Download stopped: %@", String($0)) } ?? installation.progressLabel)
                 .font(.caption)
                 .foregroundStyle(installing ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+        }
+    }
+
+    private func sectionHeader(_ title: String, info: String? = nil) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+            if let info { InfoButton(title: title, text: info) }
         }
     }
 
@@ -252,7 +286,7 @@ struct ModelsView: View {
                 set: { model.settings[keyPath: keyPath] = $0; model.saveSettings() })
     }
 
-    private func modelRow(_ speechModel: SpeechModel) -> some View {
+    private func modelRow(_ speechModel: SpeechModel, info: String? = nil) -> some View {
         let selected = speechModel.id == model.selectedModel.id
         let installation = model.installation?.id == speechModel.id ? model.installation : nil
         let installing = installation != nil && installation?.failure == nil
@@ -260,29 +294,37 @@ struct ModelsView: View {
         let signInMissing = speechModel.engine == .codex && !subscriptionSignedIn
         let unavailable = speechModel.isUnavailable(appleSpeechAvailable: appleSpeechAvailable)
 
-        return HStack(alignment: .top, spacing: 12) {
-            SymbolTile(
-                symbol: speechModel.engine == .apple ? "apple.logo" : "waveform",
-                color: speechModel.engine == .apple ? .gray : .purple,
-                size: 32
-            )
-            VStack(alignment: .leading, spacing: 3) {
+        return HStack(alignment: .center, spacing: 12) {
+            SymbolTile(symbol: symbol(for: speechModel.engine), color: tint(for: speechModel.engine), size: 34)
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(speechModel.localizedName).fontWeight(.medium)
+                    Text(speechModel.localizedName).fontWeight(.semibold)
                     if selected {
-                        badge(signInMissing ? L10n.tr("Selected · Setup required") : unavailable ? L10n.tr("Selected · Unavailable") : L10n.tr("Active"),
-                              color: signInMissing || unavailable ? .orange : .green)
+                        TagChip(title: signInMissing ? L10n.tr("Selected · Setup required") : unavailable ? L10n.tr("Selected · Unavailable") : L10n.tr("Active"),
+                                color: signInMissing || unavailable ? .orange : .green)
                     } else if speechModel.id == "parakeet-ultra" {
-                        badge(L10n.tr("Recommended"), color: .accentColor)
+                        TagChip(title: L10n.tr("Recommended"), color: .accentColor)
                     }
+                    if let info { InfoButton(title: speechModel.localizedName, text: info) }
                 }
                 Text(speechModel.localizedDetail)
-                    .font(.subheadline)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
+                    .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("\(speechModel.localizedSizeLabel) · \(engineLabel(speechModel.engine))")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                HStack(spacing: 4) {
+                    Text("\(speechModel.localizedSizeLabel) · \(engineLabel(speechModel.engine))")
+                    if let names = speechModel.localizedLanguageNames {
+                        Text(verbatim: "·")
+                        if names.count == 1 {
+                            Text(names[0])
+                        } else {
+                            LanguagesButton(names: names)
+                        }
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.tertiary)
                 if signInMissing {
                     Text(L10n.tr("Sign in with codex login in Terminal."))
                         .font(.caption)
@@ -293,26 +335,9 @@ struct ModelsView: View {
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
-                if let names = speechModel.localizedLanguageNames {
-                    if names.count == 1 {
-                        Text(names[0])
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        DisclosureGroup(L10n.tr("%ld languages", names.count)) {
-                            Text(names.formatted(.list(type: .and)))
-                                .foregroundStyle(.secondary)
-                                .textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .font(.caption)
-                    }
-                }
                 if let installation {
-                    if installing { ProgressView(value: installation.progress).padding(.top, 4) }
-                    Text(installation.failure.map { L10n.tr("Download stopped: %@", String($0)) } ?? installation.progressLabel)
-                        .font(.caption)
-                        .foregroundStyle(installing ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+                    installationStatus(installation, installing: installing)
+                        .padding(.top, 4)
                 }
             }
             .multilineTextAlignment(.leading)
@@ -348,20 +373,34 @@ struct ModelsView: View {
                 }
                     .disabled(model.isBusy || preparingSubscription || unavailable)
             } else {
-                Button(installation == nil ? L10n.tr("Download") : L10n.tr("Retry")) { model.installModel(speechModel) }
-                    .disabled(model.isInstalling)
+                Button {
+                    model.installModel(speechModel)
+                } label: {
+                    Label(installation == nil ? L10n.tr("Download") : L10n.tr("Retry"), systemImage: "arrow.down.circle")
+                }
+                .disabled(model.isInstalling)
             }
         }
-        .padding(.vertical, 4)
     }
 
-    private func badge(_ title: String, color: Color) -> some View {
-        Text(title)
-            .font(.caption.weight(.medium))
-            .foregroundStyle(color)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .background(color.opacity(0.15), in: Capsule())
+    private func symbol(for engine: SpeechEngine) -> String {
+        switch engine {
+        case .apple: "apple.logo"
+        case .whisperKit, .parakeet, .cohere: "waveform"
+        case .api: "network"
+        case .codex: "cloud.fill"
+        }
+    }
+
+    private func tint(for engine: SpeechEngine) -> Color {
+        switch engine {
+        case .apple: .gray
+        case .parakeet: .green
+        case .whisperKit: .blue
+        case .cohere: .orange
+        case .api: .purple
+        case .codex: .indigo
+        }
     }
 
     private func engineLabel(_ engine: SpeechEngine) -> String {
@@ -373,6 +412,25 @@ struct ModelsView: View {
         case .api: L10n.tr("API connection")
         case .codex: L10n.tr("Codex subscription")
         }
+    }
+}
+
+/// "25 languages", which lists them in a popover instead of a disclosure that lengthens the row.
+private struct LanguagesButton: View {
+    let names: [String]
+    @State private var showing = false
+
+    var body: some View {
+        Button(L10n.tr("%ld languages", names.count)) { showing.toggle() }
+            .buttonStyle(.link)
+            .popover(isPresented: $showing, arrowEdge: .bottom) {
+                Text(names.formatted(.list(type: .and)))
+                    .font(.callout)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 300, alignment: .leading)
+                    .padding(14)
+            }
     }
 }
 
