@@ -1596,6 +1596,10 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   with no countdown on either card. Don't send leaves the recording on the failure
   card and, with history on, in History. Copy instead leaves the text on the
   clipboard. Escape answers no to both. Both questions stay away under 10:00.
+  Past 5:00 the capsule waveform steps a few times a second instead of moving
+  smoothly, the timer advances a second at a time, and the level still answers
+  to your voice. The recording and the whole transcript are unaffected, and a
+  dictation under 5:00 keeps the smooth waveform.
 - [ ] Toggle-record past one hour. A short toast reminds you it is still recording
   and names the limit, without taking focus or changing the capsule, and comes
   back each hour. The hard stop (4,278,190,080 frames, about 24 hours 45 minutes at
