@@ -1517,7 +1517,10 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   a single 🌐 press no longer opens the emoji picker or starts macOS dictation,
   fn ⌫ deletes, fn ← and fn → move, and an F-key still performs its system
   action. With fn listed under Push to talk, holding fn dictates and fn ⌫
-  passes through without starting a dictation or leaving the microphone on.
+  passes through: the dictation ends on the fn release and nothing is left
+  recording. This holds while BetterWispr's key tap is running; with Press 🌐
+  key to set to Do Nothing, or Input Monitoring denied, fn is heard by the
+  modifier listener instead, so fn ⌫ still starts and ends a short dictation.
 - [ ] A second trigger in the same group: add a side mouse button or F-key to
   Push to talk, hold it, and tap the other push-to-talk trigger while holding
   it. The dictation keeps recording until the trigger that started it is
@@ -1534,9 +1537,10 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   it hides and a toast points to Floating recording capsule in Settings; Undo
   brings it back. Turning that setting off hides it too.
   Dictating while it is hidden still shows the capsule.
-- [ ] A hands-free trigger: in the Shortcuts dialog add ⌥ Space under Hands-free
-  mode and remove it from Push to talk, so the two groups never share a trigger,
-  which the dialog refuses. Press ⌥ Space once and speak. The 108 × 28 point capsule has
+- [ ] A hands-free trigger: in the Shortcuts dialog move ⌥ Space from Push to
+  talk to Hands-free mode, removing it from the first group before adding it to
+  the second, because the dialog refuses a trigger both groups share. Press ⌥
+  Space once and speak. The 108 × 28 point capsule has
   nine waveform bars, a gray × button and a white ✓ button. The circles are
   18 points across with 24-point hit areas. Clicking ✓
   finishes, as does pressing ⌥ Space again; clicking the waveform does nothing.
@@ -1643,14 +1647,15 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   one rounded glass card, with a warning/title row, message below and a dismiss
   button. Accessibility errors keep the Allow action; errors during a meeting
   retain Stop notetaker. Check reduced motion, reduced transparency and increased contrast.
-- [ ] In Settings, click the keyboard shortcut and press a new combination such as
-  ⌃⌥D. ⌥ Space no longer starts dictation; the new shortcut works in hold and
-  toggle mode and is still set after relaunch. While recording a shortcut, Esc
-  cancels and keeps the old one. Held modifiers show on the button as you press
-  them. A letter alone or with only ⇧, or multiple modifiers released without
-  a key are refused with feedback. An F-key alone such as F5 is accepted.
-  A shortcut another app holds shows a toast and the old one keeps
-  working. Reset restores ⌥ Space.
+- [ ] In the Shortcuts dialog, remove ⌥ Space from Push to talk and add ⌃⌥D
+  there instead. ⌥ Space no longer starts dictation; ⌃⌥D holds dictation and is
+  still set after relaunch. Repeat for a two-modifier chord such as ⌘ ⇧, which
+  also dictates only while both keys are held. While recording a shortcut, Esc
+  cancels and keeps the old one. Held modifiers show as you press them. A letter
+  alone or with only ⇧ is refused with a beep. An F-key alone such as F5 is
+  accepted. A trigger another app already holds is saved but warns in the status
+  line that dictation has no shortcut until another is chosen, while the rest of
+  the triggers keep working. Reset to default restores ⌥ Space.
 - [ ] In the Shortcuts dialog, add left Option alone under Push to talk. With
   Accessibility enabled, it saves as Left Option, holds dictation inside
   BetterWispr and TextEdit, and survives relaunch. Repeat for right Option,
@@ -1661,10 +1666,11 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   Recording ⌥ Space must still save the combination, not Option alone.
   Cancelling capture, closing the dialog and Reset must remove the temporary
   listeners.
-- [ ] With Accessibility denied, selecting a modifier-only shortcut explains the
-  required permission and keeps the previous shortcut. Revoke permission with a
-  saved modifier shortcut, relaunch, then grant it again and return to BetterWispr;
-  the saved shortcut resumes working. Ordinary combinations remain available.
+- [ ] With Accessibility denied, adding a modifier-only trigger saves it and the
+  dialog explains the missing permission with an Allow… button, while the
+  trigger does nothing until it is granted. Revoke permission with a saved
+  modifier trigger, relaunch, then grant it again and return to BetterWispr; it
+  resumes working. Ordinary combinations remain available.
 - [ ] On a fresh install, open Settings > Shortcut and confirm the Cancel
   shortcut is empty and its caption says Escape still cancels. Record ⌃⌥K. With
   no dictation running, confirm ⌃⌥K still reaches other apps. Start a dictation

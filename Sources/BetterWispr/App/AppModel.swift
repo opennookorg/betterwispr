@@ -258,6 +258,8 @@ final class AppModel {
     @ObservationIgnored private var heldTrigger: DictationTrigger?
     /// Kept apart from `shortcutPressedAt` because another trigger may be holding a dictation while fn taps.
     @ObservationIgnored private var functionPressStarted: Date?
+    /// Whether the held fn press became a chord, so its release ends the session instead of listening hands-free.
+    @ObservationIgnored private var functionPressWasChord = false
     @ObservationIgnored private var doubleTapRecordingWasActive = false
     private(set) var activeTrigger: DictationTrigger?
     private(set) var functionKeySystemAction = FunctionKeySystemAction.current()
@@ -479,19 +481,18 @@ final class AppModel {
     private func functionPressed() {
         doubleTapRecordingWasActive = isBusy
         doubleTap.press(Date())
+        functionPressWasChord = false
         guard settings.pushToTalkTriggers.contains(where: \.isFunctionTap), !isBusy else { return }
         functionPressStarted = Date()
         startRecording(held: true, trigger: .keyboard(.functionTap))
     }
 
-    /// The held function key turned out to be a chord such as fn ⌫, so the dictation its press started isn't wanted.
+    /// The held function key became a chord such as fn ⌫, so its release ends the session instead of handing it to
+    /// hands-free. Nothing is dropped here: whatever was said still finishes on the release.
     private func functionChorded() {
         doubleTap.reset()
         guard functionPressStarted != nil else { return }
-        functionPressStarted = nil
-        guard phase == .preparing || phase == .recording else { return }
-        // Not from inside the event-tap callback: a slow one is what makes macOS disable the tap.
-        Task { @MainActor [weak self] in self?.dropFunctionSession() }
+        functionPressWasChord = true
     }
 
     /// macOS disabled the tap, so the fn release never arrives: end the session the press started.
@@ -517,6 +518,10 @@ final class AppModel {
             guard functionPressStarted != nil else { return }
             functionPressStarted = nil
             guard phase == .preparing || phase == .recording else { return }
+            if functionPressWasChord {
+                if phase == .recording { finishRecording() } else { dropFunctionSession() }
+                return
+            }
             isHeldSession = false
             if phase == .recording { statusMessage = listeningStatus }
         case .secondTap:

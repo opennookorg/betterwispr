@@ -13,6 +13,8 @@ final class FunctionKeyTap {
     private var runLoopSource: CFRunLoopSource?
     private var tapProxy: CGEventTapProxy?
     private var heldDownEvent: CGEvent?
+    /// The modifier flags at the fn press, so a modifier added later can be told from one that lifts.
+    private var heldDownFlags: CGEventFlags = []
     private(set) var heldDownPutBack = false
     private var fnDownAt: Date?
     private static let globeKeyCode: Int64 = 179
@@ -29,6 +31,7 @@ final class FunctionKeyTap {
         guard tap == nil else { return }
         heldDownEvent = nil
         heldDownPutBack = false
+        heldDownFlags = []
         fnDownAt = nil
         // An active tap needs Accessibility; Input Monitoring is what delivers keyboard events to it.
         switch IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) {
@@ -93,7 +96,7 @@ final class FunctionKeyTap {
             return nil
         }
         guard keycode == Int64(kVK_Function) else {
-            putBackHeldDownIfNeeded()
+            putBackHeldDownIfNeeded(type, event)
             return event
         }
         let down = event.flags.contains(.maskSecondaryFn)
@@ -101,6 +104,7 @@ final class FunctionKeyTap {
             fnDownAt = Date()
             heldDownEvent = event.copy()
             heldDownPutBack = false
+            heldDownFlags = event.flags
             onPress?()
             return nil
         }
@@ -118,9 +122,13 @@ final class FunctionKeyTap {
         return nil
     }
 
-    /// A key arrived while the consumed fn press was held: put it back ahead of the chord key.
-    private func putBackHeldDownIfNeeded() {
+    /// A key arrived while the consumed fn press was held: put it back ahead of the chord key. Only a new key or a
+    /// modifier added to the hold makes it a chord; releasing a key that was already down does not.
+    private func putBackHeldDownIfNeeded(_ type: CGEventType, _ event: CGEvent) {
         guard !heldDownPutBack, let down = heldDownEvent else { return }
+        let added = event.flags.intersection(.deviceIndependentFlagsMask).rawValue
+            & ~heldDownFlags.intersection(.deviceIndependentFlagsMask).rawValue
+        guard type == .keyDown || (type == .flagsChanged && added != 0) else { return }
         heldDownPutBack = true
         if let proxy = tapProxy { down.tapPostEvent(proxy) }
         onChord?()
