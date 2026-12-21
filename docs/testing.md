@@ -196,8 +196,10 @@ the FluidAudio 0.18.7 sources and the published Core ML repository only.
   clip both come back correctly; a fixed language still constrains the output.
 - [ ] Switching between the two Cohere models in Models loads the other
   checkpoint, and nothing from the previous model is pasted.
-- [ ] A cancelled download leaves no half-installed entry in Models, and Remove
-  deletes only that model's folder.
+- [ ] A cancelled download writes no `.betterwispr-installed` marker, so Models
+  offers that model's Download button again. There is no Remove action for
+  downloaded speech models; deleting `Models/Cohere/<folderName>` by hand makes
+  the app treat only that model as not installed.
 
 ## Microphone silence and stop stall check, 2026-10-31
 

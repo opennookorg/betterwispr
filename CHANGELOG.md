@@ -7,7 +7,7 @@ All notable changes to BetterWispr are listed here. The format follows
 ## [Unreleased]
 
 ### Added
-- Cohere Transcribe 2 Nano, a second Cohere model in Models, on macOS 15 and later. It covers the same 14 languages as Cohere Transcribe in a smaller download of about 585 MB, keeps audio on this Mac, and detects the spoken language on its own, so Spoken language can stay on Detect automatically. The two models install and uninstall separately, and an existing Cohere Transcribe installation keeps the decoder it already has and stays selected. Downloading still starts only from its Download button in Models.
+- Cohere Transcribe 2 Nano, a second Cohere model in Models, on macOS 15 and later. It covers the same 14 languages as Cohere Transcribe in a smaller download of about 585 MB, keeps audio on this Mac, and detects the spoken language on its own, so Spoken language can stay on Detect automatically. Each model installs into its own folder and is listed separately, and an existing Cohere Transcribe installation keeps the decoder it already has and stays selected. Downloading still starts only from its Download button in Models.
 
 ### Fixed
 - Detect Google Meet calls whose browser window title uses a nonbreaking space in "Google Meet". Meeting detection now treats Unicode whitespace as ordinary spaces when matching window titles.
