@@ -118,8 +118,11 @@ the policy immediately and persist through the existing workspace store.
    at `AppSettings.maximumRecordingDuration` (30 minutes by default, set in Settings
    under Stop long dictations after) counted in frames at the file's sample rate and
    never past `maximumFrames`, which keeps the file readable by WhisperKit's 32-bit
-   `AVAudioFrameCount` conversions and finishes like a normal stop, and the
-   ten-minute threshold for asking before an API upload or auto-paste. A cap under
+   `AVAudioFrameCount` conversions and finishes like a normal stop, the ten-minute
+   threshold for asking before an API upload or auto-paste, and the five-minute
+   point past which the ticker wakes once a second, audio levels arrive in two
+   batches a second and the waveform draws at 30 frames a second, so a forgotten
+   recording stops driving the main actor and the GPU at display rate. A cap under
    an hour ends the recording before the first reminder.
 2. Validate the selected provider and check microphone permission. Apple speech
    authorization and API-key checks still precede capture. Installed neural-model

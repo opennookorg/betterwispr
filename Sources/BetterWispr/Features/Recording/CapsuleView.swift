@@ -1120,7 +1120,11 @@ private struct CapsuleWaveform: View {
     var vertical = false
 
     var body: some View {
-        Waveform(mode: mode, animated: animated, count: count, vertical: vertical)
+        Waveform(mode: mode, animated: animated, count: count, vertical: vertical, animationInterval: animationInterval)
+    }
+
+    private var animationInterval: TimeInterval? {
+        !isNotetaking && model.isExtendedRecording ? DictationLimits.extendedFrameInterval : nil
     }
 
     private var mode: Waveform.Mode {
@@ -1203,6 +1207,8 @@ struct Waveform: View {
     var count = 5
     /// A side capsule reads top to bottom, so its trace runs down the capsule instead of across it.
     var vertical = false
+    /// The shortest time between frames; nil follows the display, which keeps the trace smooth.
+    var animationInterval: TimeInterval?
     @State private var history = LevelHistory()
 
     private static let barWidth: CGFloat = 2
@@ -1213,11 +1219,11 @@ struct Waveform: View {
     var body: some View {
         switch mode {
         case .listening(let levels) where animated:
-            TimelineView(.animation) { context in
+            TimelineView(.animation(minimumInterval: animationInterval)) { context in
                 scrolling(levels, at: context.date)
             }
         case .processing where animated:
-            TimelineView(.animation) { context in
+            TimelineView(.animation(minimumInterval: animationInterval)) { context in
                 bars(at: context.date)
             }
         default:

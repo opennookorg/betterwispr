@@ -1703,6 +1703,10 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   with no countdown on either card. Don't send leaves the recording on the failure
   card and, with history on, in History. Copy instead leaves the text on the
   clipboard. Escape answers no to both. Both questions stay away under 10:00.
+  Past 5:00 the capsule waveform keeps moving and answers to your voice about half
+  a second late, and with the dashboard open its timer advances a second at a time
+  without skipping one. The recording and the whole transcript are unaffected, and
+  a dictation under 5:00 looks as it did before.
 - [ ] In Settings > Dictation, Stop long dictations after shows 30
   minutes on a workspace saved before this change. Set it to 15 minutes and
   toggle-record past 15:00: the recording finishes by itself, a Recording stopped

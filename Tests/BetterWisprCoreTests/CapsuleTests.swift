@@ -607,3 +607,19 @@ func pendingSendStaysCancellableThroughTheFinalPromptCheck(delay: Duration) asyn
     #expect(CapsuleController.screenIndex(showing: [CGRect(x: 9000, y: 9000, width: 900, height: 600)], in: screens) == nil)
     #expect(CapsuleController.screenIndex(showing: [], in: screens) == nil)
 }
+
+@Test @MainActor func extendedRecordingFlagTracksThresholdAndResetsWhenRecordingEnds() {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let model = AppModel(store: LocalStore(directory: folder), startsServices: false)
+    model.phase = .recording
+
+    model.advanceRecording(to: DictationLimits.extendedRecordingDuration - 1)
+    #expect(!model.isExtendedRecording)
+
+    model.advanceRecording(to: DictationLimits.extendedRecordingDuration)
+    #expect(model.isExtendedRecording)
+
+    model.phase = .transcribing
+    #expect(!model.isExtendedRecording)
+}
