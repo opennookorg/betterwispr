@@ -48,7 +48,8 @@ public struct FocusedAppIntegration: TextOutputIntegration {
             return .copiedForManualPaste
         }
         if !isDestinationReady(for: target) {
-            guard returnsToTarget, shouldRestoreFocus(for: target) else {
+            guard returnsToTarget, Self.hasRecordedDestination(expectedFocus: expectedFocus, expectedWindow: expectedWindow),
+                  windowIsOpen(in: target), shouldRestoreFocus(for: target) else {
                 _ = try await ClipboardIntegration().deliver(text, to: nil)
                 return .copiedForManualPaste
             }
@@ -275,6 +276,23 @@ public struct FocusedAppIntegration: TextOutputIntegration {
             return currentWindow == nil || windowMatches(expectedWindow, current: currentWindow)
         }
         return windowMatches(expectedWindow, current: currentWindow)
+    }
+
+    /// Whether dictation recorded a field or a window whose focus can be confirmed after raising the app; with neither, a raised app would paste into whatever it focuses.
+    static func hasRecordedDestination(expectedFocus: AXUIElement?, expectedWindow: AXUIElement?) -> Bool {
+        expectedFocus != nil || expectedWindow != nil
+    }
+
+    /// Whether the recorded window is still one of the app's windows, so a closed starting window falls back to copying instead of raising another window.
+    private func windowIsOpen(in target: NSRunningApplication) -> Bool {
+        guard let expectedWindow else { return true }
+        return Self.windowIsOpen(expectedWindow, in: target)
+    }
+
+    static func windowIsOpen(_ window: AXUIElement, in app: NSRunningApplication) -> Bool {
+        let application = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(application, 0.1)
+        return application.elements(kAXWindowsAttribute).contains { CFEqual(window, $0) }
     }
 
     /// Restoration can only help when another app is frontmost or another window of the same app is focused; moving to a different field or tab inside the same window fails fast.

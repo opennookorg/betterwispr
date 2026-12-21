@@ -48,6 +48,17 @@ import Testing
 }
 
 @MainActor
+@Test func focusRestorationNeedsARecordedDestinationToConfirm() {
+    let field = AXUIElementCreateApplication(1)
+    let window = AXUIElementCreateApplication(10)
+
+    #expect(FocusedAppIntegration.hasRecordedDestination(expectedFocus: field, expectedWindow: window))
+    #expect(FocusedAppIntegration.hasRecordedDestination(expectedFocus: field, expectedWindow: nil))
+    #expect(FocusedAppIntegration.hasRecordedDestination(expectedFocus: nil, expectedWindow: window))
+    #expect(!FocusedAppIntegration.hasRecordedDestination(expectedFocus: nil, expectedWindow: nil))
+}
+
+@MainActor
 @Test func waitForDestinationActivatesRetriesAndConfirmsAfterSettle() async {
     var activations = 0
     var ready = false
