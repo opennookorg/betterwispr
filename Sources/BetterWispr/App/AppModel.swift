@@ -329,7 +329,8 @@ final class AppModel {
         guard startsServices else { return }
         self.mediaPauser.onMuteFailure = { ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t mute other apps"), $0)) }
         self.mediaPauser.onDuckFailure = { ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t lower other apps"), $0)) }
-        if settings.pauseMediaWhileDictating || (settings.musicModeWhileDictating && !MediaPauser.ducksSystemAudio) { Task { await AppleEventMediaPlayers.requestPermission() } }
+        let asksAppleEvents = (settings.pauseMediaWhileDictating && !settings.musicModeWhileDictating) || (settings.musicModeWhileDictating && !MediaPauser.ducksSystemAudio)
+        if asksAppleEvents { Task { await AppleEventMediaPlayers.requestPermission() } }
         AudioRecorder.removeLeftovers()
         Task { [weak self] in
             while !Task.isCancelled {
