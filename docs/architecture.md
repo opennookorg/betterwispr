@@ -204,9 +204,11 @@ the policy immediately and persist through the existing workspace store.
    and `kAXMainAttribute`) and activates the starting app (`kAXFrontmostAttribute`
    and `NSRunningApplication.activate()`), waiting briefly until the starting app,
    window and focused element are confirmed active before posting `⌘V`. Moving to
-   a different field or tab inside the same window, closing the starting window or
-   turning the setting off falls back to copy/manual paste instead of pasting
-   elsewhere. Selected-text cleanup never switches focus. With "Copy to clipboard"
+   a different field or tab inside the same window, closing the starting window,
+   starting from an app that recorded neither a field nor a window, or turning the
+   setting off falls back to copy/manual paste instead of pasting elsewhere; a
+   closed starting window is detected from its element before anything is raised.
+   Selected-text cleanup never switches focus. With "Copy to clipboard"
    on, leave the transcript on the clipboard. With it off, restore clipboard
    contents without overwriting newer user clipboard changes. Make failed
    insertion recoverable through copy either way.

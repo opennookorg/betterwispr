@@ -49,7 +49,7 @@ public struct FocusedAppIntegration: TextOutputIntegration {
         }
         if !isDestinationReady(for: target) {
             guard returnsToTarget, Self.hasRecordedDestination(expectedFocus: expectedFocus, expectedWindow: expectedWindow),
-                  windowIsOpen(in: target), shouldRestoreFocus(for: target) else {
+                  isStartingWindowOpen, shouldRestoreFocus(for: target) else {
                 _ = try await ClipboardIntegration().deliver(text, to: nil)
                 return .copiedForManualPaste
             }
@@ -283,16 +283,16 @@ public struct FocusedAppIntegration: TextOutputIntegration {
         expectedFocus != nil || expectedWindow != nil
     }
 
-    /// Whether the recorded window is still one of the app's windows, so a closed starting window falls back to copying instead of raising another window.
-    private func windowIsOpen(in target: NSRunningApplication) -> Bool {
+    /// Whether the recorded window is still open, so a closed starting window falls back to copying instead of raising another window. A closed window's element stops answering; a sheet or child window the app's own window list leaves out still answers.
+    private var isStartingWindowOpen: Bool {
         guard let expectedWindow else { return true }
-        return Self.windowIsOpen(expectedWindow, in: target)
+        return Self.windowIsOpen(expectedWindow)
     }
 
-    static func windowIsOpen(_ window: AXUIElement, in app: NSRunningApplication) -> Bool {
-        let application = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(application, 0.1)
-        return application.elements(kAXWindowsAttribute).contains { CFEqual(window, $0) }
+    static func windowIsOpen(_ window: AXUIElement) -> Bool {
+        AXUIElementSetMessagingTimeout(window, 0.1)
+        var role: CFTypeRef?
+        return AXUIElementCopyAttributeValue(window, kAXRoleAttribute as CFString, &role) == .success
     }
 
     /// Restoration can only help when another app is frontmost or another window of the same app is focused; moving to a different field or tab inside the same window fails fast.

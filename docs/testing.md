@@ -16,7 +16,8 @@ passed. The checks below have not been exercised in the running app yet.
 - [ ] ⌘, and the menu bar's Settings… open the Settings window in front, also
   with Show in Dock off. The sidebar's Settings… button opens it too.
 - [ ] The toolbar shows General, Dictation, Output, Feedback, Meetings, Privacy
-  and About. Each tab scrolls, and every former Settings row appears exactly once.
+  and About. Each tab scrolls, and every former Settings row appears once,
+  apart from Vocabulary, which is now a page of its own in the sidebar.
 - [ ] Each ⓘ button opens a popover with the row's full explanation; VoiceOver
   reads "More about …" and the text.
 - [ ] Search "clipboard", "calendar" and "sound": results name their tab and

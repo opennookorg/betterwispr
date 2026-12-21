@@ -7,7 +7,7 @@ All notable changes to BetterWispr are listed here. The format follows
 ## [Unreleased]
 
 ### Added
-- Return to starting window, in Settings > Output under Paste into the active app and on by default. If you start dictating in one app or window and switch to another app or window (such as a web page) while speaking, stopping dictation brings back the starting app and window via Accessibility, confirms the original destination is active, and pastes there. Moving to a different field or tab inside the same window, closing the starting window, cancelling, or turning the setting off falls back to copying the transcript for manual paste instead of pasting elsewhere. Selected-text cleanup never switches focus.
+- Return to starting window, in Settings > Output under Paste into the active app and on by default. If you start dictating in one app or window and switch to another app or window (such as a web page) while speaking, stopping dictation brings back the starting app and window via Accessibility, confirms the original destination is active, and pastes there. Moving to a different field or tab inside the same window, closing the starting window, or turning the setting off falls back to copying the transcript for manual paste instead of pasting elsewhere. Cancelling still pastes nothing. Selected-text cleanup never switches focus.
 - Allowing Accessibility always opens Privacy & Security > Accessibility in System Settings. macOS shows its own Accessibility prompt only once and not while it still holds an earlier entry for the app, for example after a rebuild with a different signature, so the Allow buttons in Settings, onboarding, the Home page, the capsule and toasts could do nothing. Turn BetterWispr on in the list, or add it with +.
 
 ### Changed
