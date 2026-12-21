@@ -807,6 +807,10 @@ final class AppModel {
     @discardableResult
     func startDictationShortcut(retryDelay: Duration = .seconds(1)) -> Task<Void, Never>? {
         let restored = restoreMicrophoneKey(recovering: true)
+        // A preference that lost its F5 push-to-talk trigger can't be honoured, so it is not left claiming to be on.
+        if settings.usesInternalMicrophoneKey, !settings.hasMicrophoneKeyTrigger, !microphoneKeyRecoveryNeeded {
+            try? saveMicrophoneKeyPreference(false)
+        }
         registerShortcut()
         if restored, settings.usesInternalMicrophoneKey { setMicrophoneKeyRemapped(true) }
         guard !restored, microphoneKeyWaitingForLock else { return nil }
@@ -1200,6 +1204,8 @@ final class AppModel {
 
     private func toggleRecording(formatting: Bool, trigger: DictationTrigger? = nil) {
         if phase == .recording { finishRecording(); return }
+        // A second press before the microphone is running ends the session, as the double-tap does.
+        if phase == .preparing { cancelRecording(); return }
         startRecording(held: false, formatting: formatting, trigger: trigger)
     }
 

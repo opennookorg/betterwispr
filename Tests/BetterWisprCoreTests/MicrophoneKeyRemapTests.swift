@@ -146,6 +146,54 @@ private enum RecoveryTiming: CaseIterable {
     case idle, dictating, dictatingWithShortcutCapture
 }
 
+@Test @MainActor func aFailedRemapWriteLeavesTheMicrophoneKeyOptionOff() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let remap = fixture.makeRemap()
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let store = LocalStore(directory: fixture.directory)
+    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: remap,
+                         makeTriggerShortcut: { _ in hotKey })
+    model.applyDictationTriggers(pushToTalk: [.keyboard(.f5)], handsFree: [])
+    fixture.refusesWrite = true
+    model.setMicrophoneKeyRemapped(true)
+    #expect(!model.microphoneKeyRemapped)
+    #expect(!model.microphoneKeyOptionEnabled)
+    #expect(!remap.needsRecovery)
+    #expect(model.microphoneKeyError != nil)
+    #expect(try store.load().settings.usesInternalMicrophoneKey == false)
+    #expect(fixture.mapping == "(null)")
+
+    fixture.refusesWrite = false
+    model.setMicrophoneKeyRemapped(true)
+    #expect(model.microphoneKeyRemapped)
+    #expect(model.microphoneKeyOptionEnabled)
+}
+
+@Test @MainActor func aWorkspaceWhoseMicrophoneKeyLostItsF5TriggerDropsThePreferenceAtLaunch() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let store = LocalStore(directory: fixture.directory)
+    var state = SavedState()
+    state.settings.dictationMode = .toggle
+    state.settings.shortcut = .f5
+    state.settings.usesInternalMicrophoneKey = true
+    try store.save(state)
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
+                         makeTriggerShortcut: { _ in hotKey })
+    // A toggle shortcut saved before triggers existed moves to hands-free, where the key option does not apply.
+    #expect(model.settings.handsFreeTriggers == [.keyboard(.f5)])
+    #expect(!model.settings.hasMicrophoneKeyTrigger)
+    model.startDictationShortcut()
+    #expect(!model.microphoneKeyRemapped)
+    #expect(!model.microphoneKeyOptionEnabled)
+    #expect(fixture.writes == 0)
+    #expect(try store.load().settings.usesInternalMicrophoneKey == false)
+}
+
 @Test(arguments: RecoveryTiming.allCases)
 @MainActor private func launchRetriesRecoveryAfterTheWriterReleasesTheLock(timing: RecoveryTiming) async throws {
     let fixture = RemapFixture()

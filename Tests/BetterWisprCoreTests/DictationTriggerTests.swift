@@ -338,6 +338,20 @@ private func decodeLegacySettings(mode: String?, shortcut: [String: Any] = ["key
     #expect(model.phase != .preparing)
 }
 
+@Test @MainActor func aSecondHandsFreePressWhileTheMicrophoneStartsStopsTheDictation() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let model = AppModel(store: LocalStore(directory: folder), startsServices: false)
+    model.settings.soundEffects = false
+    defer { model.discardRecording() }
+    model.applyDictationTriggers(pushToTalk: [], handsFree: [.keyboard(.optionSpace)])
+    model.triggerPressed(.keyboard(.optionSpace))
+    #expect(model.phase == .preparing && !model.isHeldSession)
+    // The same press stops a session that is still starting instead of being dropped.
+    model.triggerPressed(.keyboard(.optionSpace))
+    #expect(model.phase != .preparing && model.phase != .recording)
+}
+
 @Test func hintsNameTheTriggerThatActuallyListens() {
     var settings = AppSettings()
     settings.pushToTalkTriggers = [.mouse(button: 3)]
