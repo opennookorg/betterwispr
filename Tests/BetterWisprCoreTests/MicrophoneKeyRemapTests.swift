@@ -626,32 +626,6 @@ private enum MicrophoneKeyExit: CaseIterable {
     #expect(fixture.writes == 1)
 }
 
-@Test @MainActor func aShortcutStillChangesWhenTheKeyboardCannotBeRestored() throws {
-    let fixture = RemapFixture()
-    defer { try? FileManager.default.removeItem(at: fixture.directory) }
-    var owner: MicrophoneKeyRemap? = fixture.makeRemap()
-    try owner?.enable()
-    owner = nil
-    fixture.refusesWrite = true
-    let hotKey = TestDictationHotKey()
-    hotKey.occupied = false
-    let replacement = TestDictationHotKey()
-    replacement.occupied = false
-    let model = AppModel(store: LocalStore(directory: fixture.directory), startsServices: false,
-                         microphoneKeyRemap: fixture.makeRemap(), globalShortcut: hotKey,
-                         makeReplacementShortcut: { replacement })
-    model.settings.shortcut = .f5
-    model.startDictationShortcut()
-    #expect(model.microphoneKeyRecoveryNeeded)
-
-    model.changeShortcut(.optionSpace)
-
-    #expect(model.settings.shortcut == .optionSpace)
-    #expect(!model.settings.usesInternalMicrophoneKey)
-    #expect(hotKey.isRegistered)
-    #expect(try LocalStore(directory: fixture.directory).load().settings.shortcut == .optionSpace)
-}
-
 @Test @MainActor func anUnavailableShortcutTurnsTheMicrophoneKeyOptionOff() throws {
     let fixture = RemapFixture()
     defer { try? FileManager.default.removeItem(at: fixture.directory) }

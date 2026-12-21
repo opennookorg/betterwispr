@@ -42,7 +42,7 @@ enum DictationQuestion: Equatable {
         switch self {
         case .send: L10n.tr("If you don’t send it, the recording stays on your Mac.")
         case .paste: L10n.tr("Copy instead leaves the text on your clipboard.")
-        case .translate: L10n.tr("You can copy the original if you decline.")
+        case .translate: L10n.tr("If you decline, the dictation is delivered without translation.")
         }
     }
     var approval: String {
@@ -543,18 +543,7 @@ final class AppModel {
                 try replacement.register(shortcut, withShift: wantsShiftShortcut(for: shortcut))
                 // Keep the old registration until the new shortcut has been saved.
                 // Journal removal can fail after the save. Use the saved shortcut in that case.
-                guard restoreMicrophoneKey(disabling: true, replacementShortcut: shortcut) else {
-                    // The saved keyboard state can't be cleared right now. Change the shortcut
-                    // anyway, so a mapping that can't be restored never blocks it.
-                    replacement.unregister()
-                    try globalShortcut.register(shortcut, withShift: wantsShiftShortcut(for: shortcut))
-                    settings.shortcut = shortcut
-                    settings.usesInternalMicrophoneKey = false
-                    if statusMessage == shortcutWarning { statusMessage = "" }
-                    microphoneKeyShortcutRetryPending = false
-                    saveSettings()
-                    return
-                }
+                restoreMicrophoneKey(disabling: true, replacementShortcut: shortcut)
                 guard settings.shortcut == shortcut else {
                     replacement.unregister()
                     return
@@ -1330,7 +1319,8 @@ final class AppModel {
                 guard self.generation == token else { return }
                 let command = recording.settings.voiceTranslationCommands && !recording.suppressesVoiceTranslation
                     ? DictationTranslator.voiceCommand(in: raw) : nil
-                let translationLanguage = recording.translationLanguage ?? command?.language
+                // A spoken command names its target later than the menu bar or the capsule, so it wins.
+                let translationLanguage = command?.language ?? recording.translationLanguage
                 let source = command?.text ?? raw
                 let recognized = recording.settings.chineseScript?.convert(source, language: language) ?? source
                 let lightlyCleaned = TranscriptCleaner.clean(recognized, language: language)
@@ -1563,29 +1553,38 @@ final class AppModel {
         phase = .transcribing
         operation = Task { [weak self] in
             guard let self else { return }
+            let result: Transcript
             do {
-                let result = try await self.translatedTranscript(recovery.transcript, to: recovery.language,
-                                                                 settings: self.settings, token: token)
-                guard self.generation == token, !Task.isCancelled else { return }
-                _ = try await ClipboardIntegration().deliver(result.text, to: nil)
-                guard self.generation == token, !Task.isCancelled else { return }
-                self.partialTranscript = result.text
-                self.failedTranslation = nil
-                var persistenceWarning: String?
-                if self.settings.saveHistory, let index = self.history.firstIndex(of: recovery.transcript) {
-                    let original = self.history[index]
-                    self.history[index] = result
-                    do { try self.persist() } catch {
-                        self.history[index] = original
-                        persistenceWarning = error.localizedDescription
-                    }
-                }
-                self.statusMessage = persistenceWarning.map { L10n.tr("History could not be saved: %@", $0) } ?? ""
-                self.present(.completed(L10n.tr("Copied to clipboard")), for: 1.6)
+                result = try await self.translatedTranscript(recovery.transcript, to: recovery.language,
+                                                             settings: self.settings, token: token)
             } catch {
                 guard self.generation == token, !Task.isCancelled else { return }
                 self.showTranslationFailure(recovery.transcript, language: recovery.language, error: error, save: false)
+                return
             }
+            guard self.generation == token, !Task.isCancelled else { return }
+            self.partialTranscript = result.text
+            self.failedTranslation = nil
+            var persistenceWarning: String?
+            if self.settings.saveHistory, let index = self.history.firstIndex(of: recovery.transcript) {
+                let original = self.history[index]
+                self.history[index] = result
+                do { try self.persist() } catch {
+                    self.history[index] = original
+                    persistenceWarning = error.localizedDescription
+                }
+            }
+            do {
+                _ = try await ClipboardIntegration().deliver(result.text, to: nil)
+            } catch {
+                guard self.generation == token, !Task.isCancelled else { return }
+                self.statusMessage = error.localizedDescription
+                self.present(.failed(DictationFailure(title: L10n.tr("Couldn’t copy the translation"),
+                                                     message: error.localizedDescription)), for: 6)
+                return
+            }
+            self.statusMessage = persistenceWarning.map { L10n.tr("History could not be saved: %@", $0) } ?? ""
+            self.present(.completed(L10n.tr("Copied to clipboard")), for: 1.6)
         }
     }
 
@@ -1638,6 +1637,8 @@ final class AppModel {
         discardRecording()
         if let recovery {
             failedTranslation = recovery
+            partialTranscript = recovery.transcript.text
+            statusMessage = recovery.message
             phase = .translationFailed
             return
         }

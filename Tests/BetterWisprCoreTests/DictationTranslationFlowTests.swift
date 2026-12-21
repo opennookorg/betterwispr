@@ -256,3 +256,24 @@ private func settle(_ model: AppModel, timeout: Duration = .seconds(3)) async th
     #expect(model.history.map(\.text) == ["Le build est prêt."])
     #expect(model.history.first?.translation == nil)
 }
+
+@Test @MainActor func aSpokenCommandOutranksTheChosenTarget() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    var requests: [(source: String, target: String)] = []
+    let (recording, model) = try translationFixture(dictated: "Traduis en anglais. Le build est prêt.", in: folder, translate: { source, target, _ in
+        requests.append((source, target))
+        return "The build is ready."
+    }, prepare: { settings in
+        settings.voiceTranslationCommands = true
+    })
+    recording.translationLanguage = "de"
+
+    model.transcribe(recording)
+    try await settle(model)
+
+    try #require(requests.count == 1)
+    #expect(requests.first?.target == "en")
+    #expect(requests.first?.source == "Le build est prêt.")
+}

@@ -105,8 +105,8 @@ final class MicrophoneKeyRemap {
         } else {
             // A journal we can't read still means our rule may be installed. Remove only that
             // rule and keep the file, so a damaged journal can't lock the microphone key or the
-            // shortcut for good.
-            removeOurRule()
+            // shortcut for good, but only once the keyboard confirms the rule is gone.
+            guard removeOurRule() else { throw RemapError.write }
             let unreadable = journalURL.appendingPathExtension("unreadable")
             try? FileManager.default.removeItem(at: unreadable)
             try? FileManager.default.moveItem(at: journalURL, to: unreadable)
@@ -140,11 +140,21 @@ final class MicrophoneKeyRemap {
     }
 
     /// Removes just the rule this app adds, for a journal that can no longer say what it replaced.
-    private func removeOurRule() {
-        guard let services = try? keyboards() else { return }
-        for service in services {
-            guard let current = try? rules(on: service), current.contains(Self.microphoneToF5) else { continue }
-            try? write(current.filter { $0 != Self.microphoneToF5 }, to: service)
+    /// Returns false when a keyboard may still carry it, so the journal stays for another attempt.
+    private func removeOurRule() -> Bool {
+        do {
+            let services = try keyboards()
+            // Without a keyboard to read, a rule may still be installed on one.
+            guard !services.isEmpty else { return false }
+            for service in services {
+                guard let current = try rules(on: service), current.contains(Self.microphoneToF5) else { continue }
+                let without = current.filter { $0 != Self.microphoneToF5 }
+                try write(without, to: service)
+                guard try rules(on: service) == without else { return false }
+            }
+            return true
+        } catch {
+            return false
         }
     }
 
