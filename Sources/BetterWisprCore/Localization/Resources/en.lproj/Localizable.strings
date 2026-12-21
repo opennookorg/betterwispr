@@ -855,6 +855,8 @@
 "The endpoint did not return a supported transcription response. Check its API format and model." = "The endpoint did not return a supported transcription response. Check its API format and model.";
 "The endpoint redirected the request. Enter its final URL in Models; audio and keys are never forwarded to redirects." = "The endpoint redirected the request. Enter its final URL in Models; audio and keys are never forwarded to redirects.";
 "The existing workspace could not be read, so it will not be overwritten. Back it up in %@ and restart." = "The existing workspace could not be read, so it will not be overwritten. Back it up in %@ and restart.";
+"The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac and is kept in History." = "The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac and is kept in History.";
+"The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac, and you can try it again now." = "The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac, and you can try it again now.";
 "The languages of Whisper Large v3 Turbo in a compressed build that takes less disk space." = "The languages of Whisper Large v3 Turbo in a compressed build that takes less disk space.";
 "The microphone stopped delivering audio. Reconnect it or choose another input in Settings." = "The microphone stopped delivering audio. Reconnect it or choose another input in Settings.";
 "The model returned an empty answer. Try again or choose another model." = "The model returned an empty answer. Try again or choose another model.";

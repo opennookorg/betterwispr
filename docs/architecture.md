@@ -99,8 +99,11 @@ the policy immediately and persist through the existing workspace store.
    are still hints, but `AppSettings.replacements` drops them before
    `VocabularyProcessor` rewrites dictation, meeting and media text.
    Provider partial callbacks are provisional text during recognition, not audio
-   streaming while capture is still running. The Parakeet live preview is the
-   one exception: `LiveTranscriber` re-recognizes the unconfirmed tail of the
+   streaming while capture is still running. One path does upload audio during
+   capture: an OpenAI-compatible connection sends finished pieces of the
+   dictation while it records, so only its last piece waits for release (see
+   "User-configured API connections"). The Parakeet live preview is the
+   other exception: `LiveTranscriber` re-recognizes the unconfirmed tail of the
    16 kHz capture copy about once a second while recording and shows the
    agreed words in the capsule when live text is shown. The passes run for every
    Parakeet dictation, even with live text or the capsule hidden, because they
@@ -114,8 +117,10 @@ the policy immediately and persist through the existing workspace store.
    is used only when the file length matches the live samples within half a
    second, the recording fit the ten-minute preview buffer, the model and
    language are unchanged, and the rest starts with the preview's next word.
-   Anything else, and every retry, recognizes the whole file as before. Whisper,
-   Apple Speech and API connections always use the whole-file pass. With Medium
+   Anything else, and every retry, recognizes the whole file as before. Whisper
+   and Apple Speech always use the whole-file pass; an API connection uses the
+   pieces it already sent during recording (see "User-configured API
+   connections") and otherwise fetches and uploads the file's clips. With Medium
    cleanup, each kept piece starts its edit while recording;
    `StreamedDictation.edit` reuses those edits only when the pieces join to the
    whole dictation on one line and no later piece opens with a correction cue,
@@ -1018,15 +1023,42 @@ clips. A recording with several clips uploads up to four at once
 each clip from disk only when its upload starts, and joins the transcripts in clip
 order, whatever order they answer in. Fixed cuts can affect words at boundaries.
 A request's timeout starts with that request, so a clip waiting for a free slot
-does not use it up. An HTTP 429 or a timeout stops new clips from starting. Clips
+does not use it up. The provider keeps one `URLSession` across dictations,
+invalidated when the connection changes or the provider is released, so requests
+reuse the TLS connection. The key is read when a dictation starts and again for
+each piece cut while recording, so a rotation reaches the next dictation. An HTTP 429 or a timeout stops new clips from starting. Clips
 in flight finish, and every answer received is kept. After a pause (the provider's
 `Retry-After` up to 30 seconds, otherwise 1 second after a 429, none after a
 timeout) the clips still without an answer go one at a time, in order. A clip that
 fails there fails the dictation, even if that was its first attempt, so one
-dictation sends a clip at most twice. Any other failure stops the dictation at once.
-No partial transcript is delivered on failure, and the app keeps the recording for
-another try. Cancellation stops URLSession requests and the pause between retries;
+attempt sends a clip at most twice and the WAV retry below can make that four.
+Any other failure stops the dictation at once. No partial transcript is delivered
+on failure, and the app keeps the recording for another try. Cancellation stops
+URLSession requests, the live pieces in flight and the pause between retries;
 callers retain their generation checks before history and paste.
+
+OpenAI-compatible endpoints receive each clip as 16 kHz mono AAC in an MPEG-4
+container (`SpeechAudio.aac`, about an eighth of WAV), written to a temporary file
+that is removed as soon as it is read. The same clip is sent again as WAV when the
+endpoint refuses it or answers with no usable text, and encoded clips use the
+`betterwispr-<id>.m4a` name the recorder's leftover sweep also cleans. Sarvam and
+Smallest still receive WAV.
+
+While a dictation records, `AppModel` feeds `APISpeechProvider.beginLiveUpload`
+the same 16 kHz capture copy the recorder publishes, in chunks that keep capture
+order without blocking the audio callback. For OpenAI-compatible connections it
+cuts at the quietest 50 ms between 9 and 15 seconds and uploads each finished
+piece, so release waits only for the last one. The live copy is used only when its
+length matches the saved recording within 0.75 s, the connection and language are
+unchanged, and every piece answered; otherwise the pieces are cancelled and the
+saved recording uploads exactly as above. A failed piece never yields a partial
+transcript. The copy stops growing at the ten-minute threshold for asking before
+an API upload, and a recording that reaches it uploads its file once the user
+answers, so audio captured past the threshold never leaves the Mac before the
+question — audio up to it can already have been sent while the user spoke. A
+recording dropped without transcribing (no speech, a failed start or stop, a
+cancel, or a refusal to send) ends its live upload, so its pieces are never
+matched to a later dictation.
 
 Sarvam uses multipart uploads and `api-subscription-key`; Smallest uses binary WAV
 with Bearer authentication; custom endpoints use OpenAI-compatible multipart and

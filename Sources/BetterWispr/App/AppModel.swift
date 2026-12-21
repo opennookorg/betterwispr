@@ -736,6 +736,15 @@ final class AppModel {
         self.live = live
         var onSamples: (@Sendable ([Float]) -> Void)?
         if let live { onSamples = { samples in Task { @MainActor in live.append(samples) } } }
+        // API dictation uploads finished pieces while the user speaks; the buffer keeps capture order without hopping threads.
+        let liveAudio = model.connection?.api == .openAICompatible ? LiveAudioBuffer() : nil
+        if let liveAudio {
+            let preview = onSamples
+            onSamples = { samples in
+                liveAudio.append(samples)
+                preview?(samples)
+            }
+        }
         operation = Task { [weak self, onSamples] in
             guard let self else { return }
             do {
@@ -750,6 +759,9 @@ final class AppModel {
                 self.recorder.silenceThreshold = self.settings.silenceThreshold
                 self.recorder.microphone = self.settings.microphone
                 self.statusMessage = L10n.tr("Starting microphone…")
+                if let liveAudio, let api = self.provider as? APISpeechProvider, self.preparedModelID == model.id {
+                    api.beginLiveUpload(liveAudio, language: self.settings.language == "auto" ? nil : self.settings.language)
+                }
                 try await self.recorder.start(onSamples: onSamples)
                 let url = await website?.value
                 try Task.checkCancellation()
@@ -781,6 +793,7 @@ final class AppModel {
                 guard self.generation == token else { return }
                 self.recorder.cancel()
                 self.endLivePreview()
+                (self.provider as? APISpeechProvider)?.discardLiveUpload()
                 self.dictationContext.take()?.cancel()
                 self.fail(DictationFailure(title: L10n.tr("Couldn’t start dictation."), message: error.localizedDescription))
             }
@@ -904,12 +917,14 @@ final class AppModel {
                 guard self.generation == token, !Task.isCancelled else {
                     streamed?.edits.values.forEach { $0.cancel() }
                     try? FileManager.default.removeItem(at: audio.url)
+                    (self.provider as? APISpeechProvider)?.discardLiveUpload()
                     return
                 }
                 self.recordingDuration = audio.duration
                 guard audio.hasSpeech else {
                     streamed?.edits.values.forEach { $0.cancel() }
                     try? FileManager.default.removeItem(at: audio.url)
+                    (self.provider as? APISpeechProvider)?.discardLiveUpload()
                     self.noSpeechHeard()
                     return
                 }
@@ -934,6 +949,7 @@ final class AppModel {
                 }
                 self.recorder.cancel()
                 self.endLivePreview()
+                (self.provider as? APISpeechProvider)?.discardLiveUpload()
                 self.recordingInterrupted(by: error, title: L10n.tr("Couldn’t finish recording."))
             }
         }
@@ -947,8 +963,19 @@ final class AppModel {
                     recording.uploadApproved = true
                     self.transcribe(recording)
                 } else {
+                    let api = self.provider as? APISpeechProvider
+                    // Only an OpenAI-compatible connection uploads while recording.
+                    let sentWhileRecording = recording.model.connection?.api == .openAICompatible && api?.sentLiveAudio == true
+                    api?.discardLiveUpload()
                     self.keepFailedDictation(recording)
-                    self.fail(DictationFailure(title: L10n.tr("Not sent."), message: self.settings.saveHistory ? L10n.tr("The recording stayed on your Mac and is kept in History.") : L10n.tr("The recording stayed on your Mac. You can try it again now.")))
+                    let destination = String(recording.model.audioDestination ?? recording.model.localizedName)
+                    let message = switch (sentWhileRecording, self.settings.saveHistory) {
+                    case (true, true): L10n.tr("The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac and is kept in History.", destination)
+                    case (true, false): L10n.tr("The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac, and you can try it again now.", destination)
+                    case (false, true): L10n.tr("The recording stayed on your Mac and is kept in History.")
+                    case (false, false): L10n.tr("The recording stayed on your Mac. You can try it again now.")
+                    }
+                    self.fail(DictationFailure(title: L10n.tr("Not sent."), message: message))
                 }
             }
             return
@@ -1130,6 +1157,7 @@ final class AppModel {
                 if let persistenceWarning { self.statusMessage = L10n.tr("History could not be saved: %@", String(persistenceWarning)) }
             } catch {
                 guard self.generation == token else { return }
+                (self.provider as? APISpeechProvider)?.discardLiveUpload()
                 var failure = DictationFailure(title: L10n.tr("Couldn’t transcribe."), message: error.localizedDescription)
                 if !transcribed {
                     self.keepFailedDictation(recording)
