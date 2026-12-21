@@ -113,8 +113,10 @@ the policy immediately and persist through the existing workspace store.
    is used only when the file length matches the live samples within half a
    second, the recording fit the ten-minute preview buffer, the model and
    language are unchanged, and the rest starts with the preview's next word.
-   Anything else, and every retry, recognizes the whole file as before. Whisper,
-   Apple Speech and API connections always use the whole-file pass. With Medium
+   Anything else, and every retry, recognizes the whole file as before. Whisper
+   and Apple Speech always use the whole-file pass; an API connection uses the
+   pieces it already sent during recording (see "User-configured API
+   connections") and otherwise fetches and uploads the file's clips. With Medium
    cleanup, each kept piece starts its edit while recording;
    `StreamedDictation.edit` reuses those edits only when the pieces join to the
    whole dictation on one line and no later piece opens with a correction cue,
@@ -1006,7 +1008,8 @@ order, whatever order they answer in. Fixed cuts can affect words at boundaries.
 A request's timeout starts with that request, so a clip waiting for a free slot
 does not use it up. The provider keeps one `URLSession` across dictations,
 invalidated when the connection changes or the provider is released, so requests
-reuse the TLS connection; each request still reads the key afresh. An HTTP 429 or a timeout stops new clips from starting. Clips
+reuse the TLS connection. The key is read when a dictation starts and again for
+each piece cut while recording, so a rotation reaches the next dictation. An HTTP 429 or a timeout stops new clips from starting. Clips
 in flight finish, and every answer received is kept. After a pause (the provider's
 `Retry-After` up to 30 seconds, otherwise 1 second after a 429, none after a
 timeout) the clips still without an answer go one at a time, in order. A clip that
