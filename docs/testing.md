@@ -178,6 +178,27 @@ Environment: Apple M4 Pro, macOS 27.2.1, `BetterWisprCLI` from the working tree.
   live dictation with Cohere, macOS 14 (where the model should not be listed)
   and macOS 15, and a representative accuracy corpus.
 
+## Cohere Transcribe 2 Nano check, 2026-12-21
+
+Environment: not run. The branch was reviewed on a machine without Swift or a Mac,
+so nothing below has been exercised yet; the model wiring was checked by reading
+the FluidAudio 0.18.7 sources and the published Core ML repository only.
+
+- [ ] On macOS 15 and later, Models lists Cohere Transcribe 2 Nano beside Cohere
+  Transcribe; on macOS 14 neither is listed.
+- [ ] Download installs `cohere_encoder_v3`, `cohere_decoder_cache_external_v4`,
+  `vocab.json`, `cohere_alignment_head` and `alignment_tokenizer.json` into
+  `Models/Cohere/cohere-transcribe-2.0-nano/q8`. With networking denied, a second
+  launch loads that folder without touching the network.
+- [ ] An existing Cohere Transcribe installation still reports installed and still
+  loads its v2 decoder after the FluidAudio bump to 0.18.7.
+- [ ] With Spoken language on Detect automatically, an English clip and a French
+  clip both come back correctly; a fixed language still constrains the output.
+- [ ] Switching between the two Cohere models in Models loads the other
+  checkpoint, and nothing from the previous model is pasted.
+- [ ] A cancelled download leaves no half-installed entry in Models, and Remove
+  deletes only that model's folder.
+
 ## Microphone silence and stop stall check, 2026-10-31
 
 Diagnosis came from the installed 0.1.6 build with Codex transcription, macOS

@@ -345,8 +345,11 @@ encoder, the v2 decoder and `vocab.json` from
 [FluidInference/cohere-transcribe-03-2026-coreml](https://huggingface.co/FluidInference/cohere-transcribe-03-2026-coreml)
 (revision `main`, at `e1ce10d4cae2ca9a8b36cef5786fa3660f070050` when added),
 a conversion of [CohereLabs/cohere-transcribe-03-2026](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026).
-Both model cards list Apache-2.0. Cohere Transcribe 2 Nano uses the q8 files from
-[FluidInference/cohere-transcribe-2.0-nano-coreml](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml),
+Both model cards list Apache-2.0. Cohere Transcribe 2 Nano downloads the q8
+encoder, the v4 decoder, `vocab.json` and the FP32 word timestamp head with its
+alignment tokenizer from
+[FluidInference/cohere-transcribe-2.0-nano-coreml](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml)
+(revision `main`, at `e7abe35295a4d6e7cea3d8c81655f7223f10b31f` when added),
 a Core ML conversion of [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano)
 under Apache-2.0. Do not infer weight terms
 from an ONNX/Core ML/MLX conversion library's license.
