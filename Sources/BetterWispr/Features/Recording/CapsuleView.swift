@@ -727,8 +727,14 @@ struct CapsuleView: View {
                     .frame(width: 22, height: 72)
                     .accessibilityLabel(L10n.tr("Transcribing"))
             } else {
-                CapsuleWaveform(model: model, isNotetaking: isNotetaking, animated: !reduceMotion, count: 11, vertical: true)
-                    .frame(width: 22, height: 72)
+                CapsuleWaveform(model: model, isNotetaking: isNotetaking, animated: !reduceMotion, count: 15, vertical: true)
+                    .frame(width: 24, height: 88)
+                    .background {
+                        Capsule()
+                            .fill(.white.opacity(0.1))
+                            .frame(width: 4)
+                            .allowsHitTesting(false)
+                    }
                     .accessibilityLabel(waveformLabel)
             }
             if let keystroke = model.sendKeystroke {
@@ -853,8 +859,14 @@ struct CapsuleView: View {
             Text(L10n.tr("Notetaker"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
-            CapsuleWaveform(model: model, isNotetaking: isNotetaking, animated: !reduceMotion, count: 11, vertical: true)
-                .frame(width: 22, height: 72)
+            CapsuleWaveform(model: model, isNotetaking: isNotetaking, animated: !reduceMotion, count: 15, vertical: true)
+                .frame(width: 24, height: 88)
+                .background {
+                    Capsule()
+                        .fill(.white.opacity(0.1))
+                        .frame(width: 4)
+                        .allowsHitTesting(false)
+                }
                 .accessibilityLabel(waveformLabel)
             Button { model.meetings.stop() } label: {
                 RoundedRectangle(cornerRadius: 2)
@@ -1087,7 +1099,9 @@ struct Waveform: View {
                 let along = span - Self.barWidth + (slide - CGFloat(values.count - 1 - index)) * Self.pitch
                 guard along + Self.barWidth > 0, along < span else { continue }
                 let loudness = pow(min(1, max(0, value)), Self.loudnessExpansion)
-                let thickness = Self.barWidth + ((runsVertically ? size.width : size.height) - Self.barWidth) * CGFloat(loudness)
+                let thickness = runsVertically
+                    ? min(size.width, 5 + (size.width - 5) * CGFloat(loudness))
+                    : Self.barWidth + (size.height - Self.barWidth) * CGFloat(loudness)
                 let bar = runsVertically
                     ? CGRect(x: (size.width - thickness) / 2, y: along, width: thickness, height: Self.barWidth)
                     : CGRect(x: along, y: (size.height - thickness) / 2, width: Self.barWidth, height: thickness)
@@ -1095,7 +1109,7 @@ struct Waveform: View {
                 context.fill(Path(roundedRect: bar, cornerRadius: Self.barWidth / 2), with: .color(color.opacity(opacity)))
             }
         }
-        .frame(width: vertical ? 14 : CGFloat(count) * Self.pitch - (Self.pitch - Self.barWidth),
+        .frame(width: vertical ? 24 : CGFloat(count) * Self.pitch - (Self.pitch - Self.barWidth),
                height: vertical ? CGFloat(count) * Self.pitch - (Self.pitch - Self.barWidth) : 14)
     }
 

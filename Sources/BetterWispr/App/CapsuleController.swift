@@ -219,10 +219,14 @@ final class CapsuleController {
         let resting = holdsPill ? pillOnScreen() : nil
         if panel.frame.size != placement.panelSize {
             panel.setFrame(NSRect(origin: panel.frame.origin, size: placement.panelSize), display: false)
+            // Lay the new capsule out now, so the pill it will show is known before the panel moves.
+            content.layoutSubtreeIfNeeded()
         }
         guard let origin = restingOrigin() else { return }
         placementShown = placement
-        if let resting { holdPill(at: resting.center, size: resting.size, from: previous) }
+        if let resting, let pill = laidOutPillSize(from: previous) {
+            holdPill(at: resting.center, size: pill)
+        }
         glide(to: origin, animated: animated && panel.isVisible)
     }
 
@@ -245,30 +249,39 @@ final class CapsuleController {
         return (CGPoint(x: panel.frame.minX + surface.midX, y: panel.frame.maxY - surface.midY), surface.size)
     }
 
+    /// The size of the pill the new layout shows, or the old one turned on its side if it has not laid out yet.
+    private func laidOutPillSize(from previous: CapsulePlacement?) -> CGSize? {
+        guard let surface = hover.surface else { return nil }
+        guard (surface.height > surface.width) != placement.restsAtBottom else { return surface.size }
+        guard (previous?.restsAtBottom ?? true) != placement.restsAtBottom else { return surface.size }
+        return CGSize(width: surface.height, height: surface.width)
+    }
+
     /// Sets the panel origin so the pill keeps its place on screen while its content turns and re-anchors.
-    private func holdPill(at center: CGPoint, size: CGSize, from previous: CapsulePlacement?) {
-        panel.setFrameOrigin(Self.origin(holdingPillAt: center, size: size, from: previous,
-                                         placement: placement, panel: panel.frame.size))
+    private func holdPill(at center: CGPoint, size: CGSize) {
+        panel.setFrameOrigin(Self.origin(holdingPillAt: center, size: size, placement: placement, panel: panel.frame.size))
     }
 
-    /// The panel origin that keeps a pill of `size` centred at `center`, given the layout it came from.
-    static func origin(holdingPillAt center: CGPoint, size: CGSize, from previous: CapsulePlacement?,
-                       placement: CapsulePlacement, panel: CGSize) -> CGPoint {
-        let turned = (previous?.restsAtBottom ?? true) != placement.restsAtBottom
-        let pill = turned ? CGSize(width: size.height, height: size.width) : size
-        let offset = placement.pillOffset(for: pill, in: panel)
-        return CGPoint(x: center.x - offset.x - pill.width / 2, y: center.y - offset.y - pill.height / 2)
+    /// The panel origin that keeps a pill of `size`, already laid out for `placement`, centred at `center`.
+    static func origin(holdingPillAt center: CGPoint, size: CGSize, placement: CapsulePlacement, panel: CGSize) -> CGPoint {
+        let offset = placement.pillOffset(for: size, in: panel)
+        return CGPoint(x: center.x - offset.x - size.width / 2, y: center.y - offset.y - size.height / 2)
     }
 
-    /// Glides the panel to `origin` on the spring the capsule content uses, from wherever it is now.
+    /// Glides the panel to `origin` on the spring the capsule content uses, from wherever it is now, and fades between opposite edges where a glide would streak across the whole screen.
     private func glide(to origin: CGPoint, animated: Bool) {
         glide?.cancel()
         glide = nil
         guard animated, panel.frame.origin != origin, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            panel.alphaValue = 1
             panel.setFrameOrigin(origin)
             return
         }
         let start = panel.frame.origin
+        if hypot(origin.x - start.x, origin.y - start.y) > (panel.screen?.frame.width ?? 1440) * 0.6 {
+            fade(to: origin)
+            return
+        }
         glide = Task { @MainActor [weak self] in
             // Two independent critically damped springs, matching `.spring(duration: 0.26, bounce: 0)` above.
             let step = 1.0 / 120
@@ -289,6 +302,26 @@ final class CapsuleController {
                 guard (try? await Task.sleep(for: .seconds(step))) != nil else { return }
             }
         }
+    }
+
+    /// Fades the capsule out, moves it, and fades it in, for a move between opposite edges where gliding would streak.
+    private func fade(to origin: CGPoint) {
+        let half = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.1
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = half
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.panel.setFrameOrigin(origin)
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = half
+                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    self.panel.animator().alphaValue = 1
+                }
+            }
+        })
     }
 
     /// The panel origin for `placement` along the bottom of the visible frame or centered on a side edge, or centered just below the menu bar and camera housing.

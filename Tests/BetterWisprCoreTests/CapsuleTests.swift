@@ -574,18 +574,18 @@ func pendingSendStaysCancellableThroughTheFinalPromptCheck(delay: Duration) asyn
 }
 
 @Test @MainActor func aPlacementChangeKeepsThePillWhereItWasOnScreen() {
-    let center = CGPoint(x: 756, y: 945)
+    let center = CGPoint(x: 756, y: 951)
     let side = CapsulePlacement.leftEdge.panelSize
-    let turned = CapsuleController.origin(holdingPillAt: center, size: CGSize(width: 108, height: 28),
-                                          from: .bottomCenter, placement: .leftEdge, panel: side)
-    let upright = CapsulePlacement.leftEdge.pillOffset(for: CGSize(width: 28, height: 108), in: side)
-    #expect(turned.x + upright.x + 14 == center.x && turned.y + upright.y + 54 == center.y)
+    let upright = CGSize(width: 48, height: 100)
+    let turned = CapsuleController.origin(holdingPillAt: center, size: upright, placement: .leftEdge, panel: side)
+    let offset = CapsulePlacement.leftEdge.pillOffset(for: upright, in: side)
+    #expect(turned.x + offset.x + 24 == center.x && turned.y + offset.y + 50 == center.y)
 
     let flat = CapsulePlacement.bottomLeft.panelSize
-    let slid = CapsuleController.origin(holdingPillAt: center, size: CGSize(width: 108, height: 28),
-                                        from: .bottomCenter, placement: .bottomLeft, panel: flat)
-    let laying = CapsulePlacement.bottomLeft.pillOffset(for: CGSize(width: 108, height: 28), in: flat)
-    #expect(slid.x + laying.x + 54 == center.x && slid.y + laying.y + 14 == center.y)
+    let laying = CGSize(width: 108, height: 28)
+    let slid = CapsuleController.origin(holdingPillAt: center, size: laying, placement: .bottomLeft, panel: flat)
+    let offsetFlat = CapsulePlacement.bottomLeft.pillOffset(for: laying, in: flat)
+    #expect(slid.x + offsetFlat.x + 54 == center.x && slid.y + offsetFlat.y + 14 == center.y)
 }
 
 @Test @MainActor func theWindowInUseDecidesTheScreenEvenWhenAnotherOfItsWindowsIsLarger() {
