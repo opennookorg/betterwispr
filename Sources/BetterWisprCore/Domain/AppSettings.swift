@@ -130,6 +130,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var appendTrailingSpace: Bool = false
     /// Writes spoken numbers as digits, such as "forty-two" as "42", in every language.
     public var writesNumbersAsDigits: Bool = true
+    public var removeFinalPeriod: Bool = false
     public var showCapsule: Bool = true
     public var capsulePosition: CapsulePosition = .bottomCenter
     /// Shows Parakeet's provisional words in the capsule while recording.
@@ -151,6 +152,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var mediaDefaultsVersion: Int = AppSettings.mediaDefaultsVersion
     /// Offers the notetaker when a known call app or web meeting starts recording.
     public var detectMeetings: Bool = true
+    public var stopAfterCall: Bool = true
     public var meetingPromptPosition: MeetingPromptPosition = .bottom
     public var meetingPromptTimeout: MeetingPromptTimeout = .thirtySeconds
     /// Names a meeting note after the Calendar event under way when recording starts and lists its invitees.
@@ -303,6 +305,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         historyClock = try container.decodeIfPresent(RetentionClock.self, forKey: .historyClock) ?? RetentionClock()
         appendTrailingSpace = try container.decodeIfPresent(Bool.self, forKey: .appendTrailingSpace) ?? false
         writesNumbersAsDigits = try container.decodeIfPresent(Bool.self, forKey: .writesNumbersAsDigits) ?? true
+        removeFinalPeriod = try container.decodeIfPresent(Bool.self, forKey: .removeFinalPeriod) ?? false
         showCapsule = try container.decode(Bool.self, forKey: .showCapsule)
         capsulePosition = (try? container.decodeIfPresent(CapsulePosition.self, forKey: .capsulePosition)) ?? .bottomCenter
         showLiveText = try container.decodeIfPresent(Bool.self, forKey: .showLiveText) ?? true
@@ -319,6 +322,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
             muteOtherAppsWhileDictating = true
             mediaDefaultsVersion = Self.mediaDefaultsVersion
         }
+        stopAfterCall = try container.decodeIfPresent(Bool.self, forKey: .stopAfterCall) ?? true
         detectMeetings = try container.decodeIfPresent(Bool.self, forKey: .detectMeetings) ?? true
         meetingPromptPosition = (try? container.decodeIfPresent(MeetingPromptPosition.self, forKey: .meetingPromptPosition)) ?? .bottom
         meetingPromptTimeout = (try? container.decodeIfPresent(MeetingPromptTimeout.self, forKey: .meetingPromptTimeout)) ?? .thirtySeconds

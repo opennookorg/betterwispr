@@ -4,6 +4,16 @@ All notable changes to BetterWispr are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version lives in `VERSION`.
 
+## [Unreleased]
+
+### Added
+- Remove final period, an optional switch in Settings > After you speak. Removes the final sentence-ending period from dictation in any language, including Russian, after cleanup and vocabulary replacements. Internal periods, ellipses, dotted abbreviations and other punctuation stay unchanged. Off by default; History keeps the original transcription.
+- Clean now, a button beside the Keep history picker in Settings and on the History page. It deletes every saved dictation and the audio of failed ones from this Mac right away, after asking, and says how many went in a toast. Usage totals and Insights shrink with them, since they count saved dictations. Learned writing examples, meetings and transcribed files are untouched.
+
+### Fixed
+- Detect Google Meet calls whose browser window title uses a nonbreaking space in "Google Meet". Meeting detection now treats Unicode whitespace as ordinary spaces when matching window titles.
+- Offer the notetaker when a Teams call starts even if Core Audio only announces a change in general audio activity. BetterWispr checks that the app is using the microphone before offering to take notes.
+
 ## [0.1.6] - 2026-11-13
 
 ### Added
