@@ -172,6 +172,24 @@ private func decodeLegacySettings(mode: String?, shortcut: [String: Any] = ["key
     #expect(restored.handsFreeTriggers.isEmpty)
 }
 
+@Test func hintsNameTheKeyboardShortcutAndWhetherItIsHeld() {
+    var settings = AppSettings()
+    settings.pushToTalkTriggers = [.mouse(button: 3)]
+    settings.handsFreeTriggers = [.keyboard(.fnControl)]
+    // The named input is the keyboard shortcut, and it is pressed, not held.
+    #expect(settings.primaryTriggerName == DictationShortcut.fnControl.displayName)
+    #expect(!settings.primaryShortcutIsHeld)
+    // A held keyboard shortcut reads as held even next to a mouse button.
+    settings.pushToTalkTriggers = [.keyboard(.optionSpace), .mouse(button: 3)]
+    settings.handsFreeTriggers = []
+    #expect(settings.primaryTriggerName == DictationShortcut.optionSpace.displayName)
+    #expect(settings.primaryShortcutIsHeld)
+    // With no keyboard trigger at all, the mouse button is the one held.
+    settings.pushToTalkTriggers = [.mouse(button: 3)]
+    #expect(settings.primaryTriggerName == DictationTrigger.mouseName(3))
+    #expect(settings.primaryShortcutIsHeld)
+}
+
 @Test func doubleTapRecognizesTwoQuickTaps() {
     var tracker = DoubleTapTracker()
     let start = Date(timeIntervalSince1970: 1_000)

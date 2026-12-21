@@ -126,8 +126,10 @@ final class FunctionKeyTap {
     /// modifier added to the hold makes it a chord; releasing a key that was already down does not.
     private func putBackHeldDownIfNeeded(_ type: CGEventType, _ event: CGEvent) {
         guard !heldDownPutBack, let down = heldDownEvent else { return }
-        let added = event.flags.intersection(.deviceIndependentFlagsMask).rawValue
-            & ~heldDownFlags.intersection(.deviceIndependentFlagsMask).rawValue
+        let added = NSEvent.ModifierFlags(rawValue: UInt(event.flags.rawValue))
+            .intersection(.deviceIndependentFlagsMask).rawValue
+            & ~NSEvent.ModifierFlags(rawValue: UInt(heldDownFlags.rawValue))
+                .intersection(.deviceIndependentFlagsMask).rawValue
         guard type == .keyDown || (type == .flagsChanged && added != 0) else { return }
         heldDownPutBack = true
         if let proxy = tapProxy { down.tapPostEvent(proxy) }

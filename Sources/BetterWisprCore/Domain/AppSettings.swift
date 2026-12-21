@@ -256,19 +256,28 @@ public struct AppSettings: Codable, Equatable, Sendable {
         return keyboards.first ?? .optionSpace
     }
 
-    /// The trigger hints name, so they never point at a shortcut nothing listens for: the first push-to-talk
-    /// trigger, else the first hands-free one, else the fixed double-tap of the function key, which is always on.
-    public var primaryTriggerName: String {
-        (pushToTalkTriggers.first ?? handsFreeTriggers.first)?.displayName ?? L10n.tr("Double-tap fn")
+    /// The trigger hints name, so they never point at a shortcut nothing listens for. A keyboard shortcut is named
+    /// before a mouse button, which has no name on screen; the fixed double-tap of the function key is always there.
+    private var primaryTrigger: DictationTrigger? {
+        dictationKeyboardShortcuts.first.map(DictationTrigger.keyboard) ?? pushToTalkTriggers.first ?? handsFreeTriggers.first
     }
+
+    public var primaryTriggerName: String { primaryTrigger?.displayName ?? L10n.tr("Double-tap fn") }
 
     /// The primary trigger for VoiceOver, with the same fallback as `primaryTriggerName`.
-    public var primaryTriggerSpokenName: String {
-        (pushToTalkTriggers.first ?? handsFreeTriggers.first)?.spokenName ?? L10n.tr("Double-tap the function key")
-    }
+    public var primaryTriggerSpokenName: String { primaryTrigger?.spokenName ?? L10n.tr("Double-tap the function key") }
 
-    /// Whether hints should say Hold instead of Press for the primary trigger.
-    public var primaryShortcutIsHeld: Bool { !pushToTalkTriggers.isEmpty }
+    /// Whether hints should say Hold instead of Press for the primary trigger. Only a keyboard shortcut can be held,
+    /// so a mouse button only answers this when nothing else dictates.
+    public var primaryShortcutIsHeld: Bool {
+        let held = pushToTalkTriggers.compactMap { trigger -> DictationShortcut? in
+            if case .keyboard(let shortcut) = trigger { return shortcut }
+            return nil
+        }
+        let keyboards = dictationKeyboardShortcuts
+        guard let first = keyboards.first else { return !pushToTalkTriggers.isEmpty }
+        return held.contains { $0.overlaps(first) }
+    }
 
     /// Whether letting go of this trigger quickly keeps listening hands-free, which the Hold or tap upgrade preserves.
     public func tapsToHandsFree(_ trigger: DictationTrigger) -> Bool {
