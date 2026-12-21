@@ -113,7 +113,10 @@ public actor TelemetryClient {
     }
 
     private func performDrain(sendingEverything: Bool) async {
-        defer { draining = nil }
+        defer {
+            draining = nil
+            rescheduleIfNeeded()
+        }
         while enabled, transport.isAvailable, !Task.isCancelled, !queue.isEmpty {
             // A batch threshold sends full batches and leaves the remainder for
             // the debounce or quit; an explicit flush sends the remainder too.
@@ -156,8 +159,16 @@ public actor TelemetryClient {
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             self.scheduledFlush = nil
-            self.beginDrain(sendingEverything: false)
+            // The timer exists to send the remainder a threshold drain leaves.
+            if self.beginDrain(sendingEverything: true) == nil { self.rescheduleIfNeeded() }
         }
+    }
+
+    /// A part-full queue must keep its timer, whether the last drain stopped
+    /// below the batch size or a failure pushed the next attempt back.
+    private func rescheduleIfNeeded() {
+        guard enabled, transport.isAvailable, !queue.isEmpty, scheduledFlush == nil else { return }
+        scheduleFlush()
     }
 
     private func persist() {

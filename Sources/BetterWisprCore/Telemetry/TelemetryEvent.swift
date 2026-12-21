@@ -110,7 +110,7 @@ extension TelemetryEvent {
             .durationBucket: .string(TelemetryBuckets.duration(duration)),
             .wordCountBucket: .string(TelemetryBuckets.words(wordCount)),
             .engine: .string(engine.rawValue),
-            .modelID: .string(TelemetrySanitizer.identifier(modelID)),
+            .modelID: .string(modelIdentifier(modelID, engine: engine)),
             .formatting: .string(formatting ? "on" : "off"),
         ])
     }
@@ -130,7 +130,7 @@ extension TelemetryEvent {
     public static func meetingStarted(engine: SpeechEngine, modelID: String) -> TelemetryEvent {
         TelemetryEvent(name: .meetingStarted, properties: [
             .engine: .string(engine.rawValue),
-            .modelID: .string(TelemetrySanitizer.identifier(modelID)),
+            .modelID: .string(modelIdentifier(modelID, engine: engine)),
         ])
     }
 
@@ -149,6 +149,12 @@ extension TelemetryEvent {
     public static func onboardingStepReached(_ step: Int) -> TelemetryEvent {
         TelemetryEvent(name: .onboardingStep, properties: [.step: .integer(step)])
     }
+}
+
+/// An API connection's ID is its connection UUID, which stays the same across
+/// opt-outs and would link the two identities; only the engine name is sent.
+private func modelIdentifier(_ modelID: String, engine: SpeechEngine) -> String {
+    engine == .api ? "api" : TelemetrySanitizer.identifier(modelID)
 }
 
 /// Coarse buckets keep counts and durations out of the payload while still

@@ -91,7 +91,7 @@ private func makeClient(_ store: TelemetryStore, _ transport: any TelemetryTrans
         .transcriptionFailed(.rateLimited),
         .modelInstalled("parakeet"),
         .modelUninstalled("built-in"),
-        .meetingStarted(engine: .api, modelID: "sarvam/saarika"),
+        .meetingStarted(engine: .parakeet, modelID: "sarvam/saarika"),
         .meetingStopped(duration: 900),
         .settingChanged(TelemetrySettingChange(.cleanup, value: "medium")),
         .onboardingStepReached(2),
@@ -105,6 +105,14 @@ private func makeClient(_ store: TelemetryStore, _ transport: any TelemetryTrans
             #expect(!text.contains(" "), "An event value could carry a sentence: \(text)")
         }
     }
+    // An API connection ID is a UUID that survives opt-out, so only the engine
+    // name is sent for it.
+    let apiDictation = TelemetryEvent.dictationCompleted(duration: 5, wordCount: 5, engine: .api,
+                                                         modelID: "connection-5E3B7A5C-1111-2222-3333-444455556666", formatting: false)
+    let apiMeeting = TelemetryEvent.meetingStarted(engine: .api, modelID: "connection-5E3B7A5C-1111-2222-3333-444455556666")
+    #expect(apiDictation.properties[.modelID] == TelemetryValue.string("api"))
+    #expect(apiMeeting.properties[.modelID] == TelemetryValue.string("api"))
+
     // The build number in a version string is cut off, and a model ID with a
     // path separator cannot smuggle a path through.
     #expect(events[0].properties[.appVersion] == TelemetryValue.string("0.1.6"))
@@ -276,6 +284,25 @@ private func makeClient(_ store: TelemetryStore, _ transport: any TelemetryTrans
     await second.flush()
     #expect(await transport.payloads.count == 1)
     #expect(store.load().isEmpty)
+}
+
+@Test func aScheduledFlushSendsAPartialBatch() async throws {
+    let (store, folder) = temporaryStore()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let transport = StubTransport()
+    let client = makeClient(store, transport, flushDelay: .milliseconds(30))
+
+    await client.record(.transcriptionFailed(.network))
+    let deadline = ContinuousClock.now + .seconds(3)
+    while await transport.payloads.isEmpty, ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(10))
+    }
+
+    let payloads = await transport.payloads
+    let queued = await client.queuedEventCount
+    #expect(payloads.count == 1)
+    #expect(payloads.first?.events.count == 1)
+    #expect(queued == 0)
 }
 
 // MARK: - Opt-out
