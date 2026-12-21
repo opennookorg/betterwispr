@@ -42,6 +42,7 @@ If paste can't safely reach the app, the text is copied to your clipboard instea
 
 ## Privacy
 
+- **Anonymous usage counts, on by default.** They report counts, never content: app, macOS and chip versions, duration and word-count buckets per dictation, the speech model, whether formatting ran, failure codes, model installs, meeting start and stop, onboarding steps and setting names. Never audio, transcripts, clipboard, window titles, file paths, meeting content, prompts or keys. Turn them off in **Settings › Privacy**; the switch deletes queued events at once. Full list, retention and opt-out: [PRIVACY.md](PRIVACY.md).
 - Settings, vocabulary and history are stored locally in `~/Library/Application Support/BetterWispr/` (not encrypted). History can be turned off.
 - Built-in models use the network only when you download one. BetterWispr never falls back to a cloud provider on its own.
 - API keys are stored in the macOS Keychain. With an API connection, your audio goes to that provider.

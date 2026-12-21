@@ -5,7 +5,22 @@ import IOKit.hidsystem
 import OSLog
 
 @MainActor
-final class GlobalShortcut {
+protocol DictationHotKey: AnyObject {
+    var isRegistered: Bool { get }
+    var wantsShift: Bool { get }
+    var onPress: (() -> Void)? { get set }
+    var onRelease: (() -> Void)? { get set }
+    /// When the keys behind the current press went down, so a held chord counts from its start.
+    var pressStartedAt: Date? { get }
+    /// Called when another modifier goes down while this one is held, which makes the press a chord.
+    var onChordWhilePressed: (() -> Void)? { get set }
+
+    func register(_ shortcut: DictationShortcut, withShift: Bool) throws
+    func unregister()
+}
+
+@MainActor
+final class GlobalShortcut: DictationHotKey {
     private let identifier: EventHotKeyID
     private var hotKeys: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
@@ -29,6 +44,7 @@ final class GlobalShortcut {
     var isRegistered: Bool { !hotKeys.isEmpty || localMonitor != nil }
     var onPress: (() -> Void)?
     var onRelease: (() -> Void)?
+    var onChordWhilePressed: (() -> Void)?
 
     init(id: UInt32 = 1) {
         identifier = EventHotKeyID(signature: 0x42575350, id: id)
@@ -114,8 +130,14 @@ final class GlobalShortcut {
     func handleModifierEvent(_ event: NSEvent, shortcut: DictationShortcut) {
         if shortcut.isPlainChord, event.type == .flagsChanged { return handlePlainChordEvent(event, shortcut: shortcut) }
         let chord = shortcut.modifiers.contains(.function)
-        guard event.type == .flagsChanged, chord || event.keyCode == shortcut.keyCode,
-              let mask = Self.modifierMasks[Int(shortcut.keyCode)] else { return }
+        guard event.type == .flagsChanged, let mask = Self.modifierMasks[Int(shortcut.keyCode)] else { return }
+        // Another modifier went down while this one is held, so the press is a chord rather than a dictation of its own.
+        if modifierPressed, event.keyCode != shortcut.keyCode,
+           let other = Self.modifierMasks[Int(event.keyCode)],
+           event.modifierFlags.rawValue & UInt(other) != 0 {
+            onChordWhilePressed?()
+        }
+        guard chord || event.keyCode == shortcut.keyCode else { return }
         let pressed = event.modifierFlags.rawValue & UInt(mask) != 0 && (!chord || event.modifierFlags.contains(.function))
         guard pressed != modifierPressed else { return }
         // Only start with this modifier alone; always deliver its matching release.
@@ -233,6 +255,7 @@ enum ShortcutError: LocalizedError {
     case accessibilityRequired
     case monitorUnavailable
     case alreadyAssigned(DictationShortcut)
+    case alreadyAssignedTrigger(DictationTrigger)
     case needsKey
     case cancelsDictation
     var errorDescription: String? {
@@ -241,6 +264,7 @@ enum ShortcutError: LocalizedError {
         case .accessibilityRequired: L10n.tr("Allow Accessibility in Settings to use a modifier key by itself.")
         case .monitorUnavailable: L10n.tr("Couldn’t listen for the modifier key. Try choosing the shortcut again.")
         case .alreadyAssigned(let shortcut): L10n.tr("%@ is already BetterWispr’s other shortcut.", String(shortcut.displayName))
+        case .alreadyAssignedTrigger(let trigger): L10n.tr("%@ is already used for dictation.", String(trigger.displayName))
         case .needsKey: L10n.tr("This shortcut needs a key, not a modifier alone.")
         case .cancelsDictation: L10n.tr("Esc cancels a dictation, so this shortcut can’t use it.")
         }

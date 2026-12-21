@@ -92,6 +92,7 @@ import Testing
     #expect(settings.musicModeVolumeLevel == 0.30)
     #expect(settings.pauseMediaWhileDictating)
     #expect(settings.muteOtherAppsWhileDictating)
+    #expect(settings.returnToStartingWindow)
     #expect(!settings.showInDock)
     #expect(settings.theme == .dark)
     #expect(settings.shortcut == .optionSpace)
@@ -115,29 +116,42 @@ import Testing
     toggled.musicModeVolumeLevel = 0.4
     toggled.pauseMediaWhileDictating = false
     toggled.muteOtherAppsWhileDictating = false
+    toggled.returnToStartingWindow = false
     toggled.showInDock = true
     toggled.theme = .system
     toggled.microphone = AudioInputDevice(id: "AppleUSBAudioEngine:Shure:MV7:1", name: "Shure MV7")
     toggled.cancelShortcut = DictationShortcut(keyCode: 53, modifiers: .control, key: "Esc")
     toggled.selectedTextShortcut = DictationShortcut(keyCode: 8, modifiers: [.control, .option], key: "C")
-    toggled.capsulePosition = .bottomRight
+    toggled.capsulePlacement = .leftEdge
     #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(toggled)) == toggled)
 }
 
-@Test func savedDictationModesAndCapsulePositionsKeepTheirMeaningAndUnknownOnesFallBack() throws {
+@Test func savedDictationModesAndCapsulePlacementsKeepTheirMeaningAndUnknownOnesFallBack() throws {
     var settings = AppSettings()
     settings.dictationMode = .holdOnly
-    settings.capsulePosition = .bottomLeft
+    settings.capsulePlacement = .bottomLeft
     var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as? [String: Any])
-    #expect(json["dictationMode"] as? String == "holdOnly" && json["capsulePosition"] as? String == "bottomLeft")
+    #expect(json["dictationMode"] as? String == "holdOnly" && json["capsulePlacement"] as? String == "bottomLeft")
     json["dictationMode"] = "hold"
-    json["capsulePosition"] = nil
+    json["capsulePlacement"] = nil
     settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
-    #expect(settings.dictationMode == .hold && settings.capsulePosition == .bottomCenter)
+    #expect(settings.dictationMode == .hold && settings.capsulePlacement == .bottomCenter)
     json["dictationMode"] = "doubleTap"
-    json["capsulePosition"] = "topLeft"
+    json["capsulePlacement"] = "topLeft"
     settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
-    #expect(settings.dictationMode == .hold && settings.capsulePosition == .bottomCenter)
+    #expect(settings.dictationMode == .hold && settings.capsulePlacement == .bottomCenter)
+}
+
+@Test func aWorkspaceSavedBeforePlacementCouldNameTheKeyKeepsItsCapsulePlacement() throws {
+    var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(AppSettings())) as? [String: Any])
+    json["capsulePlacement"] = nil
+    json["capsulePosition"] = "bottomRight"
+    var settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(settings.capsulePlacement == .bottomRight)
+
+    json["capsulePosition"] = "leftEdge"
+    settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(settings.capsulePlacement == .leftEdge)
 }
 
 @Test func onlyHoldOrTapTurnsAQuickTapIntoHandsFreeDictation() {

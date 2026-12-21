@@ -3,6 +3,7 @@ import AVFoundation
 @preconcurrency import ApplicationServices
 import BetterWisprCore
 import Carbon.HIToolbox
+import IOKit.hidsystem
 import Observation
 import OSLog
 import ServiceManagement
@@ -15,6 +16,7 @@ enum RecordingPhase: Equatable {
     case sending
     case failed(DictationFailure)
     case unpasted(String)
+    case translationFailed
     /// Waiting, with no timeout, for the user to approve what happens to a long dictation.
     case asking(DictationQuestion)
 
@@ -28,10 +30,12 @@ enum RecordingPhase: Equatable {
 enum DictationQuestion: Equatable {
     case send(duration: TimeInterval, model: SpeechModel)
     case paste(duration: TimeInterval, app: String?)
+    case translate(destination: String)
 
     var title: String {
         switch self {
         case .send(let duration, let model): L10n.tr("Send %@ of audio to %@?", String(Self.length(duration)), String(model.audioDestination ?? model.localizedName))
+        case .translate(let destination): L10n.tr("Send this transcript to %@ for translation?", destination)
         case .paste(let duration, let app): L10n.tr("Paste this %@ dictation into %@?", String(Self.length(duration)), String(app ?? L10n.tr("the focused app")))
         }
     }
@@ -39,17 +43,20 @@ enum DictationQuestion: Equatable {
         switch self {
         case .send: L10n.tr("If you don’t send it, the recording stays on your Mac.")
         case .paste: L10n.tr("Copy instead leaves the text on your clipboard.")
+        case .translate: L10n.tr("If you decline, the dictation is delivered without translation.")
         }
     }
     var approval: String {
         switch self {
         case .send(_, let model): model.recordingAction(onDevice: (title: L10n.tr("Send"), help: "")).title
         case .paste: L10n.tr("Paste")
+        case .translate: L10n.tr("Translate")
         }
     }
     var refusal: String {
         switch self {
         case .send: L10n.tr("Don’t send")
+        case .translate: L10n.tr("Don’t translate")
         case .paste: L10n.tr("Copy instead")
         }
     }
@@ -69,8 +76,8 @@ struct DictationFailure: Equatable {
         return "exclamationmark.triangle"
     }
 
-    static func releasedEarly(_ shortcut: DictationShortcut) -> DictationFailure {
-        DictationFailure(title: L10n.tr("Keep holding %@.", String(shortcut.displayName)), message: L10n.tr("Wait for the bars to move, then speak and release."))
+    static func releasedEarly(_ trigger: String) -> DictationFailure {
+        DictationFailure(title: L10n.tr("Keep holding %@.", String(trigger)), message: L10n.tr("Wait for the bars to move, then speak and release."))
     }
     static let noSpeech = DictationFailure(title: L10n.tr("No speech heard."), message: L10n.tr("Move closer to your microphone and try again."))
     static let pasteBlocked = DictationFailure(title: L10n.tr("Copied, not pasted."), message: L10n.tr("Allow Accessibility so text lands at your cursor. Press ⌘V for now."), needsAccessibility: true)
@@ -90,6 +97,7 @@ final class DictationRecording {
     let vocabulary: [VocabularyEntry]
     let target: NSRunningApplication?
     let targetElement: AXUIElement?
+    let targetWindow: AXUIElement?
     let mode: WritingMode?
     /// Set for Dictate and format: the kind of app the text lands in and the user's examples there.
     let format: DictationFormat?
@@ -100,11 +108,13 @@ final class DictationRecording {
     let continuesIn: pid_t?
     /// Pieces recognized, and edits started, while recording.
     var streamed: StreamedPieces?
+    var translationLanguage: String?
+    var suppressesVoiceTranslation = false
     /// When recording stopped, for timing logs.
     var stoppedAt = ContinuousClock.now
 
     init(audio: RecordedAudio, model: SpeechModel, settings: AppSettings, vocabulary: [VocabularyEntry],
-         target: NSRunningApplication?, targetElement: AXUIElement? = nil, mode: WritingMode? = nil, format: DictationFormat? = nil,
+         target: NSRunningApplication?, targetElement: AXUIElement? = nil, targetWindow: AXUIElement? = nil, mode: WritingMode? = nil, format: DictationFormat? = nil,
          context: Task<DictationContext, Never>? = nil, holdsBackReturn: Bool = false, continuesIn: pid_t? = nil) {
         self.audio = audio
         self.model = model
@@ -112,6 +122,7 @@ final class DictationRecording {
         self.vocabulary = vocabulary
         self.target = target
         self.targetElement = targetElement
+        self.targetWindow = targetWindow
         self.mode = mode
         self.format = format
         self.context = context
@@ -140,6 +151,13 @@ struct StreamedPieces {
     let editSettings: AppSettings
 }
 
+@MainActor
+protocol SegmentedSpeechProvider: SpeechProvider {
+    func transcribe(samples: [Float], language: String?, vocabulary: [String], screenTerms: [String]) async throws -> (text: String, vocabularyFixes: Int)
+}
+
+extension ParakeetProvider: SegmentedSpeechProvider {}
+
 struct ModelInstallation: Equatable {
     let id: String
     let token = UUID()
@@ -160,14 +178,30 @@ final class AppModel {
     static let unpastedCardSeconds = 5.0
     static let cancellationSeconds = 5.0
 
-    var selectedPage: AppPage = .overview
+    var selectedPage: AppPage = .overview {
+        // Opening the Notetaker, from the sidebar or a started meeting, shows its notes rather than the calendar.
+        didSet { if selectedPage == .meetings { meetingsShowsCalendar = false } }
+    }
+    /// The Notetaker page shows the calendar instead of the notes list.
+    var meetingsShowsCalendar = false
+    /// The tab the Settings window shows.
+    var settingsTab: SettingsTab = .general
+    /// A Settings row to scroll to and briefly highlight, named by its `settingAnchor` id.
+    var settingsFocus: String?
     var phase: RecordingPhase = .idle {
         didSet {
             cardDismissal?.cancel()
             cardDeadline = nil
+            if phase != .recording { showsTranslationLanguages = false }
             if phase.isBusy != oldValue.isBusy {
                 scheduleIdleUnload()
-                if !phase.isBusy { syncShiftShortcut() }
+                if !phase.isBusy {
+                    if microphoneKeyShortcutRetryPending, capturingRecorder == nil {
+                        registerShortcut()
+                    } else {
+                        syncShiftShortcut()
+                    }
+                }
             }
             if phase.armsCancelShortcut != oldValue.armsCancelShortcut { onBusyChange?(phase.armsCancelShortcut) }
             switch (oldValue == .recording, phase == .recording) {
@@ -202,6 +236,20 @@ final class AppModel {
     private(set) var failedDictations: [FailedDictation] = []
     var statusMessage = ""
     var partialTranscript = ""
+    var showsTranslationLanguages = false {
+        didSet {
+            if showsTranslationLanguages != oldValue { onPresentationChange?() }
+        }
+    }
+    private(set) var nextTranslationLanguage: String?
+    private(set) var recordingTranslationLanguage: String?
+    private var suppressesVoiceTranslation = false
+    var translationRecovery: (source: String, language: String, message: String)? {
+        guard phase == .translationFailed, let failedTranslation else { return nil }
+        return (failedTranslation.transcript.text, failedTranslation.language, failedTranslation.message)
+    }
+    @ObservationIgnored private var pendingTranslationSource: Transcript?
+    private var failedTranslation: (transcript: Transcript, language: String, message: String)?
     /// Preview only; the pasted text always comes from the batch recognition.
     var liveTranscript = LiveTranscript()
     var voiceLevels = VoiceLevels()
@@ -212,6 +260,7 @@ final class AppModel {
     /// Flips once after `DictationLimits.extendedRecordingDuration` so waveform animations can throttle without observing `recordingDuration` every second.
     var isExtendedRecording = false
     var history: [Transcript] = []
+    @ObservationIgnored private var unsavedDictationIDs: Set<UUID> = []
     var vocabulary: [VocabularyEntry] = []
     var settings = AppSettings()
     var notesCLICatalogs: [NotesCLI: NotesCLICatalog] = [:]
@@ -240,12 +289,44 @@ final class AppModel {
     var onShowNotetaker: ((UUID) -> Void)?
 
     @ObservationIgnored let mediaPauser: MediaPauser
+    @ObservationIgnored let telemetry: TelemetryReporter
+    /// Settings as last saved, so only keys the user changed are reported.
+    @ObservationIgnored private var telemetryBaseline: AppSettings?
     @ObservationIgnored private let store: LocalStore
     @ObservationIgnored private let failedDictationStore: FailedDictationStore
     @ObservationIgnored private let recorder = AudioRecorder()
     @ObservationIgnored private let startsServices: Bool
+    @ObservationIgnored private let translateDictation: (String, String, AppSettings) async throws -> String
     @ObservationIgnored private let correctionWatcher = CorrectionWatcher()
-    @ObservationIgnored private let globalShortcut = GlobalShortcut()
+    /// One listener per configured keyboard trigger, so several dictation shortcuts can work at once.
+    @ObservationIgnored var pushToTalkShortcuts: [(trigger: DictationTrigger, shortcut: any DictationHotKey)] = []
+    @ObservationIgnored var handsFreeShortcuts: [(trigger: DictationTrigger, shortcut: any DictationHotKey)] = []
+    /// The function key alone, which holds push to talk when configured and always feeds the double-tap trigger.
+    @ObservationIgnored let functionTapShortcut: any DictationHotKey
+    /// Makes each trigger's listener, so a test can hold the keyboard's hot keys without Carbon.
+    @ObservationIgnored private let makeTriggerShortcut: (UInt32) -> any DictationHotKey
+    @ObservationIgnored private let functionKeyTap = FunctionKeyTap()
+    @ObservationIgnored private let mouseMonitor = MouseButtonMonitor()
+    @ObservationIgnored private var doubleTap = DoubleTapTracker()
+    /// The trigger whose press opened the held session, so another trigger's release can't finish it.
+    @ObservationIgnored private var heldTrigger: DictationTrigger?
+    /// Kept apart from `shortcutPressedAt` because another trigger may be holding a dictation while fn taps.
+    @ObservationIgnored private var functionPressStarted: Date?
+    /// Whether the held fn press became a chord, so its release ends the session instead of listening hands-free.
+    @ObservationIgnored private var functionPressWasChord = false
+    /// Monitors for a key pressed while the modifier-monitored function key is held, which that listener can't see.
+    @ObservationIgnored private var functionKeyChordMonitors: [Any] = []
+    @ObservationIgnored private var doubleTapRecordingWasActive = false
+    private(set) var activeTrigger: DictationTrigger?
+    private(set) var functionKeySystemAction = FunctionKeySystemAction.current()
+    private(set) var inputMonitoringGranted = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
+    @ObservationIgnored private let microphoneKeyRemap: MicrophoneKeyRemap
+    private(set) var microphoneKeyRemapped = false
+    var microphoneKeyOptionEnabled: Bool { microphoneKeyRemapped || settings.usesInternalMicrophoneKey }
+    private(set) var microphoneKeyRecoveryNeeded = false
+    private(set) var microphoneKeyError: String?
+    @ObservationIgnored private var microphoneKeyWaitingForLock = false
+    @ObservationIgnored private var microphoneKeyShortcutRetryPending = false
     @ObservationIgnored private let cancelShortcut = GlobalShortcut(id: 2)
     @ObservationIgnored private let customCancelShortcut = GlobalShortcut(id: 3)
     @ObservationIgnored private let selectedTextShortcut = GlobalShortcut(id: 4)
@@ -269,10 +350,10 @@ final class AppModel {
     @ObservationIgnored private var cardDismissal: Task<Void, Never>?
     @ObservationIgnored private var shortcutPressedAt: Date?
     /// Whether the shortcut that started this hold is the Dictate and format one, so the other listener's release can't finish it.
-    @ObservationIgnored private var pressedFormatting: Bool?
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var targetApplication: NSRunningApplication?
     @ObservationIgnored private var targetElement: AXUIElement?
+    @ObservationIgnored private var targetWindow: AXUIElement?
     @ObservationIgnored private var writingMode: WritingMode?
     /// This dictation started from the Dictate and format shortcut.
     @ObservationIgnored private var formatsDictation = false
@@ -311,31 +392,58 @@ final class AppModel {
         return microphones + [saved]
     }
 
-    init(store: LocalStore = LocalStore(), startsServices: Bool = true, mediaPauser: MediaPauser? = nil) {
+    init(store: LocalStore = LocalStore(), startsServices: Bool = true, mediaPauser: MediaPauser? = nil,
+         microphoneKeyRemap: MicrophoneKeyRemap? = nil,
+         makeTriggerShortcut: @escaping (UInt32) -> any DictationHotKey = { GlobalShortcut(id: $0) },
+         translateDictation: @escaping (String, String, AppSettings) async throws -> String = DictationTranslator.translate) {
         self.store = store
+        self.makeTriggerShortcut = makeTriggerShortcut
+        functionTapShortcut = makeTriggerShortcut(20)
+        self.microphoneKeyRemap = microphoneKeyRemap ?? MicrophoneKeyRemap(directory: store.directory)
         failedDictationStore = FailedDictationStore(directory: store.directory.appendingPathComponent("Failed Dictations", isDirectory: true))
         self.mediaPauser = mediaPauser ?? (startsServices ? MediaPauser() : MediaPauser(players: NoMediaPlayers(), otherApps: nil, ducking: nil))
         self.startsServices = startsServices
+        self.translateDictation = translateDictation
         meetings = MeetingModel(store: startsServices ? nil : MeetingStore(directory: store.directory.appendingPathComponent("Meetings")))
         transcriptions = TranscriptionModel(store: startsServices ? nil : MeetingStore(directory: store.directory.appendingPathComponent("Transcriptions")))
         meetingDetector = MeetingDetector(meetings: meetings)
+        // An unreadable workspace must never re-enable telemetry: a saved opt-out
+        // lives in that file, so losing it counts as off, as it does for the MCP
+        // server. Keep this guard on both the reporter and every later save.
+        let loadedSettings: AppSettings
+        let storageReadable: Bool
         do {
             let state = try store.load()
             settings = state.settings
             history = state.history
             vocabulary = state.vocabulary
+            loadedSettings = state.settings
+            storageReadable = true
         } catch {
-            storageIsReadable = false
             statusMessage = L10n.tr("Could not read your saved workspace. It has been left untouched: %@", String(error.localizedDescription))
+            loadedSettings = AppSettings()
+            storageReadable = false
         }
+        // The workspace holds the person's choice, so an unreadable one keeps
+        // the switch off rather than falling back to the default.
+        var effectiveSettings = loadedSettings
+        if !storageReadable { effectiveSettings.telemetryEnabled = false }
         let examplesStore = StyleExampleStore(url: store.directory.appendingPathComponent("style-examples.json"))
         if let examples = try? examplesStore.load() {
             styleExamples = examples
             styleExampleStore = examplesStore
         }
+        let reporter = TelemetryReporter(store: store, enabled: storageReadable && effectiveSettings.telemetryEnabled)
+        telemetry = reporter
+        meetings.telemetry = reporter
+        settings = effectiveSettings
+        storageIsReadable = storageReadable
         meetingDetector.timeout = settings.meetingPromptTimeout.seconds
         if storageIsReadable, !settings.saveHistory { deleteKeptAudio() } else { pruneFailedDictations() }
-        guard startsServices else { return }
+        guard startsServices else {
+            if storageReadable { telemetryBaseline = settings }
+            return
+        }
         self.mediaPauser.onMuteFailure = { ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t mute other apps"), $0)) }
         self.mediaPauser.onDuckFailure = { ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t lower other apps"), $0)) }
         let asksAppleEvents = settings.pauseMediaWhileDictating || (settings.musicModeWhileDictating && !MediaPauser.ducksSystemAudio)
@@ -354,7 +462,9 @@ final class AppModel {
         settings.launchAtLogin = SMAppService.mainApp.status == .enabled
         meetings.notesSettings = settings
         meetings.remembersVoices = settings.rememberVoices
-        for cli in Set([settings.notesCLI, settings.askSettings.notesCLI, settings.cleanupSettings.notesCLI].compactMap { $0 }) { Task { await refreshNotesCLIModels(cli) } }
+        var configuredCLIs = Set([settings.notesCLI, settings.askSettings.notesCLI, settings.cleanupSettings.notesCLI].compactMap { $0 })
+        if case .cli(let cli) = settings.translationSelection { configuredCLIs.insert(cli) }
+        for cli in configuredCLIs { Task { await refreshNotesCLIModels(cli) } }
         refreshModels()
         refreshCalendars()
         recorder.onLevel = { [weak self] levels in self?.voiceLevels = levels }
@@ -364,20 +474,21 @@ final class AppModel {
                 (error as? RecordingInterruption)?.discardAudio()
                 return
             }
+            let language = self.recordingTranslationLanguage
+            let suppressesVoiceTranslation = self.suppressesVoiceTranslation
             self.discardRecording()
-            self.recordingInterrupted(by: error, title: L10n.tr("Couldn’t continue recording."))
+            self.recordingInterrupted(by: error, title: L10n.tr("Couldn’t continue recording."),
+                                      translationLanguage: language, suppressesVoiceTranslation: suppressesVoiceTranslation)
         }
         recorder.onFrameLimit = { [weak self] in self?.recordingReachedLimit() }
         refreshMicrophones()
         microphoneObserver = AudioInputObserver { [weak self] in self?.refreshMicrophones() }
         meetingDetector.isEnabled = settings.detectMeetings
-        globalShortcut.onPress = { [weak self] in self?.shortcutPressed() }
-        globalShortcut.onRelease = { [weak self] in self?.shortcutReleased() }
         cancelShortcut.onPress = { [weak self] in self?.cancelOrHoldBack() }
         customCancelShortcut.onPress = { [weak self] in self?.cancelOrHoldBack() }
         selectedTextShortcut.onPress = { [weak self] in self?.cleanUpSelectedText() }
-        formatShortcut.onPress = { [weak self] in self?.shortcutPressed(formatting: true) }
-        formatShortcut.onRelease = { [weak self] in self?.shortcutReleased(formatting: true) }
+        formatShortcut.onPress = { [weak self] in self?.pushToTalkPressed(formatting: true, pressedAt: self?.formatShortcut.pressStartedAt) }
+        formatShortcut.onRelease = { [weak self] in self?.pushToTalkReleased(nil) }
         onBusyChange = { [weak self] busy in self?.armCancelShortcut(busy) }
         warmUpSelectedModel()
         let warmUpAfterWake: @Sendable (Notification) -> Void = { [weak self] _ in
@@ -392,47 +503,250 @@ final class AppModel {
             MainActor.assumeIsolated { self?.holdBackReturn() }
         }
         _ = DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main, using: warmUpAfterWake)
+        if storageReadable { telemetryBaseline = settings }
     }
 
-    func shortcutPressed(formatting: Bool = false) {
-        guard shortcutPressedAt == nil || !isBusy else { return }
-        guard settings.dictationMode != .toggle, !isBusy else { toggleRecording(formatting: formatting); return }
-        shortcutPressedAt = (formatting ? formatShortcut : globalShortcut).pressStartedAt ?? Date()
-        pressedFormatting = formatting
-        startRecording(held: true, formatting: formatting)
+    /// A dictation trigger went down: hands-free triggers toggle, the function key feeds double-tap, the rest hold.
+    func triggerPressed(_ trigger: DictationTrigger, formatting: Bool = false, pressedAt: Date? = nil) {
+        if trigger.isFunctionTap { functionPressed() }
+        else if settings.handsFreeTriggers.contains(trigger) {
+            toggleRecording(formatting: formatting, trigger: formatting ? nil : trigger)
+        }
+        else if settings.tapsToHandsFree(trigger), isBusy, shortcutPressedAt == nil {
+            // An upgraded Hold or tap trigger also finishes the hands-free session its own tap handed over to.
+            toggleRecording(formatting: formatting)
+        }
+        else { pushToTalkPressed(formatting: formatting, trigger: trigger, pressedAt: pressedAt) }
+    }
+
+    func triggerReleased(_ trigger: DictationTrigger) {
+        if trigger.isFunctionTap { functionReleased() }
+        else { pushToTalkReleased(trigger) }
+    }
+
+    private func pushToTalkPressed(formatting: Bool, trigger: DictationTrigger? = nil, pressedAt: Date? = nil) {
+        guard shortcutPressedAt == nil, !isBusy else { return }
+        // A chord's press arrives after its keys went down, so the hold counts from the listener's own time.
+        shortcutPressedAt = pressedAt ?? Date()
+        heldTrigger = trigger
+        startRecording(held: true, formatting: formatting, trigger: formatting ? nil : trigger)
     }
 
     /// The shortcut that started this dictation, for the hints that say how to finish it.
-    private var activeShortcut: DictationShortcut { formatsDictation ? settings.formatShortcut : settings.shortcut }
+    private var activeShortcut: DictationShortcut { formatsDictation ? settings.formatShortcut : settings.primaryShortcut }
 
-    func shortcutReleased(formatting: Bool = false) {
-        guard let pressedAt = shortcutPressedAt, pressedFormatting == formatting else { return }
+    var activeTriggerName: String {
+        if formatsDictation { return settings.formatShortcut.displayName }
+        // Once fn is no longer held, only the double-tap finishes the session it handed over.
+        if activeTrigger?.isFunctionTap == true, functionPressStarted == nil { return L10n.tr("Double-tap fn") }
+        return activeTrigger?.displayName ?? settings.primaryTriggerName
+    }
+
+    private func pushToTalkReleased(_ trigger: DictationTrigger?) {
+        // Only the trigger that opened the session finishes it: another trigger pressed during the hold is ignored.
+        guard let pressedAt = shortcutPressedAt, trigger == heldTrigger else { return }
         shortcutPressedAt = nil
-        pressedFormatting = nil
+        heldTrigger = nil
         guard phase == .preparing || phase == .recording else { return }
-        switch settings.dictationMode.release(afterHolding: Date().timeIntervalSince(pressedAt), recording: phase == .recording) {
+        // A workspace upgraded from Hold or tap keeps its quick tap: it keeps listening instead of finishing.
+        let mode: DictationMode = trigger.map(settings.tapsToHandsFree) == true ? .hold : .holdOnly
+        switch mode.release(afterHolding: Date().timeIntervalSince(pressedAt), recording: phase == .recording) {
         case .keepListening:
             isHeldSession = false
             if phase == .recording { statusMessage = listeningStatus }
         case .finish: finishRecording()
-        case .abandon: abandon(.releasedEarly(activeShortcut))
+        case .abandon: abandon(.releasedEarly(activeTriggerName))
+        }
+    }
+
+    /// The function key went down: it may hold push to talk, or begin the double-tap trigger.
+    private func functionPressed() {
+        doubleTapRecordingWasActive = isBusy
+        doubleTap.press(Date())
+        functionPressWasChord = false
+        guard settings.pushToTalkTriggers.contains(where: \.isFunctionTap), !isBusy else { return }
+        functionPressStarted = Date()
+        startRecording(held: true, trigger: .keyboard(.functionTap))
+    }
+
+    /// The held function key became a chord such as fn ⌫, so its release ends the session instead of handing it to
+    /// hands-free. Nothing is dropped here: whatever was said still finishes on the release.
+    private func functionChorded() {
+        guard functionPressStarted != nil else { return }
+        functionPressWasChord = true
+    }
+
+    /// macOS disabled the tap, so the fn release never arrives: end the session the press started.
+    private func functionAborted() {
+        doubleTap.reset()
+        guard functionPressStarted != nil else { return }
+        functionPressStarted = nil
+        guard phase == .preparing || phase == .recording else { return }
+        if phase == .recording { finishRecording() } else { dropFunctionSession() }
+    }
+
+    /// When macOS doesn't claim the function key, a modifier listener hears it and no key chords at all, so watch for
+    /// one here: the session then ends on the release the way it does with the event tap.
+    private func startFunctionKeyChordMonitor() {
+        stopFunctionKeyChordMonitor()
+        let handler: (NSEvent) -> Void = { [weak self] event in
+            // The Globe key pair macOS sends for fn is the key itself, not a chord.
+            guard event.keyCode != 179 else { return }
+            MainActor.assumeIsolated { self?.functionChorded() }
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { event in
+            handler(event)
+            return event
+        }) {
+            functionKeyChordMonitors.append(local)
+        }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: handler) {
+            functionKeyChordMonitors.append(global)
+        }
+    }
+
+    private func stopFunctionKeyChordMonitor() {
+        functionKeyChordMonitors.forEach { NSEvent.removeMonitor($0) }
+        functionKeyChordMonitors = []
+    }
+
+    /// Drops a function-key session with no card, because its press turned out not to be a dictation.
+    private func dropFunctionSession() {
+        guard phase == .preparing || phase == .recording else { return }
+        discardRecording()
+        statusMessage = ""
+    }
+
+    /// The function key came up: a tap keeps listening hands-free, a double-tap toggles it, a held press finishes.
+    private func functionReleased() {
+        // A chord ends the session it started instead of handing it to hands-free, and counts as no tap at all.
+        if functionPressWasChord {
+            functionPressStarted = nil
+            doubleTap.reset()
+            guard phase == .preparing || phase == .recording else { return }
+            if phase == .recording { finishRecording() } else { dropFunctionSession() }
+            return
+        }
+        switch doubleTap.release(Date()) {
+        case .firstTap:
+            guard functionPressStarted != nil else { return }
+            functionPressStarted = nil
+            guard phase == .preparing || phase == .recording else { return }
+            isHeldSession = false
+            if phase == .recording { statusMessage = listeningStatus }
+        case .secondTap:
+            functionPressStarted = nil
+            if phase == .preparing || phase == .recording {
+                // A second tap stops a session that was already under way, which may still be starting.
+                guard doubleTapRecordingWasActive else { return }
+                if phase == .recording { finishRecording() } else { cancelRecording() }
+            } else {
+                toggleRecording(formatting: false, trigger: .keyboard(.functionTap))
+            }
+        case .longPress:
+            guard functionPressStarted != nil else { return }
+            functionPressStarted = nil
+            guard phase == .preparing || phase == .recording else { return }
+            // Letting go before the microphone is running must end the session, as push to talk does.
+            if phase == .recording { finishRecording() } else { abandon(.releasedEarly(activeTriggerName)) }
         }
     }
 
     func registerShortcut() {
         if let shortcut = settings.selectedTextShortcut { try? selectedTextShortcut.register(shortcut) }
         try? formatShortcut.register(settings.formatShortcut)
-        do {
-            try globalShortcut.register(settings.shortcut, withShift: wantsShiftShortcut(for: settings.shortcut))
-            if statusMessage == shortcutWarning { statusMessage = "" }
-        } catch {
-            statusMessage = L10n.tr("%@ Use the menu bar or Record button to dictate, or choose another shortcut in Settings.", String(error.localizedDescription))
+        registerDictationTriggers()
+    }
+
+    private func registerDictationTriggers() {
+        let retriesMicrophoneKeyShortcut = microphoneKeyShortcutRetryPending
+        microphoneKeyShortcutRetryPending = false
+        (pushToTalkShortcuts + handsFreeShortcuts).forEach { $0.shortcut.unregister() }
+        pushToTalkShortcuts = []
+        handsFreeShortcuts = []
+        mouseMonitor.stop()
+        functionTapShortcut.unregister()
+        // The function key is always wired, whether or not it is a listed trigger.
+        functionTapShortcut.onPress = { [weak self] in self?.functionPressed() }
+        functionTapShortcut.onRelease = { [weak self] in self?.functionReleased() }
+        var id: UInt32 = 21  // 20 belongs to the fixed function-key listener
+        var failed: [(shortcut: DictationShortcut, error: any Error)] = []
+        func registerKeyboard(_ shortcut: DictationShortcut, handsFree: Bool) {
+            let instance = makeTriggerShortcut(id)
+            id += 1
+            instance.onPress = { [weak self, weak instance] in self?.triggerPressed(.keyboard(shortcut), pressedAt: instance?.pressStartedAt) }
+            instance.onRelease = { [weak self] in self?.triggerReleased(.keyboard(shortcut)) }
+            // Shift is only useful for push-to-talk, the one mode that can send after pasting.
+            do { try instance.register(shortcut, withShift: !handsFree && wantsShiftShortcut(for: shortcut)) } catch {
+                failed.append((shortcut, error))
+                return
+            }
+            if handsFree { handsFreeShortcuts.append((.keyboard(shortcut), instance)) } else { pushToTalkShortcuts.append((.keyboard(shortcut), instance)) }
+        }
+        for case .keyboard(let shortcut) in settings.pushToTalkTriggers where shortcut != .functionTap {
+            registerKeyboard(shortcut, handsFree: false)
+        }
+        for case .keyboard(let shortcut) in settings.handsFreeTriggers where shortcut != .functionTap {
+            registerKeyboard(shortcut, handsFree: true)
+        }
+        // While macOS claims fn, the event tap hears it; otherwise the modifier monitor does.
+        let functionKeyWanted = settings.pushToTalkTriggers.contains(where: \.isFunctionTap)
+        if AXIsProcessTrusted() {
+            if FunctionKeySystemAction.current().interceptsTaps {
+                functionKeyTap.onPress = { [weak self] in self?.functionPressed() }
+                functionKeyTap.onRelease = { [weak self] in self?.functionReleased() }
+                functionKeyTap.onChord = { [weak self] in self?.functionChorded() }
+                functionKeyTap.onDisabled = { [weak self] in self?.functionAborted() }
+                functionKeyTap.start()
+            } else {
+                functionKeyTap.stop()
+            }
+            if functionKeyTap.isRunning {
+                functionTapShortcut.unregister()
+            } else {
+                do { try functionTapShortcut.register(.functionTap, withShift: false) } catch {
+                    if functionKeyWanted { failed.append((.functionTap, error)) }
+                }
+            }
+            // Only a fn that dictates can meet a chord, so the key monitors stay off for everyone else.
+            if functionTapShortcut.isRegistered, functionKeyWanted {
+                functionTapShortcut.onChordWhilePressed = { [weak self] in self?.functionChorded() }
+                startFunctionKeyChordMonitor()
+            } else {
+                stopFunctionKeyChordMonitor()
+            }
+        } else {
+            functionKeyTap.stop()
+            stopFunctionKeyChordMonitor()
+            if functionKeyWanted { failed.append((.functionTap, ShortcutError.accessibilityRequired)) }
+        }
+        // The microphone key only reaches a trigger that registered, so its option drops with the F5 trigger.
+        if failed.contains(where: { $0.shortcut == .f5 }), microphoneKeyRemapped {
+            restoreMicrophoneKey(disabling: true)
+        }
+        if let first = failed.first {
+            if retriesMicrophoneKeyShortcut { microphoneKeyError = first.error.localizedDescription }
+            statusMessage = L10n.tr("%@ Use the menu bar or Record button to dictate, or choose another shortcut in Settings.", String(first.error.localizedDescription))
             shortcutWarning = statusMessage
+        } else if statusMessage == shortcutWarning {
+            statusMessage = ""
+        }
+        if (settings.pushToTalkTriggers + settings.handsFreeTriggers).contains(where: {
+            if case .mouse = $0 { return true }
+            return false
+        }) {
+            mouseMonitor.onPress = { [weak self] button in self?.triggerPressed(.mouse(button: button)) }
+            mouseMonitor.onRelease = { [weak self] button in self?.triggerReleased(.mouse(button: button)) }
+            mouseMonitor.start()
         }
     }
 
     func suspendShortcut() {
-        globalShortcut.unregister()
+        (pushToTalkShortcuts + handsFreeShortcuts).forEach { $0.shortcut.unregister() }
+        functionTapShortcut.unregister()
+        stopFunctionKeyChordMonitor()
+        functionKeyTap.stop()
+        mouseMonitor.stop()
         selectedTextShortcut.unregister()
         formatShortcut.unregister()
     }
@@ -447,36 +761,218 @@ final class AppModel {
     func endKeyCapture(_ recorder: UUID) {
         guard capturingRecorder == recorder else { return }
         capturingRecorder = nil
+        if microphoneKeyShortcutRetryPending, isBusy { return }
         registerShortcut()
+    }
+
+    /// Remaps the firmware microphone key to the F5 rule while F5 is a dictation trigger, in either list.
+    func setMicrophoneKeyRemapped(_ enabled: Bool) {
+        guard !isBusy, capturingRecorder == nil else { return }
+        guard enabled else {
+            restoreMicrophoneKey(disabling: true)
+            return
+        }
+        guard settings.hasMicrophoneKeyTrigger, !microphoneKeyRemapped, !microphoneKeyRecoveryNeeded else { return }
+        guard ensureMicrophoneKeyShortcut() else { return }
+        do {
+            try microphoneKeyRemap.enable()
+            microphoneKeyRemapped = true
+            microphoneKeyRecoveryNeeded = false
+            microphoneKeyError = nil
+            do { try saveMicrophoneKeyPreference(true) }
+            catch { microphoneKeyError = error.localizedDescription }
+        } catch MicrophoneKeyRemap.RemapError.inUse {
+            microphoneKeyError = MicrophoneKeyRemap.RemapError.inUse.localizedDescription
+        } catch {
+            microphoneKeyRecoveryNeeded = microphoneKeyRemap.needsRecovery
+            microphoneKeyError = error.localizedDescription
+        }
+    }
+
+    private func saveMicrophoneKeyPreference(_ enabled: Bool) throws {
+        do {
+            // Recovery can run in an instance that loaded its workspace before the remap.
+            var current = try store.load()
+            if current.settings.usesInternalMicrophoneKey != enabled {
+                current.settings.usesInternalMicrophoneKey = enabled
+                try store.save(current)
+            }
+            settings.usesInternalMicrophoneKey = enabled
+            reportTelemetrySettings()
+        } catch {
+            throw MicrophoneKeyPreferenceSaveError(
+                message: L10n.tr("Could not save settings: %@", String(error.localizedDescription))
+            )
+        }
+    }
+
+    /// The user declined sending a dictation to a remote translator.
+    private struct TranslationDeclined: Error {}
+
+    private struct MicrophoneKeyPreferenceSaveError: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    /// The F5 listener the keyboard rule needs is registered, in whichever list holds it.
+    private var hasRegisteredMicrophoneKeyShortcut: Bool {
+        (pushToTalkShortcuts + handsFreeShortcuts).contains { $0.trigger == .keyboard(.f5) && $0.shortcut.isRegistered }
+    }
+
+    @discardableResult
+    func startDictationShortcut(retryDelay: Duration = .seconds(1)) -> Task<Void, Never>? {
+        let restored = restoreMicrophoneKey(recovering: true)
+        // A preference that lost its F5 trigger can't be honoured, so it is not left claiming to be on.
+        if settings.usesInternalMicrophoneKey, !settings.hasMicrophoneKeyTrigger, !microphoneKeyRecoveryNeeded {
+            try? saveMicrophoneKeyPreference(false)
+        }
+        registerShortcut()
+        if restored, settings.usesInternalMicrophoneKey { setMicrophoneKeyRemapped(true) }
+        guard !restored, microphoneKeyWaitingForLock else { return nil }
+        return Task { [weak self] in
+            for _ in 0..<3 {
+                try? await Task.sleep(for: retryDelay)
+                guard !Task.isCancelled, let self, self.microphoneKeyWaitingForLock else { return }
+                if self.retryMicrophoneKeyRecovery() { return }
+            }
+        }
+    }
+
+    @discardableResult
+    func retryMicrophoneKeyRecovery() -> Bool {
+        guard restoreMicrophoneKey(recovering: true) else { return false }
+        if settings.hasMicrophoneKeyTrigger, !hasRegisteredMicrophoneKeyShortcut {
+            microphoneKeyShortcutRetryPending = true
+            if !isBusy, capturingRecorder == nil { registerShortcut() }
+        }
+        return true
+    }
+
+    private func ensureMicrophoneKeyShortcut() -> Bool {
+        if !hasRegisteredMicrophoneKeyShortcut { registerShortcut() }
+        if hasRegisteredMicrophoneKeyShortcut { return true }
+        microphoneKeyError = ShortcutError.unavailable(.f5).localizedDescription
+        return false
+    }
+
+    @discardableResult
+    func restoreMicrophoneKey(quitting: Bool = false, recovering: Bool = false, disabling: Bool = false) -> Bool {
+        let abandonsPreference = recovering || disabling || (quitting && microphoneKeyRecoveryNeeded)
+        do {
+            let clearedJournal = try microphoneKeyRemap.restore {
+                microphoneKeyRemapped = false
+                if abandonsPreference { try saveMicrophoneKeyPreference(false) }
+            }
+            microphoneKeyRemapped = false
+            // A manual deactivation also clears a saved preference if there was no journal.
+            if disabling, !clearedJournal { try saveMicrophoneKeyPreference(false) }
+            microphoneKeyRecoveryNeeded = false
+            microphoneKeyWaitingForLock = false
+            microphoneKeyError = nil
+            if quitting { microphoneKeyShortcutRetryPending = false }
+            return true
+        } catch MicrophoneKeyRemap.RemapError.inUse {
+            // An orphaned writer can hold the lock briefly at launch. A live
+            // owner can keep it longer. Neither should be interrupted.
+            microphoneKeyWaitingForLock = true
+            microphoneKeyRecoveryNeeded = true
+            microphoneKeyError = MicrophoneKeyRemap.RemapError.inUse.localizedDescription
+            return quitting && !microphoneKeyRemapped
+        } catch {
+            microphoneKeyWaitingForLock = false
+            microphoneKeyRecoveryNeeded = microphoneKeyRemap.needsRecovery
+            microphoneKeyError = error.localizedDescription
+            return false
+        }
     }
 
     private func armCancelShortcut(_ busy: Bool) {
         if busy {
-            cancelShortcut.register(keyCode: UInt32(kVK_Escape), modifiers: activeShortcut.cancelModifiers)
-            if let custom = settings.cancelShortcut { try? customCancelShortcut.register(custom) }
+            var escapeModifiers = activeShortcut.cancelModifiers
+            if let custom = settings.cancelShortcut {
+                do {
+                    try customCancelShortcut.register(custom)
+                    if custom.keyCode == UInt32(kVK_Escape) {
+                        escapeModifiers.removeAll { $0 == custom.modifiers }
+                    }
+                } catch {
+                    // Keep the default Escape behavior if the custom binding is unavailable.
+                }
+            }
+            cancelShortcut.register(keyCode: UInt32(kVK_Escape), modifiers: escapeModifiers)
         } else {
             cancelShortcut.unregister()
             customCancelShortcut.unregister()
         }
     }
 
-    func changeShortcut(_ shortcut: DictationShortcut) {
+    /// Applies new push-to-talk and hands-free triggers, rejecting duplicates and shortcuts other features already use.
+    /// Triggers another app owns warn through the usual status message while the rest still work.
+    func applyDictationTriggers(pushToTalk: [DictationTrigger], handsFree: [DictationTrigger]) {
         guard !isBusy else { return }
-        if shortcut.overlaps(settings.cancelShortcut) || shortcut.overlaps(settings.selectedTextShortcut) || shortcut.overlaps(settings.formatShortcut) {
-            registerShortcut()
-            ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t use %@", String(shortcut.displayName)), ShortcutError.alreadyAssigned(shortcut)))
-            return
+        let previous = (settings.pushToTalkTriggers, settings.handsFreeTriggers, settings.tapToHandsFreeShortcut)
+        settings.pushToTalkTriggers = pushToTalk
+        settings.handsFreeTriggers = handsFree
+        // Removing or changing that trigger also gives up its tap, so the row never keeps a surprise.
+        if let legacy = settings.tapToHandsFreeShortcut, !pushToTalk.contains(where: { trigger in
+            guard case .keyboard(let shortcut) = trigger else { return false }
+            return shortcut.overlaps(legacy)
+        }) {
+            settings.tapToHandsFreeShortcut = nil
         }
-        do {
-            try globalShortcut.register(shortcut, withShift: wantsShiftShortcut(for: shortcut))
-        } catch {
-            registerShortcut()
-            ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t use %@", String(shortcut.displayName)), error))
-            return
-        }
+        settings.syncLegacyShortcut()
+        // Clear an earlier warning first: registering below sets a fresh one when another app owns a trigger.
         if statusMessage == shortcutWarning { statusMessage = "" }
-        settings.shortcut = shortcut
+        do {
+            try validateDictationTriggers()
+        } catch {
+            (settings.pushToTalkTriggers, settings.handsFreeTriggers, settings.tapToHandsFreeShortcut) = previous
+            settings.syncLegacyShortcut()
+            registerDictationTriggers()
+            ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t use the shortcut"), error))
+            return
+        }
+        // The microphone key stands in for the F5 rule, whichever list holds it. Losing that rule gives the key back
+        // before anything else touches the keyboard, and the change is refused if it can't be given back, so a
+        // rejected or dangerous change never reaches the disk.
+        if !pushToTalk.contains(.keyboard(.f5)), !handsFree.contains(.keyboard(.f5)) {
+            if (microphoneKeyRemapped || microphoneKeyRecoveryNeeded), !restoreMicrophoneKey(disabling: true) {
+                (settings.pushToTalkTriggers, settings.handsFreeTriggers, settings.tapToHandsFreeShortcut) = previous
+                settings.syncLegacyShortcut()
+                ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t restore the microphone key"),
+                                              MicrophoneKeyPreferenceSaveError(message: microphoneKeyError ?? "")))
+                return
+            }
+            settings.usesInternalMicrophoneKey = false
+        }
+        registerDictationTriggers()
         saveSettings()
+    }
+
+    /// Puts the dictation triggers back the way a fresh install has them: Option Space for push to talk and no
+    /// hands-free triggers beyond the fixed double-tap of the function key.
+    func resetDictationTriggers() {
+        applyDictationTriggers(pushToTalk: [.keyboard(.optionSpace)], handsFree: [])
+    }
+
+    private func validateDictationTriggers() throws {
+        // The fixed double-tap already owns fn in hands-free mode, so a second listener would count one press twice.
+        guard !settings.handsFreeTriggers.contains(where: \.isFunctionTap) else {
+            throw ShortcutError.alreadyAssignedTrigger(.keyboard(.functionTap))
+        }
+        let all = settings.pushToTalkTriggers + settings.handsFreeTriggers
+        let reserved = [settings.cancelShortcut, settings.selectedTextShortcut, settings.formatShortcut]
+        for (index, trigger) in all.enumerated() {
+            if case .keyboard(let shortcut) = trigger {
+                guard !reserved.contains(where: { $0?.overlaps(shortcut) == true }) else { throw ShortcutError.alreadyAssigned(shortcut) }
+            }
+            // A chord's key is whichever member key was released last, so the same chord can be listed two ways.
+            let repeats = all[(index + 1)...].contains { other in
+                guard case .keyboard(let otherShortcut) = other, case .keyboard(let shortcut) = trigger else { return other == trigger }
+                return otherShortcut.overlaps(shortcut)
+            }
+            guard !repeats else { throw ShortcutError.alreadyAssignedTrigger(trigger) }
+        }
     }
 
     func changeCancelShortcut(_ shortcut: DictationShortcut?) {
@@ -484,7 +980,7 @@ final class AppModel {
         if let shortcut {
             do {
                 if shortcut.isModifierOnly { throw ShortcutError.needsKey }
-                if shortcut.overlaps(settings.shortcut) || shortcut.overlaps(settings.selectedTextShortcut) || shortcut.overlaps(settings.formatShortcut) { throw ShortcutError.alreadyAssigned(shortcut) }
+                if settings.dictationKeyboardShortcuts.contains(where: { $0.overlaps(shortcut) }) || shortcut.overlaps(settings.selectedTextShortcut) || shortcut.overlaps(settings.formatShortcut) { throw ShortcutError.alreadyAssigned(shortcut) }
                 try customCancelShortcut.register(shortcut)
                 customCancelShortcut.unregister()
             } catch {
@@ -498,7 +994,7 @@ final class AppModel {
 
     /// Rechecks in the background which keystroke the target's focused field would take, at most once per `minimumInterval` and one
     /// check at a time, since Terminal and iTerm2 are asked through Apple Events.
-    private func refreshTargetAcceptance(minimumInterval: Duration = .seconds(1)) {
+    private func refreshTargetAcceptance(minimumInterval: Duration) {
         guard settings.sendsAfterPaste, let app = targetApplication else { return }
         if let check = acceptanceCheck, check.task != nil || check.started.duration(to: .now) < minimumInterval { return }
         let token = generation
@@ -513,9 +1009,14 @@ final class AppModel {
     }
 
     private var listeningStatus: String {
-        let shortcut = activeShortcut.displayName
+        let shortcut = activeTriggerName
         let finish = sendKeystroke != nil ? L10n.tr("send") : L10n.tr("finish")
         return isHeldSession ? L10n.tr("Listening. Release %@ to %@.", String(shortcut), String(finish)) : L10n.tr("Listening. Press %@ or click ✓ to %@.", String(shortcut), String(finish))
+    }
+
+    private func escapePressed() {
+        if showsTranslationLanguages { showsTranslationLanguages = false; return }
+        cancelOrHoldBack()
     }
 
     private func cancelOrHoldBack() {
@@ -565,7 +1066,8 @@ final class AppModel {
 
     /// Follows Shift while recording, so the capsule shows whether finishing now would send, and with which key.
     private func updateSendKeystroke(holdingBack: Bool? = nil) {
-        let sends = settings.sendsAfterPaste && !(holdingBack ?? (holdsBackReturn || shiftHeld)) ? targetKeystroke : nil
+        let sends = settings.sendsAfterPaste && recordingTranslationLanguage == nil
+            && !(holdingBack ?? (holdsBackReturn || shiftHeld)) ? targetKeystroke : nil
         guard sendKeystroke != sends else { return }
         sendKeystroke = sends
         if phase == .recording, statusMessage.hasPrefix(L10n.tr("Listening.")) { statusMessage = listeningStatus }
@@ -577,7 +1079,7 @@ final class AppModel {
             do {
                 if shortcut.isModifierOnly { throw ShortcutError.needsKey }
                 if shortcut.keyCode == UInt32(kVK_Escape) { throw ShortcutError.cancelsDictation }
-                if shortcut.overlaps(settings.shortcut) || shortcut.overlaps(settings.cancelShortcut) || shortcut.overlaps(settings.formatShortcut) { throw ShortcutError.alreadyAssigned(shortcut) }
+                if settings.dictationKeyboardShortcuts.contains(where: { $0.overlaps(shortcut) }) || shortcut.overlaps(settings.cancelShortcut) || shortcut.overlaps(settings.formatShortcut) { throw ShortcutError.alreadyAssigned(shortcut) }
                 try selectedTextShortcut.register(shortcut)
             } catch {
                 registerShortcut()
@@ -596,7 +1098,7 @@ final class AppModel {
         do {
             if shortcut.isModifierOnly, shortcut.modifiers.isEmpty { throw ShortcutError.needsKey }
             if shortcut.keyCode == UInt32(kVK_Escape) { throw ShortcutError.cancelsDictation }
-            if shortcut.overlaps(settings.shortcut) || shortcut.overlaps(settings.cancelShortcut) || shortcut.overlaps(settings.selectedTextShortcut) { throw ShortcutError.alreadyAssigned(shortcut) }
+            if settings.dictationKeyboardShortcuts.contains(where: { $0.overlaps(shortcut) }) || shortcut.overlaps(settings.cancelShortcut) || shortcut.overlaps(settings.selectedTextShortcut) { throw ShortcutError.alreadyAssigned(shortcut) }
             try formatShortcut.register(shortcut)
         } catch {
             registerShortcut()
@@ -676,20 +1178,61 @@ final class AppModel {
         }))
     }
 
+    func setNextTranslationLanguage(_ language: String?) {
+        nextTranslationLanguage = language
+        if let language { rememberTranslationLanguage(language) }
+    }
+
+    func toggleRecordingTranslation() {
+        guard phase == .recording else { return }
+        suppressesVoiceTranslation = recordingTranslationLanguage != nil
+        recordingTranslationLanguage = suppressesVoiceTranslation ? nil : settings.preferredTranslationLanguage
+        updateSendKeystroke()
+    }
+
+    func chooseRecordingTranslationLanguage(_ language: String) {
+        guard phase == .recording else { return }
+        if recordingTranslationLanguage != nil { recordingTranslationLanguage = language }
+        rememberTranslationLanguage(language)
+    }
+
+    private func rememberTranslationLanguage(_ language: String) {
+        guard language != settings.preferredTranslationLanguage else { return }
+        settings.preferredTranslationLanguage = language
+        // Saving a language must not reconfigure shortcuts while the key is held.
+        do {
+            try persist()
+            reportTelemetrySettings()
+        } catch {
+            statusMessage = L10n.tr("Could not save settings: %@", String(error.localizedDescription))
+        }
+    }
+
+    func setVoiceTranslationCommands(_ enabled: Bool) {
+        settings.voiceTranslationCommands = enabled
+        saveSettings()
+    }
+
     func toggleRecording() {
         toggleRecording(formatting: false)
     }
 
-    private func toggleRecording(formatting: Bool) {
+    private func toggleRecording(formatting: Bool, trigger: DictationTrigger? = nil) {
         if phase == .recording { finishRecording(); return }
-        startRecording(held: false, formatting: formatting)
+        // A second press before the microphone is running ends the session, as the double-tap does.
+        if phase == .preparing { cancelRecording(); return }
+        startRecording(held: false, formatting: formatting, trigger: trigger)
     }
 
-    private func startRecording(held: Bool, formatting: Bool = false) {
+    private func startRecording(held: Bool, formatting: Bool = false, trigger: DictationTrigger? = nil) {
         guard !isBusy else { return }
+        // A trigger press must not answer the translation question on the user's behalf.
+        if case .asking(.translate) = phase { return }
+        activeTrigger = trigger
         answerQuestion(false)
         cancelledRecording = nil
         failedRecording = nil
+        failedTranslation = nil
         feedbackSound?.stop()
         correctionWatcher.stop()
         guard isModelInstalled(selectedModel) else {
@@ -710,6 +1253,7 @@ final class AppModel {
         targetApplication = NSWorkspace.shared.frontmostApplication
         if let app = targetApplication { SendAfterPaste.prepare(app, settings: settings) }
         targetElement = FocusedAppIntegration.focusedElement(in: targetApplication)
+        targetWindow = FocusedAppIntegration.targetWindow(for: targetApplication, focusedElement: targetElement)
         let modes = settings.modes
         formatsDictation = formatting
         targetURL = nil
@@ -789,6 +1333,8 @@ final class AppModel {
                     self.dictationContext = self.captureContext(for: self.settings.applying(self.writingMode))
                 }
                 self.microphoneGranted = true
+                self.recordingTranslationLanguage = self.nextTranslationLanguage.take()
+                self.suppressesVoiceTranslation = false
                 self.phase = .recording
                 self.playFeedback(.started)
                 self.updateSendKeystroke()
@@ -801,8 +1347,8 @@ final class AppModel {
                 self.ticker = Task { [weak self] in
                     while !Task.isCancelled {
                         let elapsed = Date().timeIntervalSince(started)
-                        let sleepInterval: Duration = elapsed >= DictationLimits.extendedRecordingDuration ? .seconds(1) : .milliseconds(250)
-                        try? await Task.sleep(for: sleepInterval)
+                        let extended = elapsed >= DictationLimits.extendedRecordingDuration
+                        try? await Task.sleep(for: extended ? .seconds(1 - elapsed.truncatingRemainder(dividingBy: 1)) : .milliseconds(100))
                         guard !Task.isCancelled, let self, self.generation == token else { return }
                         let currentElapsed = Date().timeIntervalSince(started)
                         let wholeSecond = Int(currentElapsed)
@@ -810,7 +1356,7 @@ final class AppModel {
                             lastRecordedSecond = wholeSecond
                             self.advanceRecording(to: currentElapsed)
                         }
-                        self.refreshTargetAcceptance(minimumInterval: currentElapsed >= DictationLimits.extendedRecordingDuration ? .seconds(10) : .seconds(2))
+                        self.refreshTargetAcceptance(minimumInterval: extended ? .seconds(10) : .seconds(1))
                         self.updateSendKeystroke()
                     }
                 }
@@ -834,8 +1380,8 @@ final class AppModel {
         remindedHour = hour
         guard startsServices, let limit = recorder.maximumDuration else { return }
         let finish = isHeldSession
-            ? L10n.tr("Release %@ to finish.", activeShortcut.displayName)
-            : L10n.tr("Press %@ to finish.", activeShortcut.displayName)
+            ? L10n.tr("Release %@ to finish.", activeTriggerName)
+            : L10n.tr("Press %@ to finish.", activeTriggerName)
         ToastWindow.shared.show(Toast(title: L10n.tr("Still recording"), message: hour == 1 ? L10n.tr("1h so far. %@ It stops by itself at about %@h.", finish, String(Int(limit / 3600))) : L10n.tr("%@h so far. %@ It stops by itself at about %@h.", String(hour), finish, String(Int(limit / 3600))), systemImage: "waveform"))
     }
 
@@ -914,9 +1460,12 @@ final class AppModel {
         let entries = vocabulary
         let target = targetApplication
         let targetElement = targetElement
+        let targetWindow = targetWindow
         let mode = writingMode
         let format = dictationFormat
-        let shiftHoldsBack = holdsBackReturn || shiftHeld
+        let translationLanguage = recordingTranslationLanguage.take()
+        let suppressesVoiceTranslation = suppressesVoiceTranslation
+        let shiftHoldsBack = holdsBackReturn || shiftHeld || translationLanguage != nil
         let continuesIn = continuesIn
         updateSendKeystroke(holdingBack: shiftHoldsBack)
         let context = dictationContext.take()
@@ -964,9 +1513,11 @@ final class AppModel {
                     self.updateSendKeystroke(holdingBack: holdsBackReturn)
                 }
                 let recording = DictationRecording(audio: audio, model: model, settings: settings,
-                                                   vocabulary: entries, target: target, targetElement: targetElement, mode: mode, format: format, context: context,
+                                                   vocabulary: entries, target: target, targetElement: targetElement, targetWindow: targetWindow, mode: mode, format: format, context: context,
                                                    holdsBackReturn: holdsBackReturn, continuesIn: continuesIn)
                 recording.streamed = streamed
+                recording.translationLanguage = translationLanguage
+                recording.suppressesVoiceTranslation = suppressesVoiceTranslation
                 recording.stoppedAt = stoppedAt
                 self.transcribe(recording)
             } catch {
@@ -977,7 +1528,8 @@ final class AppModel {
                 self.recorder.cancel()
                 self.endLivePreview()
                 (self.provider as? APISpeechProvider)?.discardLiveUpload()
-                self.recordingInterrupted(by: error, title: L10n.tr("Couldn’t finish recording."))
+                self.recordingInterrupted(by: error, title: L10n.tr("Couldn’t finish recording."),
+                                          translationLanguage: translationLanguage, suppressesVoiceTranslation: suppressesVoiceTranslation)
             }
         }
     }
@@ -1041,10 +1593,10 @@ final class AppModel {
                 var pieces: [String] = []
                 var recognitionFixes = 0
                 if let streamed, streamed.modelID == model.id, streamed.language == recording.settings.language,
-                   let parakeet = provider as? ParakeetProvider,
+                   let segmentProvider = provider as? any SegmentedSpeechProvider,
                    let rest = StreamedDictation.remainder(of: try await Task.detached { try ParakeetProvider.samples(of: audio.url) }.value,
                                                           segmentedSamples: streamed.segmentedSamples, receivedSamples: streamed.receivedSamples) {
-                    let last = try await parakeet.transcribe(samples: rest, language: language, vocabulary: hints, screenTerms: screenTerms)
+                    let last = try await segmentProvider.transcribe(samples: rest, language: language, vocabulary: hints, screenTerms: screenTerms)
                     if StreamedDictation.joins(last.text, startingWith: streamed.wordAfterPieces) {
                         pieces = (streamed.pieces + [last.text]).filter { !$0.isEmpty }
                         recognitionFixes = streamed.vocabularyFixes + last.vocabularyFixes
@@ -1060,7 +1612,12 @@ final class AppModel {
                 Logger(subsystem: "org.betterwispr.app", category: "DictationTiming").notice("Recognition completed: elapsed=\(String(describing: recognitionStarted.duration(to: .now)), privacy: .public) pieces=\(pieces.count) empty=\(raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)")
                 try Task.checkCancellation()
                 guard self.generation == token else { return }
-                let recognized = recording.settings.chineseScript?.convert(raw, language: language) ?? raw
+                let command = recording.settings.voiceTranslationCommands && !recording.suppressesVoiceTranslation
+                    ? DictationTranslator.voiceCommand(in: raw) : nil
+                // A spoken command names its target later than the menu bar or the capsule, so it wins.
+                let translationLanguage = command?.language ?? recording.translationLanguage
+                let source = command?.text ?? raw
+                let recognized = recording.settings.chineseScript?.convert(source, language: language) ?? source
                 let lightlyCleaned = TranscriptCleaner.clean(recognized, language: language)
                 let trigger = recording.settings.modes.match(transcript: lightlyCleaned)
                 let mode = trigger?.mode ?? recording.mode
@@ -1100,7 +1657,7 @@ final class AppModel {
                     self.statusMessage = L10n.tr("Editing with %@…", String(writingSettings.localizedNotesModelName))
                     let editStarted = ContinuousClock.now
                     let editContext = sharesContext ? await context?.value(within: .seconds(1)) : nil
-                    let prepared = trigger == nil ? pieces.map { Self.prepared($0, settings: recording.settings, entries: entries, language: language) } : []
+                    let prepared = trigger == nil && command == nil ? pieces.map { Self.prepared($0, settings: recording.settings, entries: entries, language: language) } : []
                     let ahead = streamed.flatMap { $0.editSettings == writingSettings ? $0.edits : nil } ?? [:]
                     let instructions = mode?.instructions ?? ""
                     let (polished, reused) = await StreamedDictation.edit(spoken, pieces: prepared, ahead: ahead, editingPiece: {
@@ -1122,23 +1679,46 @@ final class AppModel {
                 guard !text.isEmpty else { self.noSpeechHeard(); return }
                 transcribed = true
                 self.forgetFailedDictation(recording)
-                self.partialTranscript = text
-                let transcript = Transcript(text: text, rawText: raw, duration: audio.duration,
+                var transcript = Transcript(text: text, rawText: raw, duration: audio.duration,
                                             modelName: model.name, language: language ?? "auto",
                                             appBundleID: appBundleID, vocabularyFixes: fixes + heard.fixes + recognitionFixes)
+                if let translationLanguage {
+                    self.pendingTranslationSource = writingSettings.saveHistory ? transcript : nil
+                    defer {
+                        if self.generation == token { self.pendingTranslationSource = nil }
+                    }
+                    do {
+                        transcript = try await self.translatedTranscript(transcript, to: translationLanguage,
+                                                                          settings: recording.settings, token: token)
+                    } catch is TranslationDeclined {
+                        // Declining the remote provider delivers the original dictation.
+                    } catch {
+                        guard self.generation == token, !Task.isCancelled else { return }
+                        self.showTranslationFailure(transcript, language: translationLanguage, error: error, save: writingSettings.saveHistory)
+                        return
+                    }
+                    guard self.generation == token, !Task.isCancelled else { return }
+                }
+                self.activeRecording = nil
+                let output = transcript.text
+                self.partialTranscript = output
+                self.telemetry.record(.dictationCompleted(duration: audio.duration,
+                                                          wordCount: text.split { $0.isWhitespace }.count,
+                                                          engine: model.engine, modelID: model.id,
+                                                          formatting: format != nil))
                 var persistenceWarning: String?
-                if writingSettings.saveHistory {
+                if writingSettings.saveHistory && self.settings.saveHistory {
                     do { try self.addToHistory(transcript) } catch { persistenceWarning = error.localizedDescription }
                 }
-                let returnDelay = recording.settings.sendsAfterPaste && !recording.holdsBackReturn ? recording.settings.sendDelay : nil
-                let paste = FocusedAppIntegration(keepsCopy: writingSettings.copyToClipboard, expectedFocus: recording.targetElement)
+                let returnDelay = translationLanguage == nil && recording.settings.sendsAfterPaste && !recording.holdsBackReturn ? recording.settings.sendDelay : nil
+                let paste = FocusedAppIntegration(keepsCopy: writingSettings.copyToClipboard, expectedFocus: recording.targetElement,
+                                                  expectedWindow: recording.targetWindow, returnsToTarget: writingSettings.returnToStartingWindow)
                 let integration: (any TextOutputIntegration)? = writingSettings.autoPaste
                     ? paste : writingSettings.copyToClipboard ? ClipboardIntegration() : nil
-                self.activeRecording = nil
                 let continues = recording.continuesIn != nil && recording.continuesIn == recording.target?.processIdentifier
                 self.continuesIn = nil
                 let addsTrailingSpace = writingSettings.autoPaste && writingSettings.appendTrailingSpace
-                let delivered = TextJoin.pasted(text, joining: continues && !self.earlierPasteEndsInSpace, addsTrailingSpace: addsTrailingSpace)
+                let delivered = TextJoin.pasted(output, joining: continues && !self.earlierPasteEndsInSpace, addsTrailingSpace: addsTrailingSpace)
                 self.earlierPasteEndsInSpace = addsTrailingSpace && delivered.last?.isWhitespace == true
                 var approved = true
                 if DictationLimits.asksBeforePasting(duration: audio.duration, autoPaste: writingSettings.autoPaste) {
@@ -1155,7 +1735,7 @@ final class AppModel {
                 if result == .copiedForManualPaste && !AXIsProcessTrusted() { self.fail(.pasteBlocked) }
                 else if result == .copiedForManualPaste {
                     self.statusMessage = ""
-                    self.present(.unpasted(text), for: Self.unpastedCardSeconds)
+                    self.present(.unpasted(output), for: Self.unpastedCardSeconds)
                     self.playFeedback(.attention)
                 } else {
                     self.statusMessage = ""
@@ -1165,8 +1745,9 @@ final class AppModel {
                         let styleFormat = styledFormat
                         let learnsStyle = styleFormat?.rules != nil && writingSettings.saveHistory
                         let watchCorrections = { [weak self] in
-                            guard writingSettings.learnCorrections || learnsStyle, let app = recording.target else { return }
-                            self?.correctionWatcher.watch(text, in: app) { [weak self] original, edited in
+                            guard translationLanguage == nil, writingSettings.learnCorrections || learnsStyle,
+                                  let app = recording.target else { return }
+                            self?.correctionWatcher.watch(output, in: app) { [weak self] original, edited in
                                 if writingSettings.learnCorrections { self?.learn(from: original, to: edited) }
                                 if learnsStyle, let styleFormat { self?.rememberStyle(edited, replacing: original, for: styleFormat.category) }
                             }
@@ -1190,8 +1771,127 @@ final class AppModel {
                     self.keepFailedDictation(recording)
                     failure.message += L10n.tr(" You can try this same recording again.")
                 }
+                self.telemetry.record(.transcriptionFailed(TelemetryErrorCode.classify(error)))
                 self.fail(failure)
             }
+        }
+    }
+
+    private func translatedTranscript(_ source: Transcript, to language: String, settings: AppSettings, token: UUID) async throws -> Transcript {
+        var translationSettings = settings
+        if let selection = settings.translationSelection {
+            translationSettings.notesSelection = selection
+        } else {
+            translationSettings.notesSelection = .apple
+            if DictationTranslator.problem(for: language, settings: translationSettings) != nil, BuiltInModel.isInstalled() {
+                translationSettings.notesSelection = .builtIn
+            }
+        }
+        if case .cli(let cli) = translationSettings.notesSelection {
+            _ = await cli.locateExecutable()
+            try Task.checkCancellation()
+            guard generation == token else { throw CancellationError() }
+        }
+        if let problem = DictationTranslator.problem(for: language, settings: translationSettings) {
+            throw MeetingNotesError.unavailable(problem)
+        }
+        // Only a provider that sends the text off this Mac asks first; Ollama runs on this Mac.
+        let destination: String? = switch translationSettings.notesSelection {
+        case .connection(let id): translationSettings.notesConnections.first { $0.id == id }?.endpoint
+        case .cli(let cli): cli.name
+        case .apple, .builtIn, .ollama: nil
+        }
+        if let destination {
+            let approved = await withCheckedContinuation { continuation in
+                ask(.translate(destination: destination)) { continuation.resume(returning: $0) }
+            }
+            try Task.checkCancellation()
+            guard generation == token else { throw CancellationError() }
+            phase = .transcribing
+            guard approved else { throw TranslationDeclined() }
+        }
+
+        let name = L10n.locale.localizedString(forIdentifier: language) ?? language
+        statusMessage = L10n.tr("Translating to %@…", name)
+        let started = ContinuousClock.now
+        let output: String
+        do {
+            output = try await translateDictation(source.text, language, translationSettings)
+        } catch where settings.translationSelection == nil && translationSettings.notesSelection == .apple
+            && DictationTranslator.isUnsupportedAppleLanguage(error) && BuiltInModel.isInstalled() {
+            try Task.checkCancellation()
+            guard generation == token else { throw CancellationError() }
+            translationSettings.notesSelection = .builtIn
+            output = try await translateDictation(source.text, language, translationSettings)
+        }
+        try Task.checkCancellation()
+        guard generation == token else { throw CancellationError() }
+        Logger(subsystem: "org.betterwispr.app", category: "DictationTiming").notice("Translation completed: elapsed=\(String(describing: started.duration(to: .now)), privacy: .public)")
+        var result = source
+        result.translation = DictationTranslation(sourceText: source.text, targetLanguage: language)
+        result.text = output
+        return result
+    }
+
+    private func showTranslationFailure(_ transcript: Transcript, language: String, error: any Error, save: Bool) {
+        continuesIn = nil
+        partialTranscript = transcript.text
+        var message = error.localizedDescription
+        if save && settings.saveHistory {
+            do { try addToHistory(transcript) }
+            catch { message += " " + L10n.tr("History could not be saved: %@", String(error.localizedDescription)) }
+        }
+        failedTranslation = (transcript, language, message)
+        statusMessage = message
+        phase = .translationFailed
+        playFeedback(.attention)
+    }
+
+    func retryTranslation() {
+        guard phase == .translationFailed, let recovery = failedTranslation else { return }
+        let token = UUID()
+        generation = token
+        phase = .transcribing
+        operation = Task { [weak self] in
+            guard let self else { return }
+            let result: Transcript
+            do {
+                result = try await self.translatedTranscript(recovery.transcript, to: recovery.language,
+                                                             settings: self.settings, token: token)
+            } catch is TranslationDeclined {
+                guard self.generation == token, !Task.isCancelled else { return }
+                self.partialTranscript = recovery.transcript.text
+                self.statusMessage = recovery.message
+                self.phase = .translationFailed
+                return
+            } catch {
+                guard self.generation == token, !Task.isCancelled else { return }
+                self.showTranslationFailure(recovery.transcript, language: recovery.language, error: error, save: false)
+                return
+            }
+            guard self.generation == token, !Task.isCancelled else { return }
+            self.partialTranscript = result.text
+            self.failedTranslation = nil
+            var persistenceWarning: String?
+            if self.settings.saveHistory, let index = self.history.firstIndex(of: recovery.transcript) {
+                let original = self.history[index]
+                self.history[index] = result
+                do { try self.persist() } catch {
+                    self.history[index] = original
+                    persistenceWarning = error.localizedDescription
+                }
+            }
+            do {
+                _ = try await ClipboardIntegration().deliver(result.text, to: nil)
+            } catch {
+                guard self.generation == token, !Task.isCancelled else { return }
+                self.statusMessage = error.localizedDescription
+                self.present(.failed(DictationFailure(title: L10n.tr("Couldn’t copy the translation"),
+                                                     message: error.localizedDescription)), for: 6)
+                return
+            }
+            self.statusMessage = persistenceWarning.map { L10n.tr("History could not be saved: %@", $0) } ?? ""
+            self.present(.completed(L10n.tr("Copied to clipboard")), for: 1.6)
         }
     }
 
@@ -1233,6 +1933,7 @@ final class AppModel {
     func cancelRecording() {
         guard isBusy else { return }
         Logger(subsystem: "org.betterwispr.app", category: "Dictation").notice("Dictation cancelled: recording=\(self.phase == .recording)")
+        let recovery = failedTranslation
         let recoverable: DictationRecording?
         if phase == .recording, let audio = try? recorder.stop() {
             let recording = sessionRecording(audio)
@@ -1241,6 +1942,13 @@ final class AppModel {
             recoverable = activeRecording
         }
         discardRecording()
+        if let recovery {
+            failedTranslation = recovery
+            partialTranscript = recovery.transcript.text
+            statusMessage = recovery.message
+            phase = .translationFailed
+            return
+        }
         cancelledRecording = recoverable
         present(.cancelled, for: Self.cancellationSeconds)
         playFeedback(.cancelled)
@@ -1254,16 +1962,23 @@ final class AppModel {
     }
 
     private func sessionRecording(_ audio: RecordedAudio) -> DictationRecording {
-        DictationRecording(audio: audio, model: selectedModel, settings: settings, vocabulary: vocabulary,
-                           target: targetApplication, targetElement: targetElement, mode: writingMode, format: dictationFormat, context: dictationContext.take(),
-                           holdsBackReturn: holdsBackReturn || targetKeystroke == nil, continuesIn: continuesIn)
+        let recording = DictationRecording(audio: audio, model: selectedModel, settings: settings, vocabulary: vocabulary,
+                                           target: targetApplication, targetElement: targetElement, targetWindow: targetWindow, mode: writingMode,
+                                           format: dictationFormat, context: dictationContext.take(),
+                                           holdsBackReturn: holdsBackReturn || targetKeystroke == nil, continuesIn: continuesIn)
+        recording.translationLanguage = recordingTranslationLanguage
+        recording.suppressesVoiceTranslation = suppressesVoiceTranslation
+        return recording
     }
 
     /// Reports a recording that capture cut short, keeping any speech that reached the file so it can be transcribed.
-    func recordingInterrupted(by error: any Error, title: String) {
+    func recordingInterrupted(by error: any Error, title: String, translationLanguage: String? = nil,
+                              suppressesVoiceTranslation: Bool = false) {
         var failure = DictationFailure(title: title, message: error.localizedDescription)
         if let audio = (error as? RecordingInterruption)?.audio {
             let recording = sessionRecording(audio)
+            recording.translationLanguage = translationLanguage
+            recording.suppressesVoiceTranslation = suppressesVoiceTranslation
             if audio.hasSpeech {
                 keepFailedDictation(recording)
                 failure.message += L10n.tr(" You can try this same recording again.")
@@ -1293,14 +2008,25 @@ final class AppModel {
         }
     }
 
-    /// Saves a dictation still recording or transcribing to Failed Dictations when history is on, so History lists it after the next launch.
+    /// Preserves unfinished dictation in History when the app quits and history is enabled.
     func keepDictationForQuit() {
+        var savedSource = false
+        if let source = pendingTranslationSource.take(), settings.saveHistory,
+           !history.contains(where: { $0.id == source.id }) {
+            do {
+                try addToHistory(source)
+                savedSource = true
+            }
+            catch {
+                Logger(subsystem: "org.betterwispr.app", category: "Dictation").error("Couldn’t save the translation source at quit.")
+            }
+        }
         if phase.isAsking {
             answerQuestion(false)
         } else if phase == .recording, let recorded = recorder.stopSalvaging() {
             defer { try? FileManager.default.removeItem(at: recorded.url) }
             if recorded.hasSpeech { keepAtQuit(recorded.url) }
-        } else if let recording = activeRecording, recording.keptURL == nil {
+        } else if !savedSource, let recording = activeRecording, recording.keptURL == nil {
             keepAtQuit(recording.audio.url)
         }
     }
@@ -1393,7 +2119,7 @@ final class AppModel {
         acceptanceCheck?.task?.cancel()
         acceptanceCheck = nil
         shortcutPressedAt = nil
-        pressedFormatting = nil
+        heldTrigger = nil
         correctionWatcher.stop()
         dictationContext.take()?.cancel()
         pieceEdits?.tasks.values.forEach { $0.cancel() }
@@ -1409,6 +2135,10 @@ final class AppModel {
         activeRecording = nil
         cancelledRecording = nil
         failedRecording = nil
+        failedTranslation = nil
+        pendingTranslationSource = nil
+        recordingTranslationLanguage = nil
+        suppressesVoiceTranslation = false
         feedbackSound?.stop()
         // A cancelled preparation may leave a partially loaded provider; load cleanly next time.
         if loading == nil, phase == .transcribing || preparedModelID == nil {
@@ -1590,8 +2320,12 @@ final class AppModel {
     func removeBuiltInModel() {
         guard !isInstalling, canEditConnections else { return }
         Task {
-            do { try await BuiltInModel.remove() }
-            catch { statusMessage = L10n.tr("Couldn’t remove %@: %@", String(BuiltInModel.displayName), String(error.localizedDescription)) }
+            do {
+                try await BuiltInModel.remove()
+                telemetry.record(.modelUninstalled(Self.builtInModelID))
+            } catch {
+                statusMessage = L10n.tr("Couldn’t remove %@: %@", String(BuiltInModel.displayName), String(error.localizedDescription))
+            }
             refreshModels()
         }
     }
@@ -1627,6 +2361,7 @@ final class AppModel {
                 self.installation = nil
                 self.installTask = nil
                 self.refreshModels()
+                self.telemetry.record(.modelInstalled(id))
                 completion()
                 if self.speakerDetectionQueued { self.installSpeakerDetection() }
             } catch {
@@ -1762,6 +2497,7 @@ final class AppModel {
     func addToHistory(_ transcript: Transcript) throws {
         do { try saveKeeping([transcript] + history) } catch {
             history.insert(transcript, at: 0)
+            unsavedDictationIDs.insert(transcript.id)
             throw error
         }
     }
@@ -1871,14 +2607,16 @@ final class AppModel {
             ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t save edit"), error))
             return
         }
-        if settings.learnCorrections { learn(from: transcript.text, to: text) }
+        if settings.learnCorrections, transcript.translation == nil { learn(from: transcript.text, to: text) }
     }
 
     func restoreOriginal(_ transcript: Transcript) {
-        let original = transcript.rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let original = (transcript.translation?.sourceText ?? transcript.rawText)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !original.isEmpty, let index = history.firstIndex(where: { $0.id == transcript.id }), history[index].text != original else { return }
         let previous = history
         history[index].text = original
+        history[index].translation = nil
         do { try persist() } catch {
             history = previous
             ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t restore the original"), error))
@@ -1980,13 +2718,32 @@ final class AppModel {
         }
     }
 
-    /// Shift with the dictation shortcut is only taken from other apps while something would send after pasting.
+    /// Shift with a dictation shortcut is only taken from other apps while something would send after pasting.
     private func syncShiftShortcut() {
-        guard startsServices, !isBusy, globalShortcut.isRegistered, wantsShiftShortcut(for: settings.shortcut) != globalShortcut.wantsShift else { return }
-        registerShortcut()
+        guard startsServices, !isBusy, pushToTalkShortcuts.contains(where: { $0.shortcut.isRegistered }) else { return }
+        guard dictationShiftMismatch else { return }
+        registerDictationTriggers()
+    }
+
+    /// Whether a push-to-talk listener wants Shift and doesn't have it, or the other way round.
+    private var dictationShiftMismatch: Bool {
+        pushToTalkShortcuts.contains { entry in
+            guard case .keyboard(let shortcut) = entry.trigger else { return false }
+            return wantsShiftShortcut(for: shortcut) != entry.shortcut.wantsShift
+        }
+    }
+
+
+    private func applyMeetingSettings() {
+        if !settings.stopAfterCall { meetings.capturing?.callEnd = nil }
+        if startsServices { meetingDetector.isEnabled = settings.detectMeetings }
+        meetingDetector.timeout = settings.meetingPromptTimeout.seconds
+        meetings.notesSettings = settings
+        meetings.remembersVoices = settings.rememberVoices
     }
 
     func saveSettings() {
+        reportTelemetrySettings()
         if !settings.sendsAfterPaste { holdBackReturn() }
         if startsServices { applyDockVisibility() }
         syncShiftShortcut()
@@ -2003,11 +2760,36 @@ final class AppModel {
             statusMessage = L10n.tr("Could not save settings: %@", String(error.localizedDescription))
         }
         applyAppearance()
-        if !settings.stopAfterCall { meetings.capturing?.callEnd = nil }
-        if startsServices { meetingDetector.isEnabled = settings.detectMeetings }
-        meetingDetector.timeout = settings.meetingPromptTimeout.seconds
-        meetings.remembersVoices = settings.rememberVoices
+        applyMeetingSettings()
         onPresentationChange?()
+    }
+
+    /// Reports whitelisted setting keys as enum cases only, and applies the
+    /// telemetry switch at once, so turning it off stops sends and clears the queue.
+    private func reportTelemetrySettings() {
+        // An unreadable workspace cannot save a choice, so the switch stays off
+        // instead of showing on while nothing could be sent.
+        if !storageIsReadable { settings.telemetryEnabled = false }
+        telemetry.setEnabled(storageIsReadable && settings.telemetryEnabled)
+        guard storageIsReadable else { return }
+        guard let baseline = telemetryBaseline else {
+            telemetryBaseline = settings
+            return
+        }
+        guard baseline != settings else { return }
+        let changes = pendingTelemetryChanges
+        telemetryBaseline = settings
+        for change in changes {
+            telemetry.record(.settingChanged(change))
+        }
+    }
+
+    /// The settings the next save would report. Empty while the workspace is
+    /// unreadable or before a readable load set a baseline, so defaults never
+    /// read as edits the person made.
+    var pendingTelemetryChanges: [TelemetrySettingChange] {
+        guard storageIsReadable, let baseline = telemetryBaseline else { return [] }
+        return TelemetrySettingsDiff.changes(from: baseline, to: settings)
     }
 
     func applyDockVisibility() {
@@ -2038,6 +2820,7 @@ final class AppModel {
         state.history = history
         state.vocabulary = vocabulary
         try store.save(state)
+        unsavedDictationIDs.removeAll()
     }
 
     func exportHistory() {
@@ -2066,6 +2849,20 @@ final class AppModel {
     func requestAccessibility() {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         accessibilityGranted = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+        guard !accessibilityGranted else { return }
+        Self.openAccessibilitySettings()
+    }
+
+    /// macOS shows its Accessibility prompt only once and not while it still holds an earlier entry for the app, so open the pane the switch lives in. The older anchor is tried first because it is the one that answers on every macOS this app runs on, with the System Settings identifier as a fallback.
+    private static func openAccessibilitySettings() {
+        let legacy = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        let settings = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+        guard let legacyURL = URL(string: legacy), let settingsURL = URL(string: settings) else { return }
+        if !NSWorkspace.shared.open(legacyURL) { NSWorkspace.shared.open(settingsURL) }
+    }
+
+    func openAccessibilitySettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
     /// Turning the integration on asks for Calendar access; a denial turns it back off and opens Privacy settings.
@@ -2105,8 +2902,19 @@ final class AppModel {
         refreshCalendars()
         microphoneGranted = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
         let previouslyGranted = accessibilityGranted
+        let previousFunctionKeyAction = functionKeySystemAction
+        let previouslyMonitoring = inputMonitoringGranted
         accessibilityGranted = AXIsProcessTrusted()
-        if previouslyGranted != accessibilityGranted, settings.shortcut.isModifierOnly || settings.formatShortcut.isModifierOnly, !isBusy { registerShortcut() }
+        functionKeySystemAction = FunctionKeySystemAction.current()
+        inputMonitoringGranted = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
+        if previouslyGranted != accessibilityGranted || previousFunctionKeyAction != functionKeySystemAction || previouslyMonitoring != inputMonitoringGranted, !isBusy { registerShortcut() }
+    }
+
+    /// Asks macOS for Input Monitoring, which hearing the function key and other keyboard events needs. The system
+    /// prompt points at System Settings > Privacy & Security > Input Monitoring, where the toggle lives.
+    func requestInputMonitoring() {
+        IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
+        inputMonitoringGranted = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
     }
 
     private func refreshCalendars() {
@@ -2168,6 +2976,7 @@ final class AppModel {
         if phase == .sending { holdBackReturn(); return }
         cancelledRecording = nil
         failedRecording = nil
+        failedTranslation = nil
         phase = .idle
     }
 

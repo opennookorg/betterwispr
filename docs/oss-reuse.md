@@ -357,8 +357,7 @@ Cohere Transcribe 2 downloads the f16 files from
 conversion of [CohereLabs/cohere-transcribe-2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0).
 For each, FluidAudio fetches the v3 encoder, the v4 decoder, `vocab.json` and
 the FP32 word timestamp head with its tokenizer; BetterWispr loads the first three.
-All four model cards list Apache-2.0. Do not infer weight terms
-from an ONNX/Core ML/MLX conversion library's license.
+All four model cards list Apache-2.0. Do not infer weight termsfrom an ONNX/Core ML/MLX conversion library's license.
 
 The copied BetterShot development skills have separate provenance documented in
 [`skills.md`](skills.md).

@@ -30,6 +30,7 @@ private struct CalendarRefresh: Equatable {
 
 struct CalendarView: View {
     @Bindable var model: AppModel
+    @Environment(\.openSettings) private var openSettings
     @State private var scope = CalendarScope.week
     @State private var date = Date.now
 
@@ -101,7 +102,7 @@ struct CalendarView: View {
                 HStack(spacing: 6) {
                     Text(status)
                         .foregroundStyle(.secondary)
-                    Button(L10n.tr("Choose calendars")) { model.selectedPage = .settings }
+                    Button(L10n.tr("Choose calendars")) { model.showSettings(.meetings, focus: "useCalendar", using: openSettings) }
                         .buttonStyle(.link)
                     Button(L10n.tr("Add Account…"), action: model.addCalendarAccount)
                         .buttonStyle(.link)

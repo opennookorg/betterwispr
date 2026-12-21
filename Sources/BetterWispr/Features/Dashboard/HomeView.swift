@@ -4,10 +4,10 @@ import SwiftUI
 
 struct HomeView: View {
     @Bindable var model: AppModel
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+        PageColumn(spacing: 26) {
                 DictationPanel(model: model)
 
                 if !model.partialTranscript.isEmpty && !model.isBusy && !model.settings.saveHistory {
@@ -38,14 +38,9 @@ struct HomeView: View {
                     SectionHeader(L10n.tr("Setup"))
                     SetupTiles(model: model)
                 }
-            }
-            .padding(.horizontal, 28)
-            .padding(.vertical, 24)
-            .frame(maxWidth: 820)
-            .frame(maxWidth: .infinity)
-            .animation(.ui, value: model.history.first?.id)
-            .animation(.ui, value: model.isBusy)
         }
+        .animation(.ui, value: model.history.first?.id)
+        .animation(.ui, value: model.isBusy)
     }
 
     private var latestDictation: some View {
@@ -77,25 +72,26 @@ struct HomeView: View {
                         .font(.headline)
                     if model.settings.saveHistory {
                         ShortcutSentence(
-                            format: model.settings.dictationMode != .toggle
+                            format: model.settings.primaryShortcutIsHeld
                                 ? L10n.tr("Hold %@ in any app and your words will show up here.")
                                 : L10n.tr("Press %@ in any app and your words will show up here."),
-                            shortcut: model.settings.shortcut)
+                            label: model.settings.primaryTriggerName,
+                            spoken: model.settings.primaryTriggerSpokenName)
                         .foregroundStyle(.secondary)
                     } else {
                         Text(L10n.tr("Turn on Save dictation history to find and reuse what you said."))
                             .foregroundStyle(.secondary)
-                        PageLink(title: L10n.tr("Open Settings")) { model.selectedPage = .settings }
+                        PageLink(title: L10n.tr("Open Settings")) { model.showSettings(.privacy, focus: "saveHistory", using: openSettings) }
                     }
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
             }
         } else {
-            Card(padding: 4) {
+            GroupCard {
                 VStack(spacing: 0) {
                     ForEach(Array(model.history.prefix(5).enumerated()), id: \.element.id) { index, transcript in
-                        if index > 0 { Divider().padding(.horizontal, 12) }
+                        if index > 0 { Divider().padding(.leading, 54) }
                         RecentRow(transcript: transcript, onCopy: { model.copyTranscript(transcript) }) {
                             model.selectedPage = .history
                         }
@@ -116,11 +112,12 @@ private struct DictationPanel: View {
     private var modelMissing: Bool { !model.isModelInstalled(model.selectedModel) }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 20) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(headline)
-                    .font(.system(size: 24, weight: .semibold))
-                    .tracking(-0.4)
+        HStack(alignment: .center, spacing: 18) {
+            MicButton(symbol: micSymbol, tint: recording ? .red : .accentColor, working: working, title: micTitle, action: micAction)
+            VStack(alignment: .leading, spacing: 6) {
+                headline
+                    .font(.system(size: 19, weight: .semibold))
+                    .tracking(-0.2)
                     .contentTransition(.opacity)
                 detail
                     .transition(.opacity)
@@ -129,22 +126,50 @@ private struct DictationPanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             actions
         }
-        .padding(24)
-        .frame(minHeight: 120)
-        .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.cardFill)
-        }
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(recording ? Color.red.opacity(0.35) : .cardStroke))
+        .padding(20)
+        .background(.cardFill, in: .rect(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(recording ? Color.red.opacity(0.35) : .cardStroke))
         .animation(.ui, value: model.phase)
         .animation(.ui, value: model.microphoneGranted)
     }
 
-    private var headline: String {
+    private var micSymbol: String {
+        if recording { return "stop.fill" }
+        if !model.microphoneGranted { return "mic.slash.fill" }
+        return modelMissing ? "arrow.down" : "mic.fill"
+    }
+
+    private var micTitle: String {
+        if recording { return L10n.tr("Finish") }
+        if !model.microphoneGranted { return L10n.tr("Allow Microphone") }
+        return modelMissing ? L10n.tr("Get Model") : L10n.tr("Start dictating")
+    }
+
+    private func micAction() {
+        if recording || (model.microphoneGranted && !modelMissing) {
+            model.toggleRecording()
+        } else if !model.microphoneGranted {
+            model.requestMicrophone()
+        } else {
+            model.selectedPage = .models
+        }
+    }
+
+    @ViewBuilder private var headline: some View {
         switch model.phase {
-        case .recording: L10n.tr("Listening…")
-        case .preparing: L10n.tr("Getting ready…")
-        case .transcribing: L10n.tr("Transcribing…")
-        case .idle, .failed, .unpasted, .cancelled, .completed, .sending, .asking: greeting
+        case .recording: Text(L10n.tr("Listening…"))
+        case .preparing: Text(L10n.tr("Getting ready…"))
+        case .transcribing: Text(L10n.tr("Transcribing…"))
+        case .idle, .failed, .unpasted, .translationFailed, .cancelled, .completed, .sending, .asking:
+            if !model.microphoneGranted || modelMissing {
+                Text(greeting)
+            } else {
+                ShortcutSentence(
+                    format: model.settings.primaryShortcutIsHeld
+                        ? L10n.tr("Hold %@ to dictate anywhere")
+                        : L10n.tr("Press %@ to dictate anywhere"),
+                    label: model.settings.primaryTriggerName, spoken: model.settings.primaryTriggerSpokenName, spacing: 6)
+            }
         }
     }
 
@@ -167,8 +192,8 @@ private struct DictationPanel: View {
         if recording {
             HStack(spacing: 12) {
                 Waveform(mode: .listening(model.voiceLevels), animated: !reduceMotion, color: .red, count: 24,
-                         animationInterval: model.isExtendedRecording ? 0.25 : 1.0 / 30)
-                    .scaleEffect(y: 1.6)
+                         animationInterval: model.isExtendedRecording ? DictationLimits.extendedFrameInterval : nil)
+                    .scaleEffect(y: 1.4)
                     .accessibilityHidden(true)
                 Text(durationLabel(model.recordingDuration))
                     .font(.body.monospacedDigit())
@@ -189,61 +214,65 @@ private struct DictationPanel: View {
             Text(L10n.tr("Download %@ once, then dictate offline.", String(model.selectedModel.localizedName)))
                 .foregroundStyle(.secondary)
         } else {
-            ShortcutSentence(
-                format: model.settings.dictationMode != .toggle
-                    ? L10n.tr("Hold %@ in any app and start talking.")
-                    : L10n.tr("Press %@ in any app and start talking."),
-                shortcut: model.settings.shortcut, spacing: 5)
-            .foregroundStyle(.secondary)
-        }
+            let location = model.selectedModel.processingLocation
+            (Text(model.selectedModel.localizedName).fontWeight(.semibold).foregroundColor(.primary)
+                + Text(verbatim: " · ")
+                + Text(location.isOnDevice ? L10n.tr("Runs on this Mac") : location.disclosure))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)        }
     }
 
     @ViewBuilder private var actions: some View {
-        HStack(spacing: 8) {
+        Group {
             if model.isBusy {
                 Button(L10n.tr("Cancel"), action: model.cancelRecording)
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                    .transition(.opacity)
-            }
-            if recording {
-                ProminentButton(title: L10n.tr("Finish"), symbol: "stop.fill", tint: .red, action: model.toggleRecording)
-            } else if working {
-                ProgressView().controlSize(.small).padding(.horizontal, 12)
-            } else if !model.microphoneGranted {
-                ProminentButton(title: L10n.tr("Allow Microphone"), symbol: "mic.fill", tint: .accentColor, action: model.requestMicrophone)
-            } else if modelMissing {
-                ProminentButton(title: L10n.tr("Get Model"), symbol: "arrow.down.circle.fill", tint: .accentColor) { model.selectedPage = .models }
+                    .controlSize(.large)
             } else {
-                ProminentButton(title: L10n.tr("Start dictating"), symbol: "mic.fill", tint: .accentColor, action: model.toggleRecording)
+                Button { model.selectedPage = .transcribe } label: {
+                    Label(L10n.tr("Transcribe a File"), systemImage: "square.and.arrow.up")
+                }
+                .controlSize(.large)
             }
         }
         .fixedSize()
+        .transition(.opacity)
     }
 }
 
-private struct ProminentButton: View {
-    let title: String
+/// The large round button that starts and finishes dictation.
+private struct MicButton: View {
     let symbol: String
     let tint: Color
+    let working: Bool
+    let title: String
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: symbol)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
-                .background(tint.gradient, in: .capsule)
-                .brightness(hovering ? 0.06 : 0)
-                .shadow(color: tint.opacity(hovering ? 0.35 : 0.2), radius: hovering ? 10 : 6, y: 2)
-                .contentShape(.capsule)
+            ZStack {
+                Circle()
+                    .fill(working ? AnyShapeStyle(Color.secondary.opacity(0.25)) : AnyShapeStyle(tint.gradient))
+                    .shadow(color: working ? .clear : tint.opacity(hovering ? 0.45 : 0.3), radius: hovering ? 12 : 8, y: 3)
+                if working {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+            }
+            .frame(width: 58, height: 58)
+            .brightness(hovering && !working ? 0.05 : 0)
+            .contentShape(Circle())
         }
         .buttonStyle(PressableButtonStyle())
+        .disabled(working)
         .onHover { hovering = $0 }
         .animation(.ui, value: hovering)
+        .help(title)
+        .accessibilityLabel(title)
     }
 }
 
@@ -280,14 +309,11 @@ private struct StatTile: View {
 
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(label)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(value)
-                        .font(.system(size: 24, weight: .semibold))
-                        .tracking(-0.3)
+                        .font(.system(size: 26, weight: .semibold))
+                        .tracking(-0.4)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                     if let unit {
@@ -296,6 +322,10 @@ private struct StatTile: View {
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+                Text(label)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
         }
         .accessibilityElement(children: .combine)
@@ -308,32 +338,17 @@ private struct RecentRow: View {
     let onOpen: () -> Void
     @State private var hovering = false
     @State private var copied = false
-    @State private var app: (name: String, icon: NSImage)?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Group {
-                if let app {
-                    Image(nsImage: app.icon).resizable()
-                } else {
-                    Image(systemName: "waveform")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 5, style: .continuous))
-                }
-            }
-            .frame(width: 22, height: 22)
-            .accessibilityHidden(true)
+        HStack(alignment: .center, spacing: 12) {
+            AppIconView(bundleID: transcript.appBundleID, size: 28)
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(transcript.text)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 5) {
-                    if let app { Text(app.name); Text("·") }
-                    Text(transcript.createdAt, format: .relative(presentation: .named))
-                    Text("·")
+                    if let name = AppIconCache.name(for: transcript.appBundleID) { Text(name); Text(verbatim: "·") }
                     Text(durationLabel(transcript.duration)).monospacedDigit()
                 }
                 .font(.callout)
@@ -341,24 +356,32 @@ private struct RecentRow: View {
                 .lineLimit(1)
             }
 
-            Button {
-                onCopy()
-                copied = true
-            } label: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 26, height: 26)
-                    .contentShape(.rect)
+            ZStack(alignment: .trailing) {
+                Text(transcript.createdAt, format: .relative(presentation: .named))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .opacity(hovering || copied ? 0 : 1)
+                Button {
+                    onCopy()
+                    copied = true
+                } label: {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 26, height: 26)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(copied ? Color.green : .secondary)
+                .opacity(hovering || copied ? 1 : 0)
+                .help(L10n.tr("Copy dictation"))
+                .accessibilityLabel(L10n.tr("Copy dictation"))
             }
-            .buttonStyle(.borderless)
-            .foregroundStyle(copied ? Color.green : .secondary)
-            .opacity(hovering || copied ? 1 : 0)
-            .help(L10n.tr("Copy dictation"))
-            .accessibilityLabel(L10n.tr("Copy dictation"))
+            .fixedSize()
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(hovering ? Color.primary.opacity(0.045) : .clear, in: .rect(cornerRadius: 9, style: .continuous))
+        .background(hovering ? Color.primary.opacity(0.035) : .clear)
         .contentShape(.rect)
         .onHover { hovering = $0 }
         .animation(.ui, value: hovering)
@@ -366,12 +389,6 @@ private struct RecentRow: View {
         .contextMenu {
             Button(L10n.tr("Copy"), action: onCopy)
             Button(L10n.tr("Show in History"), action: onOpen)
-        }
-        .task(id: transcript.appBundleID) {
-            guard let id = transcript.appBundleID,
-                  let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
-            app = (FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""),
-                   NSWorkspace.shared.icon(forFile: url.path))
         }
         .task(id: copied) {
             guard copied else { return }
@@ -383,6 +400,7 @@ private struct RecentRow: View {
 
 private struct SetupTiles: View {
     let model: AppModel
+    @Environment(\.openSettings) private var openSettings
     @State private var subscriptionSignedIn = false
 
     var body: some View {
@@ -397,24 +415,24 @@ private struct SetupTiles: View {
         }
         let tiles = [
             SetupTile(
-                symbol: speech.processingLocation.isOnDevice ? "cpu" : "network", title: L10n.tr("Speech model"), value: speech.localizedName,
+                symbol: speech.processingLocation.isOnDevice ? "cpu" : "network", color: .purple, title: L10n.tr("Speech model"), value: speech.localizedName,
                 detail: speechDetail,
                 ready: installed && !signInMissing
             ) { model.selectedPage = .models },
             SetupTile(
-                symbol: "mic", title: L10n.tr("Microphone"), value: microphoneName,
+                symbol: "mic.fill", color: .green, title: L10n.tr("Microphone"), value: microphoneName,
                 detail: model.microphoneGranted ? (model.settings.microphone == nil ? L10n.tr("Follows Sound settings") : L10n.tr("Chosen in Settings")) : L10n.tr("Access needed"),
                 ready: model.microphoneGranted
-            ) { model.microphoneGranted ? (model.selectedPage = .settings) : model.requestMicrophone() },
+            ) { model.microphoneGranted ? model.showSettings(.dictation, focus: "microphone", using: openSettings) : model.requestMicrophone() },
             SetupTile(
-                symbol: "doc.on.clipboard", title: L10n.tr("Delivery"),
+                symbol: "doc.on.clipboard.fill", color: .blue, title: L10n.tr("Delivery"),
                 value: model.settings.autoPaste && model.accessibilityGranted ? L10n.tr("Pastes into apps") : L10n.tr("Copies to clipboard"),
                 detail: model.accessibilityGranted ? L10n.tr("Accessibility allowed") : L10n.tr("Allow Accessibility to paste"),
                 ready: model.accessibilityGranted
-            ) { model.accessibilityGranted ? (model.selectedPage = .settings) : model.requestAccessibility() },
+            ) { model.accessibilityGranted ? model.showSettings(.output, focus: "autoPaste", using: openSettings) : model.requestAccessibility() },
         ]
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { ForEach(tiles, id: \.title) { $0.frame(minWidth: 168, idealWidth: 168) } }
+            HStack(spacing: 12) { ForEach(tiles, id: \.title) { $0.frame(minWidth: 168, idealWidth: 168, maxHeight: .infinity) } }
             VStack(spacing: 12) { ForEach(tiles, id: \.title) { $0 } }
         }
         .task(id: speech.id) { subscriptionSignedIn = CodexSpeechProvider.isSignedIn }
@@ -431,6 +449,7 @@ private struct SetupTiles: View {
 
 private struct SetupTile: View {
     let symbol: String
+    let color: Color
     let title: String
     let value: String
     let detail: String
@@ -440,36 +459,34 @@ private struct SetupTile: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Image(systemName: symbol).frame(width: 16, height: 16)
-                    Text(title)
-                    Spacer(minLength: 4)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .opacity(hovering ? 1 : 0)
-                        .offset(x: hovering ? 0 : -4)
-                }
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                Text(value)
-                    .font(.body.weight(.medium))
-                    .lineLimit(1)
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(ready ? Color.green : .orange)
-                        .frame(width: 6, height: 6)
+            HStack(alignment: .top, spacing: 12) {
+                SymbolTile(symbol: symbol, color: ready ? color : .orange, size: 30)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 4) {
+                        Text(title).font(.body.weight(.semibold))
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .opacity(hovering ? 1 : 0)
+                            .offset(x: hovering ? 0 : -4)
+                    }
+                    Text(value)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
                     Text(detail)
-                        .foregroundStyle(ready ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.orange))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                        .font(.callout)
+                        .foregroundStyle(ready ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.orange))
+                        .lineLimit(2, reservesSpace: true)
                 }
-                .font(.callout)
             }
             .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(hovering ? AnyShapeStyle(Color.primary.opacity(0.07)) : AnyShapeStyle(.cardFill), in: .rect(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.cardStroke))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(.cardFill, in: .rect(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(hovering ? Color.accentColor.opacity(0.45) : Color.cardStroke)
+            }
             .contentShape(.rect(cornerRadius: 12))
         }
         .buttonStyle(PressableButtonStyle())

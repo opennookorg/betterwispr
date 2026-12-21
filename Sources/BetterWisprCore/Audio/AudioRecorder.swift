@@ -210,12 +210,10 @@ public final class AudioRecorder {
             Task { @MainActor [weak self] in
                 guard let self, self.recordingID == id, progress.generation == capture else { return }
                 self.logMainThreadLag(behind: batch.endTime)
-                if !batch.loudness.isEmpty {
-                    self.restartInputIfSilent(batch.loudness, duration: batch.duration, session: id)
-                    let step = batch.duration / Double(batch.loudness.count)
-                    let values = batch.loudness.map { self.meter.update(rms: $0, over: step) }
-                    self.onLevel?(VoiceLevels(values: values, start: .now.addingTimeInterval(-step * Double(max(0, values.count - 1))), step: step))
-                }
+                self.restartInputIfSilent(batch.loudness, duration: batch.duration, session: id)
+                let step = batch.duration / Double(max(1, batch.loudness.count))
+                let values = batch.loudness.map { self.meter.update(rms: $0, over: step) }
+                self.onLevel?(VoiceLevels(values: values, start: .now, step: step))
                 if batch.notifyFrameLimit { self.onFrameLimit?() }
             }
         }
@@ -383,9 +381,8 @@ public struct VoiceLevelMeter: Sendable {
     private static let release: Float = 0.6
 }
 
-/// Coalesces 20 ms capture RMS slices on the worker thread so the main actor and `@Observable` waveform aren't driven at 50 Hz.
+/// Passes each buffer's 20 ms RMS slices on as they come, then twice a second in a long recording, so a forgotten one doesn't drive the main actor at 50 Hz.
 final class VoiceLevelBatcher: Sendable {
-    static let normalInterval: TimeInterval = 0.06
     static let extendedInterval: TimeInterval = 0.5
 
     struct Batch: Sendable {
@@ -419,8 +416,8 @@ final class VoiceLevelBatcher: Sendable {
                 state.pendingDuration += duration
             }
             let shouldNotifyLimit = atLimit && !state.notifiedFrameLimit
-            let interval = uptime - startedAt >= extendedThreshold ? Self.extendedInterval : Self.normalInterval
-            let due = !state.notifiedFrameLimit && (state.lastEmitUptime.map { uptime - $0 >= interval } ?? true)
+            let held = uptime - startedAt >= extendedThreshold && state.lastEmitUptime.map { uptime - $0 < Self.extendedInterval } ?? false
+            let due = !state.notifiedFrameLimit && !held
             guard shouldNotifyLimit || due else { return nil }
             if shouldNotifyLimit { state.notifiedFrameLimit = true }
             state.lastEmitUptime = uptime
