@@ -2466,31 +2466,45 @@ active and nothing leaves the Mac.
 ## Capsule placement, 2026-12-21, version 0.1.6
 
 Apple M4 Pro, macOS 27.3, debug build. `swift build`, `./scripts/build-app.sh`,
-`python3 scripts/localization.py check` and `swift test` ran. The 31 capsule
-tests passed, including the new placement geometry, panel-size, rotation,
-inset and pill-offset checks and the workspace-key migration. A full run also
-failed 4 to 5 timing tests in `CapsuleTests`, `LiveTranscriptionTests`,
-`SpeechTests`, `YTDLPTests` and `AskThreadTests`, which is the same pattern
-already recorded above; those tests passed alone.
+`python3 scripts/localization.py check` and `swift test --filter Capsule` ran.
+The 33 capsule tests passed, including the placement geometry, panel-size,
+inset, pill-offset, held-pill and workspace-key migration checks. A full
+`swift test` run also fails 4 to 5 timing tests in `CapsuleTests`,
+`LiveTranscriptionTests`, `SpeechTests`, `YTDLPTests` and `AskThreadTests`,
+which is the same pattern already recorded above; those tests pass alone.
 
 Checked against the built bundle on a 1512 x 982 display:
 
 - The saved workspace keeps a placement written under the old `capsulePosition`
-  key, and Settings writes the new `capsulePlacement` key.
+  key: a workspace file holding only `capsulePosition: bottomCenter` opened at
+  bottom centre with the panel 440 x 240 at (536, 730). Settings writes the new
+  `capsulePlacement` key.
 - Each of the five previews in Settings moves the live capsule: bottom centre at
-  x 536, bottom left at 16, bottom right at 1448, left and right edges flush at
-  0 and 1272 with the panel 240 x 440. The two side placements stayed centred
-  vertically on the visible frame and 16 points off the visible edge.
-- A placement change glides: sampling the panel origin at 12 ms intervals while
-  clicking a preview showed about 25 intermediate positions over 0.4 s in both
-  the horizontal and the vertical case, with the pill held still at the moment
-  the content turned, and no jump or off-screen frame.
-- Left edge and right edge render as a vertical pill with the tooltip, live
-  preview and cards turned a quarter turn and reading bottom to top.
+  (536, 730), bottom left at (16, 730), bottom right at (1056, 730), left edge at
+  (0, 278) and right edge at (1192, 278), the side panels 320 x 460 and flush
+  with the visible frame.
+- A placement change glides. Sampling the panel origin every 12 ms from the
+  built bundle: bottom centre to left edge ran 536,730 -> 658,693 -> 510,600 ->
+  319,480 -> 165,383 -> 48,309 -> 0,278 over 1.13 s; right edge to bottom centre
+  ran 1192,278 -> 882,549 -> 641,675 -> 537,730 -> 536,730 over 1.02 s. Both
+  are monotone, with no off-screen frame and no strake across the display.
+- A move between opposite edges (farther than 0.6 x the screen width) cross-fades
+  instead of sliding: left edge to right edge held alpha 1.00, hid the panel,
+  swapped the origin to 1192,278 and faded back in over ~120 ms. Before this
+  change the same click slid the panel to x = -282 and streaked about 1,474
+  points across the display.
+- With the capsule docked on the left edge, an idle -> recording -> cancel cycle
+  kept the panel at (0, 278) 320 x 460 throughout: one sample, no re-animated
+  placement and no growth from the panel centre.
+- The side card is a vertical layout, not a rotation: 196 points wide inside the
+  320 x 460 panel, upright "Finish dictation", a vertical level meter, and the
+  idle stack of mic, notetaker and menu reading top to bottom. Screenshots of
+  both edges, idle and dictating, are on the pull request.
 - With the capsule on the left edge, a dictation started from the mic control
-  pasted "Docked on the left edge, this vertical capsule still pastes into the
-  text field." into a focused TextEdit document, and the cancel control showed
-  "Transcript cancelled" with Undo.
+  pasted "Docked on the left edge the capsule still" into a focused TextEdit
+  document, and the cancel control showed "Transcript cancelled" with Undo.
+- The right-click menu on a side placement opens with "Capsule position" and
+  lists all five placements, checked on left edge.
 - Not exercised: a second display, a Dock on the left or right edge, the notch
   on a built-in display, a full-screen app, VoiceOver reading the side capsules,
-  and the right-click menu in a side placement.
+  and the placement animation with Reduce Motion enabled.
