@@ -731,7 +731,7 @@ struct Waveform: View {
                 scrolling(levels, at: context.date)
             }
         case .processing where animated:
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+            TimelineView(.animation(minimumInterval: animationInterval)) { context in
                 bars(at: context.date)
             }
         default:

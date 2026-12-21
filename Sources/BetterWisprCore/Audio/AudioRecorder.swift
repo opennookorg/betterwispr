@@ -44,7 +44,7 @@ public enum AudioRecordingError: LocalizedError {
 public final class AudioRecorder {
     public var onLevel: (@MainActor @Sendable (VoiceLevels) -> Void)?
     public var onError: (@MainActor (any Error) -> Void)?
-    /// Called on each buffer once the file holds `DictationLimits.maximumFrames`, until the recording stops.
+    /// Called once when the file reaches `DictationLimits.maximumFrames`, however many buffers arrive after that.
     public var onFrameLimit: (@MainActor () -> Void)?
     /// How long the running recording may last at its file's sample rate.
     public var maximumDuration: TimeInterval? { writer.map { DictationLimits.maximumDuration(sampleRate: $0.sampleRate) } }
