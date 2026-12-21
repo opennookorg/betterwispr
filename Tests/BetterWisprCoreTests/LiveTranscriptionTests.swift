@@ -86,7 +86,6 @@ private final class PassLog {
     var updates: [LiveTranscript] = []
     var started = 0
     var finished = 0
-    var pieces = 0
 }
 
 @Test @MainActor func liveTranscriberPassesOnlyWhileRunningAndOnlyOverNewAudio() async throws {
@@ -288,10 +287,7 @@ private func segmentFirstSentence(answering text: String) async throws -> (LiveT
     let log = PassLog()
     transcriber.onSampleLimit = { log.finished += 1 }
     transcriber.beginBuffering()
-    transcriber.start(pass: { _ in LivePass(words: words("One two three four five six. Seven eight"), confidence: 1) }, segment: { _ in
-        log.pieces += 1
-        return ("One two three four five six.", 0)
-    })
+    transcriber.start(pass: { _ in LivePass(words: words("One two three four five six. Seven eight"), confidence: 1) }, segment: { _ in ("One two three four five six.", 0) })
     let deadline = ContinuousClock.now + .seconds(3)
     while transcriber.segments.isEmpty, !transcriber.hasReachedMaximumSamples, ContinuousClock.now < deadline {
         transcriber.append([Float](repeating: 0, count: 32_000))
