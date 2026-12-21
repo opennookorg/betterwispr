@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import BetterWisprCore
+@testable import BetterWispr
 
 // MARK: - Helpers
 
@@ -432,4 +433,29 @@ private func makeClient(_ store: TelemetryStore, _ transport: any TelemetryTrans
     off.telemetryEnabled = false
     let reloaded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(off))
     #expect(reloaded.telemetryEnabled == false)
+}
+
+// MARK: - App model
+
+@Test @MainActor func theAppModelBuildsItsReporterFromSavedSettings() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = LocalStore(directory: folder)
+    var state = SavedState()
+    state.settings.telemetryEnabled = false
+    try store.save(state)
+
+    let model = AppModel(store: store, startsServices: false)
+    #expect(model.settings.telemetryEnabled == false)
+    #expect(!model.telemetry.isActive)
+}
+
+@Test @MainActor func theAppModelStartsTelemetryOnForANewWorkspace() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let model = AppModel(store: LocalStore(directory: folder), startsServices: false)
+
+    #expect(model.settings.telemetryEnabled)
+    // The test bundle configures no PostHog key, so nothing may be sent.
+    #expect(!model.telemetry.isActive)
 }

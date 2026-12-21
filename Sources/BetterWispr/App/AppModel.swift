@@ -310,22 +310,27 @@ final class AppModel {
         meetings = MeetingModel(store: startsServices ? nil : MeetingStore(directory: store.directory.appendingPathComponent("Meetings")))
         transcriptions = TranscriptionModel(store: startsServices ? nil : MeetingStore(directory: store.directory.appendingPathComponent("Transcriptions")))
         meetingDetector = MeetingDetector(meetings: meetings)
+        let loadedSettings: AppSettings
         do {
             let state = try store.load()
             settings = state.settings
             history = state.history
             vocabulary = state.vocabulary
+            loadedSettings = state.settings
         } catch {
             storageIsReadable = false
             statusMessage = L10n.tr("Could not read your saved workspace. It has been left untouched: %@", String(error.localizedDescription))
+            // The workspace was left untouched, so the defaults stand.
+            loadedSettings = AppSettings()
         }
         let examplesStore = StyleExampleStore(url: store.directory.appendingPathComponent("style-examples.json"))
         if let examples = try? examplesStore.load() {
             styleExamples = examples
             styleExampleStore = examplesStore
         }
-        telemetry = TelemetryReporter(store: store, enabled: settings.telemetryEnabled)
-        meetings.telemetry = telemetry
+        let reporter = TelemetryReporter(store: store, enabled: loadedSettings.telemetryEnabled)
+        telemetry = reporter
+        meetings.telemetry = reporter
         meetingDetector.timeout = settings.meetingPromptTimeout.seconds
         if storageIsReadable, !settings.saveHistory { deleteKeptAudio() } else { pruneFailedDictations() }
         guard startsServices else {
