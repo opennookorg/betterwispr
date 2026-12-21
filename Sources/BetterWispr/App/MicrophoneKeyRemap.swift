@@ -147,7 +147,8 @@ final class MicrophoneKeyRemap {
             // Without a keyboard to read, a rule may still be installed on one.
             guard !services.isEmpty else { return false }
             for service in services {
-                guard let current = try rules(on: service), current.contains(Self.microphoneToF5) else { continue }
+                let current = try rules(on: service)
+                guard current.contains(Self.microphoneToF5) else { continue }
                 let without = current.filter { $0 != Self.microphoneToF5 }
                 try write(without, to: service)
                 guard try rules(on: service) == without else { return false }
