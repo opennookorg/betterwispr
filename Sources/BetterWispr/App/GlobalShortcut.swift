@@ -29,6 +29,8 @@ final class GlobalShortcut {
     var isRegistered: Bool { !hotKeys.isEmpty || localMonitor != nil }
     var onPress: (() -> Void)?
     var onRelease: (() -> Void)?
+    /// Called when another modifier goes down while this one is held, which makes the press a chord.
+    var onChordWhilePressed: (() -> Void)?
 
     init(id: UInt32 = 1) {
         identifier = EventHotKeyID(signature: 0x42575350, id: id)
@@ -116,6 +118,11 @@ final class GlobalShortcut {
         let chord = shortcut.modifiers.contains(.function)
         guard event.type == .flagsChanged, chord || event.keyCode == shortcut.keyCode,
               let mask = Self.modifierMasks[Int(shortcut.keyCode)] else { return }
+        if modifierPressed, event.keyCode != shortcut.keyCode,
+           let other = Self.modifierMasks[Int(event.keyCode)],
+           event.modifierFlags.rawValue & UInt(other) != 0 {
+            onChordWhilePressed?()
+        }
         let pressed = event.modifierFlags.rawValue & UInt(mask) != 0 && (!chord || event.modifierFlags.contains(.function))
         guard pressed != modifierPressed else { return }
         // Only start with this modifier alone; always deliver its matching release.

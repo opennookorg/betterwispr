@@ -102,6 +102,39 @@ import Testing
     #expect(!settings.primaryShortcutIsHeld)
 }
 
+@Test func aLegacyHoldOrTapWorkspaceKeepsItsQuickTap() throws {
+    let restored = try decodeLegacySettings(mode: "hold")
+    #expect(restored.pushToTalkTriggers == [.keyboard(.optionSpace)])
+    // Hold or tap, and a workspace saved before there was a mode, still tapped into hands-free.
+    #expect(restored.tapToHandsFreeShortcut == .optionSpace)
+    #expect(try decodeLegacySettings(mode: nil).tapToHandsFreeShortcut == .optionSpace)
+    // Hold only never did, and a toggle workspace became hands-free instead.
+    #expect(try decodeLegacySettings(mode: "holdOnly").tapToHandsFreeShortcut == nil)
+    #expect(try decodeLegacySettings(mode: "toggle").tapToHandsFreeShortcut == nil)
+}
+
+@Test @MainActor func anUpgradedHoldOrTapWorkspaceHandsOffOnAQuickTap() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = LocalStore(directory: folder)
+    var state = SavedState()
+    state.settings = try decodeLegacySettings(mode: "hold")
+    try store.save(state)
+    let model = AppModel(store: store, startsServices: false)
+    model.settings.soundEffects = false
+    defer { model.discardRecording() }
+    let trigger = DictationTrigger.keyboard(.optionSpace)
+    #expect(model.settings.tapsToHandsFree(trigger))
+    model.triggerPressed(trigger)
+    #expect(model.phase == .preparing && model.isHeldSession)
+    model.triggerReleased(trigger)
+    // A quick tap keeps listening instead of finishing, the way the old Hold or tap mode behaved.
+    #expect(model.phase == .preparing && !model.isHeldSession)
+    // Pressing it again finishes that session rather than starting another one.
+    model.triggerPressed(trigger)
+    #expect(model.phase == .preparing && model.isHeldSession == false)
+}
+
 @Test func aLegacyToggleShortcutBecomesHandsFree() throws {
     let restored = try decodeLegacySettings(mode: "toggle")
     #expect(restored.pushToTalkTriggers.isEmpty)

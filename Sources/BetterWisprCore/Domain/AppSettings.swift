@@ -177,6 +177,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Triggers that start hands-free dictation with a press and finish it with the next press. The fixed double-tap
     /// function-key trigger is always on and is not stored here.
     public var handsFreeTriggers: [DictationTrigger] = []
+    /// The shortcut a workspace saved in the old Hold or tap mode dictated with: a quick tap keeps listening hands-free
+    /// instead of finishing. Only the upgrade writes it, so the behaviour can't be chosen as a new trigger.
+    public var tapToHandsFreeShortcut: DictationShortcut?
     /// The single dictation shortcut workspaces saved before triggers had, kept in sync so older app versions can
     /// still read a workspace this version saves. The app itself starts dictation through the trigger lists.
     public var shortcut: DictationShortcut = .optionSpace
@@ -266,6 +269,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     /// Whether hints should say Hold instead of Press for the primary trigger.
     public var primaryShortcutIsHeld: Bool { !pushToTalkTriggers.isEmpty }
+
+    /// Whether letting go of this trigger quickly keeps listening hands-free, which the Hold or tap upgrade preserves.
+    public func tapsToHandsFree(_ trigger: DictationTrigger) -> Bool {
+        guard let legacy = tapToHandsFreeShortcut, case .keyboard(let shortcut) = trigger else { return false }
+        return shortcut.overlaps(legacy)
+    }
 
     /// Every keyboard shortcut configured for dictation, push to talk first.
     public var dictationKeyboardShortcuts: [DictationShortcut] {
@@ -393,6 +402,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         // Workspaces saved before dictation triggers kept one shortcut and a dictation mode: a toggle shortcut becomes
         // hands-free, everything else becomes push to talk. A toggle on fn alone becomes push to talk, because the
         // fixed double-tap already owns fn in hands-free and a hands-free fn trigger would never fire.
+        tapToHandsFreeShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .tapToHandsFreeShortcut)
         if let pushToTalk = try container.decodeIfPresent([DictationTrigger].self, forKey: .pushToTalkTriggers) {
             pushToTalkTriggers = pushToTalk
         } else if dictationMode == .toggle, !DictationTrigger.keyboard(shortcut).isFunctionTap {
@@ -400,6 +410,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
             handsFreeTriggers = [.keyboard(shortcut)]
         } else {
             pushToTalkTriggers = [.keyboard(shortcut)]
+            // Hold or tap, and the mode a workspace saved before there was one, kept listening hands-free on a quick tap.
+            if dictationMode != .holdOnly, tapToHandsFreeShortcut == nil { tapToHandsFreeShortcut = shortcut }
         }
         handsFreeTriggers = try container.decodeIfPresent([DictationTrigger].self, forKey: .handsFreeTriggers) ?? handsFreeTriggers
         cancelShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .cancelShortcut)

@@ -1523,8 +1523,9 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   "No speech heard."; a quick chord before the microphone opens shows nothing.
   This holds while BetterWispr's key tap is running. With Press 🌐 key to set to
   Do Nothing, or Input Monitoring denied, fn is heard by a modifier listener
-  that has no chord handling, so a quick fn ⌫ starts a dictation and hands it to
-  hands-free listening; note that result rather than expecting it to pass.
+  instead, and the same chord ends the same way: a quick fn ⌫ does not hand the
+  session to hands-free listening, and fn with a second modifier such as ⌘
+  ends it too.
 - [ ] A second trigger in the same group: add a side mouse button or F-key to
   Push to talk, hold it, and tap the other push-to-talk trigger while holding
   it. The dictation keeps recording until the trigger that started it is
@@ -1541,6 +1542,13 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   it hides and a toast points to Floating recording capsule in Settings; Undo
   brings it back. Turning that setting off hides it too.
   Dictating while it is hidden still shows the capsule.
+- [ ] Upgrading a Hold or tap workspace: with a workspace saved before this
+  change whose shortcut was Option Space and whose mode was Hold or tap, launch
+  the build. Settings > Shortcut lists ⌥ Space under Push to talk, holding it
+  dictates and releasing finishes, and tapping it briefly still hands over to
+  hands-free listening with the pill and its × and ✓ controls, which pressing it
+  again finishes. Adding a new trigger offers no way to choose that tap, and
+  removing ⌥ Space takes the tap with it.
 - [ ] A hands-free trigger: in the Shortcuts dialog move ⌥ Space from Push to
   talk to Hands-free mode, removing it from the first group before adding it to
   the second, because the dialog refuses a trigger both groups share. Press ⌥

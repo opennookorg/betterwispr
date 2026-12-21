@@ -260,6 +260,8 @@ final class AppModel {
     @ObservationIgnored private var functionPressStarted: Date?
     /// Whether the held fn press became a chord, so its release ends the session instead of listening hands-free.
     @ObservationIgnored private var functionPressWasChord = false
+    /// Monitors for a key pressed while the modifier-monitored function key is held, which that listener can't see.
+    @ObservationIgnored private var functionKeyChordMonitors: [Any] = []
     @ObservationIgnored private var doubleTapRecordingWasActive = false
     private(set) var activeTrigger: DictationTrigger?
     private(set) var functionKeySystemAction = FunctionKeySystemAction.current()
@@ -436,6 +438,10 @@ final class AppModel {
         else if settings.handsFreeTriggers.contains(trigger) {
             toggleRecording(formatting: formatting, trigger: formatting ? nil : trigger)
         }
+        else if settings.tapsToHandsFree(trigger), isBusy, shortcutPressedAt == nil {
+            // An upgraded Hold or tap trigger also finishes the hands-free session its own tap handed over to.
+            toggleRecording(formatting: formatting)
+        }
         else { pushToTalkPressed(formatting: formatting, trigger: trigger, pressedAt: pressedAt) }
     }
 
@@ -468,7 +474,9 @@ final class AppModel {
         shortcutPressedAt = nil
         heldTrigger = nil
         guard phase == .preparing || phase == .recording else { return }
-        switch DictationMode.holdOnly.release(afterHolding: Date().timeIntervalSince(pressedAt), recording: phase == .recording) {
+        // A workspace upgraded from Hold or tap keeps its quick tap: it keeps listening instead of finishing.
+        let mode: DictationMode = trigger.map(settings.tapsToHandsFree) == true ? .hold : .holdOnly
+        switch mode.release(afterHolding: Date().timeIntervalSince(pressedAt), recording: phase == .recording) {
         case .keepListening:
             isHeldSession = false
             if phase == .recording { statusMessage = listeningStatus }
@@ -501,6 +509,31 @@ final class AppModel {
         functionPressStarted = nil
         guard phase == .preparing || phase == .recording else { return }
         if phase == .recording { finishRecording() } else { dropFunctionSession() }
+    }
+
+    /// When macOS doesn't claim the function key, a modifier listener hears it and no key chords at all, so watch for
+    /// one here: the session then ends on the release the way it does with the event tap.
+    private func startFunctionKeyChordMonitor() {
+        stopFunctionKeyChordMonitor()
+        let handler: (NSEvent) -> Void = { [weak self] event in
+            // The Globe key pair macOS sends for fn is the key itself, not a chord.
+            guard event.keyCode != 179 else { return }
+            MainActor.assumeIsolated { self?.functionChorded() }
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { event in
+            handler(event)
+            return event
+        }) {
+            functionKeyChordMonitors.append(local)
+        }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: handler) {
+            functionKeyChordMonitors.append(global)
+        }
+    }
+
+    private func stopFunctionKeyChordMonitor() {
+        functionKeyChordMonitors.forEach { NSEvent.removeMonitor($0) }
+        functionKeyChordMonitors = []
     }
 
     /// Drops a function-key session with no card, because its press turned out not to be a dictation.
@@ -599,8 +632,15 @@ final class AppModel {
                     if functionKeyWanted { failed.append((.functionTap, error)) }
                 }
             }
+            if functionTapShortcut.isRegistered {
+                functionTapShortcut.onChordWhilePressed = { [weak self] in self?.functionChorded() }
+                startFunctionKeyChordMonitor()
+            } else {
+                stopFunctionKeyChordMonitor()
+            }
         } else {
             functionKeyTap.stop()
+            stopFunctionKeyChordMonitor()
             if functionKeyWanted { failed.append((.functionTap, ShortcutError.accessibilityRequired)) }
         }
         if let first = failed.first {
@@ -622,6 +662,7 @@ final class AppModel {
     func suspendShortcut() {
         (pushToTalkShortcuts + handsFreeShortcuts).forEach { $0.shortcut.unregister() }
         functionTapShortcut.unregister()
+        stopFunctionKeyChordMonitor()
         functionKeyTap.stop()
         mouseMonitor.stop()
         selectedTextShortcut.unregister()
@@ -655,9 +696,16 @@ final class AppModel {
     /// Triggers another app owns warn through the usual status message while the rest still work.
     func applyDictationTriggers(pushToTalk: [DictationTrigger], handsFree: [DictationTrigger]) {
         guard !isBusy else { return }
-        let previous = (settings.pushToTalkTriggers, settings.handsFreeTriggers)
+        let previous = (settings.pushToTalkTriggers, settings.handsFreeTriggers, settings.tapToHandsFreeShortcut)
         settings.pushToTalkTriggers = pushToTalk
         settings.handsFreeTriggers = handsFree
+        // Removing or changing that trigger also gives up its tap, so the row never keeps a surprise.
+        if let legacy = settings.tapToHandsFreeShortcut, !pushToTalk.contains(where: { trigger in
+            guard case .keyboard(let shortcut) = trigger else { return false }
+            return shortcut.overlaps(legacy)
+        }) {
+            settings.tapToHandsFreeShortcut = nil
+        }
         settings.syncLegacyShortcut()
         // Clear an earlier warning first: registering below sets a fresh one when another app owns a trigger.
         if statusMessage == shortcutWarning { statusMessage = "" }
@@ -665,7 +713,7 @@ final class AppModel {
             try validateDictationTriggers()
             registerDictationTriggers()
         } catch {
-            (settings.pushToTalkTriggers, settings.handsFreeTriggers) = previous
+            (settings.pushToTalkTriggers, settings.handsFreeTriggers, settings.tapToHandsFreeShortcut) = previous
             settings.syncLegacyShortcut()
             registerDictationTriggers()
             ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t use the shortcut"), error))
