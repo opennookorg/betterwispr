@@ -2484,10 +2484,12 @@ Checked against the built bundle on a 1512 x 982 display:
   (0, 278) and right edge at (1192, 278), the side panels 320 x 460 and flush
   with the visible frame.
 - A placement change glides. Sampling the panel origin every 12 ms from the
-  built bundle: bottom centre to left edge ran 536,730 -> 658,693 -> 510,600 ->
-  319,480 -> 165,383 -> 48,309 -> 0,278 over 1.13 s; right edge to bottom centre
-  ran 1192,278 -> 882,549 -> 641,675 -> 537,730 -> 536,730 over 1.02 s. Both
-  are monotone, with no off-screen frame and no strake across the display.
+  built bundle: bottom centre to left edge ran 536,730 -> 593,643 -> 537,608 ->
+  429,542 -> 336,485 -> 260,438 -> 0,278 over 1.12 s; right edge to bottom
+  centre ran 1192,278 -> 1196,347 -> 1084,412 -> 974,476 -> 801,576 -> 536,730
+  over 1.03 s. Both are monotone, with no off-screen frame and no streak across
+  the display. The panel steps once while the pill keeps its place as the window
+  resizes, then glides.
 - A move between opposite edges (farther than 0.6 x the screen width) cross-fades
   instead of sliding: left edge to right edge held alpha 1.00, hid the panel,
   swapped the origin to 1192,278 and faded back in over ~120 ms. Before this

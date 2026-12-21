@@ -127,6 +127,7 @@ final class CapsuleController {
     private let content: CapsuleHostingView
     private var pointerMonitors: [Any] = []
     private var glide: Task<Void, Never>?
+    @ObservationIgnored private var fadeGeneration = 0
     /// The placement the panel currently reflects, so a change can glide instead of jumping.
     private var placementShown: CapsulePlacement?
 
@@ -224,7 +225,7 @@ final class CapsuleController {
         }
         guard let origin = restingOrigin() else { return }
         placementShown = placement
-        if let resting, let pill = laidOutPillSize(from: previous) {
+        if let resting, let pill = laidOutPillSize() {
             holdPill(at: resting.center, size: pill)
         }
         glide(to: origin, animated: animated && panel.isVisible)
@@ -249,13 +250,8 @@ final class CapsuleController {
         return (CGPoint(x: panel.frame.minX + surface.midX, y: panel.frame.maxY - surface.midY), surface.size)
     }
 
-    /// The size of the pill the new layout shows, or the old one turned on its side if it has not laid out yet.
-    private func laidOutPillSize(from previous: CapsulePlacement?) -> CGSize? {
-        guard let surface = hover.surface else { return nil }
-        guard (surface.height > surface.width) != placement.restsAtBottom else { return surface.size }
-        guard (previous?.restsAtBottom ?? true) != placement.restsAtBottom else { return surface.size }
-        return CGSize(width: surface.height, height: surface.width)
-    }
+    /// The pill the new layout draws, read after the resize has laid it out.
+    private func laidOutPillSize() -> CGSize? { hover.surface?.size }
 
     /// Sets the panel origin so the pill keeps its place on screen while its content turns and re-anchors.
     private func holdPill(at center: CGPoint, size: CGSize) {
@@ -272,6 +268,7 @@ final class CapsuleController {
     private func glide(to origin: CGPoint, animated: Bool) {
         glide?.cancel()
         glide = nil
+        fadeGeneration += 1
         guard animated, panel.frame.origin != origin, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             panel.alphaValue = 1
             panel.setFrameOrigin(origin)
@@ -307,13 +304,16 @@ final class CapsuleController {
     /// Fades the capsule out, moves it, and fades it in, for a move between opposite edges where gliding would streak.
     private func fade(to origin: CGPoint) {
         let half = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.1
+        fadeGeneration += 1
+        let generation = fadeGeneration
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = half
             context.timingFunction = CAMediaTimingFunction(name: .easeIn)
             panel.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
             MainActor.assumeIsolated {
-                guard let self else { return }
+                // A later move owns the panel now; moving it here would put it back at this fade's target.
+                guard let self, generation == self.fadeGeneration else { return }
                 self.panel.setFrameOrigin(origin)
                 NSAnimationContext.runAnimationGroup { context in
                     context.duration = half
