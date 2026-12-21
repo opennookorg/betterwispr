@@ -15,6 +15,8 @@ final class GlobalShortcut {
     private var keyDownLocal: Any?
     private var keyDownGlobal: Any?
     private var chordCovered = false
+    /// When every member key of the chord first went down, kept while a foreign modifier delays its assembly.
+    private var chordMembersAt: Date?
     private var chordPressDelivered = false
     private var chordSuppressed = false
     private var chordPressWork: DispatchWorkItem?
@@ -106,6 +108,7 @@ final class GlobalShortcut {
         chordPressDelivered = false
         chordSuppressed = false
         pressStartedAt = nil
+        chordMembersAt = nil
     }
 
     func handleModifierEvent(_ event: NSEvent, shortcut: DictationShortcut) {
@@ -136,12 +139,13 @@ final class GlobalShortcut {
     private func handlePlainChordEvent(_ event: NSEvent, shortcut: DictationShortcut) {
         let down = Self.chordKeys.filter { shortcut.plainChordModifiers.contains($0.key) }.map(\.value)
         let covered = down.allSatisfy { event.modifierFlags.rawValue & UInt($0.mask) != 0 }
+        if !covered { chordMembersAt = nil } else if chordMembersAt == nil { chordMembersAt = Date() }
         guard covered != chordCovered else { return }
         if covered {
             let memberFlags = down.reduce(NSEvent.ModifierFlags()) { $0.union($1.flag) }
             guard event.modifierFlags.intersection([.control, .option, .shift, .command, .function]) == memberFlags else { return }
             chordCovered = true
-            pressStartedAt = Date()
+            pressStartedAt = chordMembersAt ?? Date()
             scheduleChordPress()
         } else {
             chordCovered = false

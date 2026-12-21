@@ -530,6 +530,8 @@ private struct ShortcutRecorder: View {
     @State private var recorderID = UUID()
 
     private var isCapturing: Bool { monitor != nil }
+    /// Only the dictation and Dictate and format shortcuts take a two-modifier chord.
+    private var takesChord: Bool { kind == .dictation || kind == .format }
     private var shortcut: DictationShortcut? {
         switch kind {
         case .dictation: model.settings.shortcut
@@ -688,7 +690,7 @@ private struct ShortcutRecorder: View {
         }
         modifierCandidate = nil
         if modifiers.rawValue.nonzeroBitCount > held.rawValue.nonzeroBitCount { gesture = modifiers }
-        if modifiers.isEmpty, gesture.rawValue.nonzeroBitCount >= 2, gesture.isDisjoint(with: .function),
+        if takesChord, modifiers.isEmpty, gesture.rawValue.nonzeroBitCount >= 2, gesture.isDisjoint(with: .function),
            let own = DictationShortcut.modifier(for: UInt32(keyCode)), gesture.contains(own),
            let key = Self.keyNames[keyCode],
            let chord = DictationShortcut(keyCode: UInt32(keyCode), modifiers: gesture.subtracting(own), key: key) {
@@ -700,7 +702,7 @@ private struct ShortcutRecorder: View {
             if modifiers == DictationShortcut.modifier(for: UInt32(keyCode)), let key = Self.keyNames[keyCode] {
                 modifierCandidate = DictationShortcut(keyCode: UInt32(keyCode), modifiers: [], key: key)
             }
-        } else if !modifiers.isSuperset(of: held), held.rawValue.nonzeroBitCount < 2, feedback == nil {
+        } else if !modifiers.isSuperset(of: held), !takesChord || held.rawValue.nonzeroBitCount < 2, feedback == nil {
             feedback = L10n.tr("Press and release one modifier alone, or hold the modifiers and press another key.")
         }
         held = modifiers
