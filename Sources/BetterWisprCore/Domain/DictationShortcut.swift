@@ -86,9 +86,11 @@ public struct DictationShortcut: Codable, Equatable, Sendable {
     /// Whether Shift is part of the shortcut, so it can't also mean "paste without pressing Return".
     public var usesShift: Bool { modifiers.union(Self.modifier(for: keyCode) ?? []).contains(.shift) }
 
+    /// The modifier sets Esc is listened for under while this shortcut dictates: alone, and with the keys it holds, Command included,
+    /// except Command with Option, which stays Force Quit.
     public var cancelModifiers: [ShortcutModifiers] {
         let held = modifiers.union(Self.modifier(for: keyCode) ?? []).subtracting(.function)
-        guard !held.isEmpty, !held.contains(.command), keyCode != UInt32(kVK_Escape) else { return [[]] }
+        guard !held.isEmpty, held != [.command, .option], keyCode != UInt32(kVK_Escape) else { return [[]] }
         return [[], held]
     }
 

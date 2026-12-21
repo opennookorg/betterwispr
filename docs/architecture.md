@@ -60,7 +60,7 @@ the policy immediately and persist through the existing workspace store.
    `AppModel.showsCapsule` keeps it hidden until the session leaves the busy
    phases. While the session is preparing, recording or transcribing, a second
    Carbon hot key makes Escape (also with the dictation shortcut's held modifiers
-   unless they include Command, so Command-Option-Escape stays Force Quit) cancel
+   unless they are Command and Option, so Command-Option-Escape stays Force Quit) cancel
    it from any app through the same Undo path. While a long-dictation question is
    open, Escape answers no. The hot key is unregistered as soon as the session
    leaves those phases, so other apps keep Escape. `DictationLimits` holds the

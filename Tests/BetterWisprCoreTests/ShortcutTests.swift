@@ -182,20 +182,90 @@ import Testing
     listener.unregister()
 }
 
-@Test func escapeCancelsUnderTheModifiersStillHeldFromTheDictationShortcutExceptCommand() throws {
+@Test func escapeCancelsUnderTheModifiersStillHeldFromTheDictationShortcut() throws {
     let rightCommand = try #require(DictationShortcut(keyCode: UInt32(kVK_RightCommand), modifiers: [], key: "Right Command"))
+    let rightOption = try #require(DictationShortcut(keyCode: UInt32(kVK_RightOption), modifiers: [], key: "Right Option"))
     let f5 = try #require(DictationShortcut(keyCode: UInt32(kVK_F5), modifiers: [], key: "F5"))
     let optionEscape = try #require(DictationShortcut(keyCode: UInt32(kVK_Escape), modifiers: .option, key: "Esc"))
     let controlShiftD = try #require(DictationShortcut(keyCode: UInt32(kVK_ANSI_D), modifiers: [.control, .shift], key: "D"))
     let commandOptionD = try #require(DictationShortcut(keyCode: UInt32(kVK_ANSI_D), modifiers: [.command, .option], key: "D"))
+    let commandShift = try #require(DictationShortcut(keyCode: UInt32(kVK_Shift), modifiers: .command, key: "Left Shift"))
+    let commandOption = try #require(DictationShortcut(keyCode: UInt32(kVK_Option), modifiers: .command, key: "Left Option"))
+    let commandOptionShift = try #require(DictationShortcut(keyCode: UInt32(kVK_Shift), modifiers: [.command, .option], key: "Left Shift"))
     #expect(DictationShortcut.optionSpace.cancelModifiers == [[], .option])
     #expect(controlShiftD.cancelModifiers == [[], [.control, .shift]])
-    #expect(rightCommand.cancelModifiers == [[]])
-    #expect(commandOptionD.cancelModifiers == [[]])
+    #expect(rightOption.cancelModifiers == [[], .option])
+    #expect(rightCommand.cancelModifiers == [[], .command])
+    #expect(commandShift.cancelModifiers == [[], [.command, .shift]])
+    #expect(commandOptionShift.cancelModifiers == [[], [.command, .option, .shift]])
+    #expect(commandOption.cancelModifiers == [[]])
+    #expect(commandOptionD.cancelModifiers == [[]]) // Command with Option stays Force Quit.
     #expect(f5.cancelModifiers == [[]])
     #expect(optionEscape.cancelModifiers == [[]])
     let fn = try #require(DictationShortcut(keyCode: UInt32(kVK_Function), modifiers: [], key: "Fn"))
     #expect(fn.cancelModifiers == [[]])
+}
+
+@Test @MainActor func aChordDictationCancelsWithEscapeWhileItsKeysAreHeld() throws {
+    let dictation = GlobalShortcut()
+    let cancel = GlobalShortcut(id: 2)
+    dictation.chordPressDelay = 0
+    let chord = try #require(DictationShortcut(keyCode: UInt32(kVK_Shift), modifiers: .command, key: "Left Shift"))
+    #expect(cancel.register(keyCode: UInt32(kVK_Escape), modifiers: chord.cancelModifiers))
+    var transitions: [String] = []
+    dictation.onPress = { transitions.append("dictate") }
+    dictation.onRelease = { transitions.append("stop") }
+    cancel.onPress = { transitions.append("cancel") }
+    cancel.onRelease = { transitions.append("cancel up") }
+    let leftCommand = NSEvent.ModifierFlags(rawValue: UInt(NX_DEVICELCMDKEYMASK)).union(.command)
+    let leftShift = NSEvent.ModifierFlags(rawValue: UInt(NX_DEVICELSHIFTKEYMASK)).union(.shift)
+
+    func send(_ keyCode: Int, _ flags: NSEvent.ModifierFlags) throws {
+        let event = try #require(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: flags,
+                                                timestamp: 0, windowNumber: 0, context: nil, characters: "",
+                                                charactersIgnoringModifiers: "", isARepeat: false, keyCode: UInt16(keyCode)))
+        dictation.handleModifierEvent(event, shortcut: chord)
+    }
+
+    func pressEscape(_ kind: Int) throws -> OSStatus {
+        var event: EventRef?
+        try #require(CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kind), 0, EventAttributes(kEventAttributeNone), &event) == noErr)
+        let created = try #require(event)
+        defer { ReleaseEvent(created) }
+        var hotKey = EventHotKeyID(signature: 0x42575350, id: 2)
+        try #require(SetEventParameter(created, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                       MemoryLayout<EventHotKeyID>.size, &hotKey) == noErr)
+        return cancel.handle(created)
+    }
+
+    try send(kVK_Command, leftCommand)
+    try send(kVK_Shift, leftCommand.union(leftShift))
+    #expect(transitions == ["dictate"])
+    #expect(try pressEscape(kEventHotKeyPressed) == noErr) // Esc reaches the cancel with the chord still held.
+    #expect(transitions == ["dictate", "cancel"])
+    _ = try pressEscape(kEventHotKeyReleased)
+    try send(kVK_Shift, leftCommand) // The chord's own release still pairs its press.
+    #expect(transitions == ["dictate", "cancel", "cancel up", "stop"])
+    dictation.unregister()
+    cancel.unregister()
+}
+
+@Test @MainActor func aSingleModifierDictationStillCancelsWithEscape() throws {
+    let shortcut = try #require(DictationShortcut(keyCode: UInt32(kVK_RightOption), modifiers: [], key: "Right Option"))
+    #expect(shortcut.cancelModifiers.contains([])) // Esc alone keeps working once the modifier is let go.
+    let cancel = GlobalShortcut(id: 2)
+    var fired = 0
+    cancel.onPress = { fired += 1 }
+    var event: EventRef?
+    try #require(CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), 0, EventAttributes(kEventAttributeNone), &event) == noErr)
+    let created = try #require(event)
+    defer { ReleaseEvent(created) }
+    var hotKey = EventHotKeyID(signature: 0x42575350, id: 2)
+    try #require(SetEventParameter(created, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                   MemoryLayout<EventHotKeyID>.size, &hotKey) == noErr)
+    #expect(cancel.handle(created) == noErr)
+    #expect(fired == 1)
+    cancel.unregister()
 }
 
 @Test func shiftHoldsBackReturnOnlyWhenTheShortcutDoesNotUseIt() throws {
