@@ -366,7 +366,7 @@ struct SettingsView: View {
                 SettingsSection(L10n.tr("Permissions")) {
                     PermissionStatusRow(title: L10n.tr("Microphone"), caption: L10n.tr("Needed to hear your voice."), granted: model.microphoneGranted, action: model.requestMicrophone)
                     RowDivider()
-                    PermissionStatusRow(title: L10n.tr("Accessibility"), caption: L10n.tr("Needed for automatic paste, modifier-key shortcuts and cleaning up selected text."), granted: model.accessibilityGranted, action: model.requestAccessibility)
+                    PermissionStatusRow(title: L10n.tr("Accessibility"), caption: L10n.tr("Needed for automatic paste, modifier-key shortcuts and cleaning up selected text."), granted: model.accessibilityGranted, action: model.requestAccessibility, openSettings: model.openAccessibilitySettings)
                     RowDivider()
                     PermissionStatusRow(title: L10n.tr("Calendar"), caption: L10n.tr("Optional. Turns on Use Calendar for meeting notes."), granted: model.calendarGranted) { model.useCalendar(true) }
                 } footer: {
@@ -612,6 +612,17 @@ private struct ShortcutRecorder: View {
     }
 
     var body: some View {
+        shortcutRow
+        .animation(.ui, value: isCapturing)
+        .onChange(of: feedback) { _, text in if let text { AccessibilityNotification.Announcement(text).post() } }
+        .onChange(of: model.capturingRecorder) { _, recorder in
+            if recorder != recorderID { stop() }
+        }
+        .onDisappear(perform: stop)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stop() }
+    }
+
+    private var shortcutRow: some View {
         SettingRow(title, caption: caption) {
             HStack(spacing: 6) {
                 if let defaultShortcut, shortcut != defaultShortcut, !isCapturing {
@@ -638,13 +649,6 @@ private struct ShortcutRecorder: View {
             }
             .disabled(model.isBusy)
         }
-        .animation(.ui, value: isCapturing)
-        .onChange(of: feedback) { _, text in if let text { AccessibilityNotification.Announcement(text).post() } }
-        .onChange(of: model.capturingRecorder) { _, recorder in
-            if recorder != recorderID { stop() }
-        }
-        .onDisappear(perform: stop)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stop() }
     }
 
     private var clearHelp: String {
@@ -875,18 +879,24 @@ struct PermissionStatusRow: View {
     let caption: String
     let granted: Bool
     let action: () -> Void
+    var openSettings: (() -> Void)? = nil
 
     var body: some View {
         SettingRow(title, caption: caption) {
-            if granted {
-                Label(L10n.tr("Allowed"), systemImage: "checkmark.circle.fill")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .symbolRenderingMode(.multicolor)
-                    .transition(.opacity)
-            } else {
-                Button(L10n.tr("Allow…"), action: action)
-                    .transition(.opacity)
+            HStack {
+                if granted {
+                    Label(L10n.tr("Allowed"), systemImage: "checkmark.circle.fill")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .symbolRenderingMode(.multicolor)
+                        .transition(.opacity)
+                } else {
+                    Button(L10n.tr("Allow…"), action: action)
+                        .transition(.opacity)
+                }
+                if let openSettings {
+                    Button(L10n.tr("Open Accessibility Settings"), action: openSettings)
+                }
             }
         }
     }

@@ -5,7 +5,22 @@ import IOKit.hidsystem
 import OSLog
 
 @MainActor
-final class GlobalShortcut {
+protocol DictationHotKey: AnyObject {
+    var isRegistered: Bool { get }
+    var wantsShift: Bool { get }
+    var onPress: (() -> Void)? { get set }
+    var onRelease: (() -> Void)? { get set }
+    /// When the keys behind the current press went down, so a held chord counts from its start.
+    var pressStartedAt: Date? { get }
+    /// Called when another modifier goes down while this one is held, which makes the press a chord.
+    var onChordWhilePressed: (() -> Void)? { get set }
+
+    func register(_ shortcut: DictationShortcut, withShift: Bool) throws
+    func unregister()
+}
+
+@MainActor
+final class GlobalShortcut: DictationHotKey {
     private let identifier: EventHotKeyID
     private var hotKeys: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
@@ -29,7 +44,6 @@ final class GlobalShortcut {
     var isRegistered: Bool { !hotKeys.isEmpty || localMonitor != nil }
     var onPress: (() -> Void)?
     var onRelease: (() -> Void)?
-    /// Called when another modifier goes down while this one is held, which makes the press a chord.
     var onChordWhilePressed: (() -> Void)?
 
     init(id: UInt32 = 1) {

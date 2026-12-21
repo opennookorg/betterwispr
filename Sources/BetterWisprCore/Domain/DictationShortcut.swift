@@ -31,6 +31,7 @@ public struct DictationShortcut: Codable, Equatable, Hashable, Sendable {
     public let key: String
 
     public static let optionSpace = DictationShortcut(validKeyCode: 49, modifiers: .option, key: "Space")
+    public static let f5 = DictationShortcut(validKeyCode: UInt32(kVK_F5), modifiers: [], key: "F5")
     /// Fn and Control held together, the second-mode shortcut other dictation apps use.
     public static let fnControl = DictationShortcut(validKeyCode: UInt32(kVK_Control), modifiers: .function, key: "Left Control")
     /// The function key alone, which holds push to talk and carries the fixed double-tap hands-free trigger.

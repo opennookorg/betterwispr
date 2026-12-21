@@ -185,6 +185,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var shortcut: DictationShortcut = .optionSpace
     /// The dictation mode saved the same way; see `shortcut`.
     public var dictationMode: DictationMode = .hold
+    /// Whether the firmware microphone key is currently remapped to the dictation shortcut by a keyboard rule.
+    public var usesInternalMicrophoneKey = false
     /// Optional extra shortcut that cancels a dictation without pasting it; Escape always cancels.
     public var cancelShortcut: DictationShortcut?
     public var selectedTextShortcut: DictationShortcut?
@@ -220,6 +222,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Nil asks questions with the notes model.
     public var askSelection: NotesModelSelection?
     public var cleanupSelection: NotesModelSelection?
+    public var translationSelection: NotesModelSelection?
+    public var preferredTranslationLanguage = "en"
+    public var voiceTranslationCommands = false
     public var notesBuiltIn: Bool = false
     /// The newest onboarding the user finished or skipped; 0 shows it again.
     public var completedOnboardingVersion: Int = 0
@@ -279,6 +284,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         return held.contains { $0.overlaps(first) }
     }
 
+    /// Whether a push-to-talk trigger is the microphone key's F5 rule, which the keyboard remap stands in for.
+    public var hasMicrophoneKeyTrigger: Bool { pushToTalkTriggers.contains { $0 == .keyboard(.f5) } }
+
     /// Whether letting go of this trigger quickly keeps listening hands-free, which the Hold or tap upgrade preserves.
     public func tapsToHandsFree(_ trigger: DictationTrigger) -> Bool {
         guard let legacy = tapToHandsFreeShortcut, case .keyboard(let shortcut) = trigger else { return false }
@@ -316,6 +324,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         if notesConnectionID == id { notesSelection = .apple }
         if askSelection == .connection(id) { askSelection = nil }
         if cleanupSelection == .connection(id) { cleanupSelection = nil }
+        if translationSelection == .connection(id) { translationSelection = nil }
     }
 
     public init() {}
@@ -426,6 +435,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
             }
         }
         handsFreeTriggers = try container.decodeIfPresent([DictationTrigger].self, forKey: .handsFreeTriggers) ?? handsFreeTriggers
+        usesInternalMicrophoneKey = try container.decodeIfPresent(Bool.self, forKey: .usesInternalMicrophoneKey) ?? false
         cancelShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .cancelShortcut)
         selectedTextShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .selectedTextShortcut)
         formatShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .formatShortcut) ?? .fnControl
@@ -446,6 +456,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
         summaryLanguage = try? container.decodeIfPresent(String.self, forKey: .summaryLanguage)
         askSelection = try? container.decodeIfPresent(NotesModelSelection.self, forKey: .askSelection)
         cleanupSelection = try? container.decodeIfPresent(NotesModelSelection.self, forKey: .cleanupSelection)
+        translationSelection = try? container.decodeIfPresent(NotesModelSelection.self, forKey: .translationSelection)
+        if let language = try? container.decodeIfPresent(String.self, forKey: .preferredTranslationLanguage),
+           DictationTranslator.targetLanguages.contains(language) {
+            preferredTranslationLanguage = language
+        }
+        voiceTranslationCommands = (try? container.decodeIfPresent(Bool.self, forKey: .voiceTranslationCommands)) ?? false
         notesBuiltIn = try container.decodeIfPresent(Bool.self, forKey: .notesBuiltIn) ?? false
         completedOnboardingVersion = try container.decodeIfPresent(Int.self, forKey: .completedOnboardingVersion) ?? 0
         onboardingStep = try container.decodeIfPresent(Int.self, forKey: .onboardingStep) ?? 0

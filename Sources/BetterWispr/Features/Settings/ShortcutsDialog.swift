@@ -116,12 +116,40 @@ struct ShortcutsDialog: View {
                     footnote(L10n.tr("Double-tap fn is always on."))
                 }
             }
+            // The firmware microphone key can stand in for an F5 trigger, so its toggle lives with that trigger.
+            if list == .pushToTalk, model.settings.hasMicrophoneKeyTrigger || model.microphoneKeyRecoveryNeeded {
+                microphoneKeyOption
+            }
+            if list == .pushToTalk, triggers.contains(.keyboard(.f5)) {
+                footnote(L10n.tr("If F5 starts Apple Dictation, press Fn–F5 or use standard function keys in macOS Keyboard settings."))
+            }
             if list == .pushToTalk, !model.accessibilityGranted, triggers.contains(where: \.needsAccessibility) {
                 footnote(L10n.tr("A trigger that is only a modifier key, such as ⌥, needs Accessibility."),
                          allow: { model.requestAccessibility() },
                          help: L10n.tr("Allow BetterWispr to use Accessibility"))
             }
         }
+    }
+
+    /// The toggle that lets the internal keyboard's microphone key stand in for the F5 trigger in this list.
+    @ViewBuilder private var microphoneKeyOption: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(L10n.tr("Use the internal keyboard’s microphone key"),
+                   isOn: Binding(get: { model.microphoneKeyOptionEnabled }, set: { model.setMicrophoneKeyRemapped($0) }))
+                .disabled(model.isBusy || model.microphoneKeyRecoveryNeeded)
+            Text(L10n.tr("Press the microphone key without Fn. Turning this off or quitting BetterWispr restores its Apple action."))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if model.microphoneKeyRecoveryNeeded {
+                Button(L10n.tr("Retry restoring the microphone key")) { model.retryMicrophoneKeyRecovery() }
+                    .disabled(model.isBusy)
+            }
+            if let error = model.microphoneKeyError {
+                Text(error).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 4)
     }
 
     /// A one-line footnote with a grant button when a permission is missing.
