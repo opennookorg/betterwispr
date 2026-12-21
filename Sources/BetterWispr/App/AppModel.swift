@@ -652,6 +652,7 @@ final class AppModel {
             } else {
                 settings.usesInternalMicrophoneKey = enabled
             }
+            reportTelemetrySettings()
         } catch {
             throw MicrophoneKeyPreferenceSaveError(
                 message: L10n.tr("Could not save settings: %@", String(error.localizedDescription))
@@ -956,8 +957,12 @@ final class AppModel {
         guard language != settings.preferredTranslationLanguage else { return }
         settings.preferredTranslationLanguage = language
         // Saving a language must not reconfigure shortcuts while the key is held.
-        do { try persist() }
-        catch { statusMessage = L10n.tr("Could not save settings: %@", String(error.localizedDescription)) }
+        do {
+            try persist()
+            reportTelemetrySettings()
+        } catch {
+            statusMessage = L10n.tr("Could not save settings: %@", String(error.localizedDescription))
+        }
     }
 
     func setVoiceTranslationCommands(_ enabled: Bool) {
