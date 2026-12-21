@@ -1518,9 +1518,13 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   fn ⌫ deletes, fn ← and fn → move, and an F-key still performs its system
   action. With fn listed under Push to talk, holding fn dictates and fn ⌫
   passes through: the dictation ends on the fn release and nothing is left
-  recording. This holds while BetterWispr's key tap is running; with Press 🌐
-  key to set to Do Nothing, or Input Monitoring denied, fn is heard by the
-  modifier listener instead, so fn ⌫ still starts and ends a short dictation.
+  recording. A chord made after the microphone opened ends that dictation the
+  way letting go of a push-to-talk key does, so a chord with nothing said shows
+  "No speech heard."; a quick chord before the microphone opens shows nothing.
+  This holds while BetterWispr's key tap is running. With Press 🌐 key to set to
+  Do Nothing, or Input Monitoring denied, fn is heard by a modifier listener
+  that has no chord handling, so a quick fn ⌫ starts a dictation and hands it to
+  hands-free listening; note that result rather than expecting it to pass.
 - [ ] A second trigger in the same group: add a side mouse button or F-key to
   Push to talk, hold it, and tap the other push-to-talk trigger while holding
   it. The dictation keeps recording until the trigger that started it is
@@ -1653,9 +1657,10 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   also dictates only while both keys are held. While recording a shortcut, Esc
   cancels and keeps the old one. Held modifiers show as you press them. A letter
   alone or with only ⇧ is refused with a beep. An F-key alone such as F5 is
-  accepted. A trigger another app already holds is saved but warns in the status
-  line that dictation has no shortcut until another is chosen, while the rest of
-  the triggers keep working. Reset to default restores ⌥ Space.
+  accepted. A trigger another app already holds is saved, and the status bar in
+  the dashboard warns that dictation has no shortcut until another is chosen,
+  while the rest of the triggers keep working; the dialog itself says nothing.
+  Reset to default restores ⌥ Space.
 - [ ] In the Shortcuts dialog, add left Option alone under Push to talk. With
   Accessibility enabled, it saves as Left Option, holds dictation inside
   BetterWispr and TextEdit, and survives relaunch. Repeat for right Option,

@@ -490,7 +490,6 @@ final class AppModel {
     /// The held function key became a chord such as fn ⌫, so its release ends the session instead of handing it to
     /// hands-free. Nothing is dropped here: whatever was said still finishes on the release.
     private func functionChorded() {
-        doubleTap.reset()
         guard functionPressStarted != nil else { return }
         functionPressWasChord = true
     }
@@ -513,15 +512,19 @@ final class AppModel {
 
     /// The function key came up: a tap keeps listening hands-free, a double-tap toggles it, a held press finishes.
     private func functionReleased() {
+        // A chord ends the session it started instead of handing it to hands-free, and counts as no tap at all.
+        if functionPressWasChord {
+            functionPressStarted = nil
+            doubleTap.reset()
+            guard phase == .preparing || phase == .recording else { return }
+            if phase == .recording { finishRecording() } else { dropFunctionSession() }
+            return
+        }
         switch doubleTap.release(Date()) {
         case .firstTap:
             guard functionPressStarted != nil else { return }
             functionPressStarted = nil
             guard phase == .preparing || phase == .recording else { return }
-            if functionPressWasChord {
-                if phase == .recording { finishRecording() } else { dropFunctionSession() }
-                return
-            }
             isHeldSession = false
             if phase == .recording { statusMessage = listeningStatus }
         case .secondTap:
