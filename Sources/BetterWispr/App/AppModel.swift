@@ -1295,7 +1295,7 @@ final class AppModel {
         failedDictations = failedDictationStore.list()
     }
 
-    /// Deletes all kept audio while Save history is off; a failure card's Try again still has its temporary recording.
+    /// Deletes all kept audio and the kept URL a failure card would reuse, while Save history is off or after Clean now; a failure card's Try again still has its temporary recording.
     private func deleteKeptAudio() {
         failedDictationStore.removeAll()
         failedDictations = failedDictationStore.list()
@@ -1786,8 +1786,7 @@ final class AppModel {
             ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t clean up history"), error))
             return
         }
-        failedDictationStore.removeAll()
-        failedDictations = failedDictationStore.list()
+        deleteKeptAudio()
         let count = previous.count
         ToastWindow.shared.show(Toast(title: L10n.tr("History cleaned"),
                                       message: count == 1 ? L10n.tr("1 dictation was removed from this Mac.") : L10n.tr("%ld dictations were removed from this Mac.", count),

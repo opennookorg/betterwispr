@@ -48,7 +48,7 @@
 "%@, waiting for keys" = "%@, en attente des touches";
 "%@h so far. %@ It stops by itself at about %@h." = "%@ h écoulées. %@ L’enregistrement s’arrête automatiquement après environ %@ h.";
 "%@× typing speed" = "%@× la vitesse de saisie";
-"%ld dictations and the audio of failed ones will be deleted from this Mac. Usage totals and Insights will shrink, because they count saved dictations. This can’t be undone." = "%ld dictées et l’audio des dictées en échec seront supprimées de ce Mac. Les totaux d’utilisation et Analyses rétréciront, car ils comptent les dictées enregistrées. C’est irréversible.";
+"%ld dictations and the audio of failed ones will be deleted from this Mac. Usage totals and Insights will shrink, because they count saved dictations. This can’t be undone." = "%ld dictées et l’audio des dictées en échec seront supprimés de ce Mac. Les totaux d’utilisation et Analyses rétréciront, car ils comptent les dictées enregistrées. C’est irréversible.";
 "%ld dictations were removed from this Mac." = "%ld dictées ont été supprimées de ce Mac.";
 "1 dictation and the audio of failed ones will be deleted from this Mac. This can’t be undone." = "1 dictée et l’audio des dictées en échec seront supprimés de ce Mac. C’est irréversible.";
 "1 dictation was removed from this Mac." = "1 dictée a été supprimée de ce Mac.";
