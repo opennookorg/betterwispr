@@ -33,7 +33,7 @@ enum SpeechAudio {
         samples.withUnsafeBufferPointer { source in
             for index in 0..<samples.count { channel[index] = source[index].isFinite ? min(1, max(-1, source[index])) : 0 }
         }
-        let url = FileManager.default.temporaryDirectory.appending(path: "betterwispr-upload-\(UUID().uuidString).m4a")
+        let url = FileManager.default.temporaryDirectory.appending(path: "betterwispr-\(UUID().uuidString).m4a")
         defer { try? FileManager.default.removeItem(at: url) }
         do {
             let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 16_000,

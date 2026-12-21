@@ -793,6 +793,7 @@ final class AppModel {
                 guard self.generation == token else { return }
                 self.recorder.cancel()
                 self.endLivePreview()
+                (self.provider as? APISpeechProvider)?.discardLiveUpload()
                 self.dictationContext.take()?.cancel()
                 self.fail(DictationFailure(title: L10n.tr("Couldn’t start dictation."), message: error.localizedDescription))
             }
@@ -916,12 +917,14 @@ final class AppModel {
                 guard self.generation == token, !Task.isCancelled else {
                     streamed?.edits.values.forEach { $0.cancel() }
                     try? FileManager.default.removeItem(at: audio.url)
+                    (self.provider as? APISpeechProvider)?.discardLiveUpload()
                     return
                 }
                 self.recordingDuration = audio.duration
                 guard audio.hasSpeech else {
                     streamed?.edits.values.forEach { $0.cancel() }
                     try? FileManager.default.removeItem(at: audio.url)
+                    (self.provider as? APISpeechProvider)?.discardLiveUpload()
                     self.noSpeechHeard()
                     return
                 }
@@ -946,6 +949,7 @@ final class AppModel {
                 }
                 self.recorder.cancel()
                 self.endLivePreview()
+                (self.provider as? APISpeechProvider)?.discardLiveUpload()
                 self.recordingInterrupted(by: error, title: L10n.tr("Couldn’t finish recording."))
             }
         }

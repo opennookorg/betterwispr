@@ -1,31 +1,58 @@
 import AVFoundation
 import Foundation
 
-/// 16 kHz mono samples captured while a dictation records, in order. Unchecked because a lock guards the array,
+/// 16 kHz mono samples captured while a dictation records, in order. Unchecked because a lock guards the chunks,
 /// and the capture worker only appends while the main actor only reads copies.
 public final class LiveAudioBuffer: @unchecked Sendable {
     private let lock = NSLock()
-    private var samples: [Float] = []
+    private let limit: Int
+    private var chunks: [[Float]] = []
+    private var total = 0
 
-    public init() {}
+    /// Keeps the whole recording in the chunks the capture worker delivers, so appending never reallocates what it already holds,
+    /// and stops at `limit` samples: a dictation that long asks before it is sent, so it uploads its saved file instead.
+    public init(limit: Int = Int(DictationLimits.confirmationDuration) * 16_000) {
+        self.limit = limit
+    }
 
     public func append(_ newSamples: [Float]) {
         lock.lock()
-        samples.append(contentsOf: newSamples)
-        lock.unlock()
+        defer { lock.unlock() }
+        let kept = Array(newSamples.prefix(max(0, limit - total)))
+        guard !kept.isEmpty else { return }
+        chunks.append(kept)
+        total += kept.count
     }
 
     var count: Int {
         lock.lock()
         defer { lock.unlock() }
-        return samples.count
+        return total
+    }
+
+    /// True once the recording has grown past what the send-approval question allows to leave the Mac.
+    var isFull: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return total >= limit
     }
 
     func copy(from start: Int, to end: Int? = nil) -> [Float] {
         lock.lock()
         defer { lock.unlock() }
-        let end = min(end ?? samples.count, samples.count)
-        return start < end ? Array(samples[start..<end]) : []
+        let end = min(end ?? total, total)
+        guard start >= 0, start < end else { return [] }
+        var samples: [Float] = []
+        samples.reserveCapacity(end - start)
+        var offset = 0
+        for chunk in chunks where offset < end {
+            let next = offset + chunk.count
+            if next > start {
+                samples.append(contentsOf: chunk[(max(start, offset) - offset)..<(min(end, next) - offset)])
+            }
+            offset = next
+        }
+        return samples
     }
 }
 
@@ -95,17 +122,16 @@ public final class APISpeechProvider: SpeechProvider {
 
     public func prepare(model: SpeechModel, download: Bool) async throws {
         guard transcriptionTask == nil else { throw SpeechError.busy }
-        guard model.engine == .api, let next = model.connection else {
-            connection = nil
-            throw SpeechError.invalidModel
+        let previous = connection
+        connection = nil
+        guard model.engine == .api, let next = model.connection else { throw SpeechError.invalidModel }
+        if previous != next {
+            endLiveUpload()
+            sessions.reset()
         }
         try Task.checkCancellation()
         _ = try next.validatedURL()
         try next.validateAPIKey(key(next) ?? "")
-        if connection != next {
-            endLiveUpload()
-            sessions.reset()
-        }
         connection = next
         // No request, model discovery or audio upload during preparation.
     }
@@ -133,7 +159,7 @@ public final class APISpeechProvider: SpeechProvider {
         guard var state = live else { return }
         let rate = 16_000
         let window = Int((Self.livePieceSeconds + Self.livePieceSlack) * Double(rate))
-        while state.buffer.count - state.cut >= window {
+        while !state.buffer.isFull, state.buffer.count - state.cut >= window {
             let lo = state.cut + Int((Self.livePieceSeconds - Self.livePieceSlack) * Double(rate))
             let region = state.buffer.copy(from: lo, to: state.cut + window)
             let end = lo + Self.quietestFrame(region, frame: rate / 20)
@@ -142,6 +168,8 @@ public final class APISpeechProvider: SpeechProvider {
             state.pieces.append(upload(piece, language: state.language, connection: state.connection))
         }
         live = state
+        // Past the send-approval threshold the saved file is uploaded once the user answers, so no more pieces are sent while recording.
+        if state.buffer.isFull { endLiveUpload() }
     }
 
     /// Offset of the quietest 50 ms frame, measured on every fourth sample.
@@ -171,12 +199,19 @@ public final class APISpeechProvider: SpeechProvider {
         let timeout = requestTimeout
         let compress = compressesUploads
         return Task {
-            switch try await Self.send(SpeechAudio.wav(samples), connection: connection, key: apiKey, language: language,
-                                       timeout: timeout, session: session, compress: compress) {
+            switch try await Self.sendPieces(samples, connection: connection, key: apiKey, language: language,
+                                             timeout: timeout, session: session, compress: compress) {
             case .text(let text): return text
             case .tryAgain(let error, _): throw error
             }
         }
+    }
+
+    /// Encodes one piece of samples to WAV off the main actor, then sends it.
+    nonisolated private static func sendPieces(_ samples: [Float], connection: SpeechConnection, key: String, language: String?,
+                                               timeout: TimeInterval, session: URLSession, compress: Bool) async throws -> ClipAnswer {
+        try await send(SpeechAudio.wav(samples), connection: connection, key: key, language: language, timeout: timeout,
+                       session: session, compress: compress)
     }
 
     private func currentSession() -> URLSession {
@@ -233,14 +268,21 @@ public final class APISpeechProvider: SpeechProvider {
         let task = Task {
             if let livePieces {
                 do {
-                    var texts: [String] = []
-                    for piece in livePieces { texts.append(try await piece.value) }
-                    try Task.checkCancellation()
-                    return texts.filter { !$0.isEmpty }.joined(separator: " ")
+                    return try await withTaskCancellationHandler {
+                        var texts: [String] = []
+                        for piece in livePieces { texts.append(try await piece.value) }
+                        try Task.checkCancellation()
+                        return texts.filter { !$0.isEmpty }.joined(separator: " ")
+                    } onCancel: {
+                        // Cancelling a dictation stops the pieces already in flight instead of waiting out their timeouts.
+                        livePieces.forEach { $0.cancel() }
+                    }
                 } catch is CancellationError {
+                    livePieces.forEach { $0.cancel() }
                     throw CancellationError()
                 } catch {
                     // The saved recording below is the source of truth; a failed live piece only costs time.
+                    livePieces.forEach { $0.cancel() }
                 }
             }
             let ranges = try await SpeechAudio.chunkRanges(audioURL, seconds: connection.api == .sarvam ? 25 : 125)
@@ -309,6 +351,9 @@ public final class APISpeechProvider: SpeechProvider {
         if !tail.isEmpty { state.pieces.append(upload(tail, language: language, connection: connection)) }
         return state.pieces
     }
+
+    /// Stops sending pieces of a recording the app drops without transcribing it, so they can't be handed to a later dictation.
+    public func discardLiveUpload() { endLiveUpload() }
 
     public func cancel() {
         transcriptionTask?.cancel()
