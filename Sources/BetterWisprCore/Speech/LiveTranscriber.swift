@@ -52,7 +52,8 @@ public final class LiveTranscriber {
 
     public nonisolated static let sampleRate = 16_000
     /// The preview stops following after ten minutes to bound memory; the dictation itself keeps recording.
-    static let maximumSamples = 605 * sampleRate
+    /// Public because `AudioRecorder.start` caps its live tap at the same count from nonisolated code.
+    public nonisolated static let maximumSamples = 605 * sampleRate
     nonisolated static let minimumSamples = ASRConstants.minimumRequiredSamples(forSampleRate: sampleRate)
     private static let padding = [Float](repeating: 0, count: sampleRate)
     static let minimumSegmentSamples = 4 * sampleRate
