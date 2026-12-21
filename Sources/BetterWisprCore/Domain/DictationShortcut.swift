@@ -76,6 +76,13 @@ public struct DictationShortcut: Codable, Equatable, Sendable {
         modifiers.union(Self.modifier(for: keyCode) ?? [])
     }
 
+    /// Whether both shortcuts answer to the same physical keys. A chord's key is whichever member was released last, so the same chord can be stored two ways.
+    public func overlaps(_ other: DictationShortcut?) -> Bool {
+        guard let other else { return false }
+        guard isPlainChord, other.isPlainChord else { return self == other }
+        return plainChordModifiers == other.plainChordModifiers
+    }
+
     /// Whether Shift is part of the shortcut, so it can't also mean "paste without pressing Return".
     public var usesShift: Bool { modifiers.union(Self.modifier(for: keyCode) ?? []).contains(.shift) }
 

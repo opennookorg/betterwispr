@@ -20,6 +20,8 @@ final class GlobalShortcut {
     private var chordPressWork: DispatchWorkItem?
     /// Seconds an assembled chord waits for a regular key that would make it another shortcut's prefix before its press is delivered.
     var chordPressDelay: TimeInterval = 0.15
+    /// When the keys behind the current press went down, so a press delivered after `chordPressDelay` still counts the hold from the start.
+    private(set) var pressStartedAt: Date?
     /// Whether Shift with the shortcut was asked for, to dictate without sending to Claude; registering it can fail.
     private(set) var wantsShift = false
     var isRegistered: Bool { !hotKeys.isEmpty || localMonitor != nil }
@@ -102,6 +104,7 @@ final class GlobalShortcut {
         chordCovered = false
         chordPressDelivered = false
         chordSuppressed = false
+        pressStartedAt = nil
     }
 
     func handleModifierEvent(_ event: NSEvent, shortcut: DictationShortcut) {
@@ -125,6 +128,7 @@ final class GlobalShortcut {
             guard flags == ownFlag.union(chord ? .function : []) else { return }
         }
         modifierPressed = pressed
+        pressStartedAt = pressed ? Date() : nil
         (pressed ? onPress : onRelease)?()
     }
 
@@ -136,6 +140,7 @@ final class GlobalShortcut {
             let memberFlags = down.reduce(NSEvent.ModifierFlags()) { $0.union($1.flag) }
             guard event.modifierFlags.intersection([.control, .option, .shift, .command, .function]) == memberFlags else { return }
             chordCovered = true
+            pressStartedAt = Date()
             scheduleChordPress()
         } else {
             chordCovered = false
@@ -170,6 +175,7 @@ final class GlobalShortcut {
         chordSuppressed = false
         if tapped { onPress?() }
         if tapped || delivered { onRelease?() }
+        pressStartedAt = nil
     }
 
     func chordKeyDown() {
@@ -199,7 +205,9 @@ final class GlobalShortcut {
         guard GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
                                 MemoryLayout<EventHotKeyID>.size, nil, &received) == noErr,
               received.signature == identifier.signature, received.id == identifier.id else { return OSStatus(eventNotHandledErr) }
-        (GetEventKind(event) == UInt32(kEventHotKeyPressed) ? onPress : onRelease)?()
+        let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+        pressStartedAt = pressed ? Date() : nil
+        (pressed ? onPress : onRelease)?()
         return noErr
     }
 

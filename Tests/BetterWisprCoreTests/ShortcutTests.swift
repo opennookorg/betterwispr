@@ -61,6 +61,17 @@ import Testing
     #expect(DictationShortcut.optionSpace.isPlainChord == false)
 }
 
+@Test @MainActor func aChordRecordedFromEitherKeyIsOneShortcut() throws {
+    let commandLast = try #require(DictationShortcut(keyCode: UInt32(kVK_Command), modifiers: .shift, key: "Left Command"))
+    let shiftLast = try #require(DictationShortcut(keyCode: UInt32(kVK_RightShift), modifiers: .command, key: "Right Shift"))
+    #expect(commandLast != shiftLast)
+    #expect(commandLast.overlaps(shiftLast))
+    #expect(!commandLast.overlaps(DictationShortcut.optionSpace))
+    #expect(!commandLast.overlaps(nil))
+    let shiftReturn = try #require(SendKeystroke(keyCode: UInt32(kVK_Return), modifiers: .shift, key: "Return"))
+    #expect(SendAfterPaste.refusal(of: shiftReturn, shortcut: commandLast) == nil)
+}
+
 @Test @MainActor func chordPressesOnceAssembledAndReleasesWhenAMemberLifts() throws {
     let listener = GlobalShortcut()
     listener.chordPressDelay = 0
