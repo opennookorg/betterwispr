@@ -9,13 +9,14 @@ final class TelemetryReporter {
 
     private let client: TelemetryClient
     private let configured: Bool
-    private var enabled: Bool
+    /// The switch as the user set it, before configuration is considered.
+    private var switchedOn: Bool
 
     init(store: LocalStore, enabled: Bool) {
         let configuration = TelemetryConfiguration.current()
         configured = configuration.isConfigured
         let active = enabled && configuration.isConfigured
-        self.enabled = active
+        switchedOn = enabled
         let transport: any TelemetryTransport
         if configuration.isConfigured, let batchURL = configuration.batchURL, let apiKey = configuration.apiKey {
             transport = HTTPTelemetryTransport(batchURL: batchURL)
@@ -31,11 +32,13 @@ final class TelemetryReporter {
                                      transport: transport,
                                      environment: .current(),
                                      apiKey: "",
-                                     enabled: false)
+                                     enabled: active)
         }
     }
 
-    var isActive: Bool { enabled && configured }
+    /// The user's own choice, which a test can read without a configured key.
+    var isSwitchedOn: Bool { switchedOn }
+    var isActive: Bool { switchedOn && configured }
 
     func record(_ event: TelemetryEvent) {
         guard isActive else { return }
@@ -43,9 +46,9 @@ final class TelemetryReporter {
     }
 
     func setEnabled(_ value: Bool) {
+        guard value != switchedOn else { return }
+        switchedOn = value
         let next = value && configured
-        guard next != enabled else { return }
-        enabled = next
         Task { await client.setEnabled(next) }
     }
 

@@ -310,31 +310,39 @@ final class AppModel {
         meetings = MeetingModel(store: startsServices ? nil : MeetingStore(directory: store.directory.appendingPathComponent("Meetings")))
         transcriptions = TranscriptionModel(store: startsServices ? nil : MeetingStore(directory: store.directory.appendingPathComponent("Transcriptions")))
         meetingDetector = MeetingDetector(meetings: meetings)
+        // An unreadable workspace must never re-enable telemetry: a saved opt-out
+        // lives in that file, so losing it counts as off, as it does for the MCP
+        // server. Keep this guard on both the reporter and every later save.
         let loadedSettings: AppSettings
+        let storageReadable: Bool
         do {
             let state = try store.load()
             settings = state.settings
             history = state.history
             vocabulary = state.vocabulary
             loadedSettings = state.settings
+            storageReadable = true
         } catch {
-            storageIsReadable = false
             statusMessage = L10n.tr("Could not read your saved workspace. It has been left untouched: %@", String(error.localizedDescription))
-            // The workspace was left untouched, so the defaults stand.
+            // The workspace was left untouched, so the defaults stand. The
+            // switch shows off, because that file holds the user's choice.
+            settings.telemetryEnabled = false
             loadedSettings = AppSettings()
+            storageReadable = false
         }
+        storageIsReadable = storageReadable
         let examplesStore = StyleExampleStore(url: store.directory.appendingPathComponent("style-examples.json"))
         if let examples = try? examplesStore.load() {
             styleExamples = examples
             styleExampleStore = examplesStore
         }
-        let reporter = TelemetryReporter(store: store, enabled: loadedSettings.telemetryEnabled)
+        let reporter = TelemetryReporter(store: store, enabled: storageReadable && loadedSettings.telemetryEnabled)
         telemetry = reporter
         meetings.telemetry = reporter
         meetingDetector.timeout = settings.meetingPromptTimeout.seconds
         if storageIsReadable, !settings.saveHistory { deleteKeptAudio() } else { pruneFailedDictations() }
         guard startsServices else {
-            telemetryBaseline = settings
+            if storageReadable { telemetryBaseline = settings }
             return
         }
         self.mediaPauser.onMuteFailure = { ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t mute other apps"), $0)) }
@@ -391,7 +399,7 @@ final class AppModel {
             MainActor.assumeIsolated { self?.holdBackReturn() }
         }
         _ = DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main, using: warmUpAfterWake)
-        telemetryBaseline = settings
+        if storageReadable { telemetryBaseline = settings }
     }
 
     func shortcutPressed(formatting: Bool = false) {
@@ -1951,16 +1959,26 @@ final class AppModel {
     /// Reports whitelisted setting keys as enum cases only, and applies the
     /// telemetry switch at once, so turning it off stops sends and clears the queue.
     private func reportTelemetrySettings() {
-        telemetry.setEnabled(settings.telemetryEnabled)
+        telemetry.setEnabled(storageIsReadable && settings.telemetryEnabled)
+        guard storageIsReadable else { return }
         guard let baseline = telemetryBaseline else {
             telemetryBaseline = settings
             return
         }
         guard baseline != settings else { return }
+        let changes = pendingTelemetryChanges
         telemetryBaseline = settings
-        for change in TelemetrySettingsDiff.changes(from: baseline, to: settings) {
+        for change in changes {
             telemetry.record(.settingChanged(change))
         }
+    }
+
+    /// The settings the next save would report. Empty while the workspace is
+    /// unreadable or before a readable load set a baseline, so defaults never
+    /// read as edits the person made.
+    var pendingTelemetryChanges: [TelemetrySettingChange] {
+        guard storageIsReadable, let baseline = telemetryBaseline else { return [] }
+        return TelemetrySettingsDiff.changes(from: baseline, to: settings)
     }
 
     func applyDockVisibility() {

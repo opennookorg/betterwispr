@@ -447,7 +447,7 @@ private func makeClient(_ store: TelemetryStore, _ transport: any TelemetryTrans
 
     let model = AppModel(store: store, startsServices: false)
     #expect(model.settings.telemetryEnabled == false)
-    #expect(!model.telemetry.isActive)
+    #expect(!model.telemetry.isSwitchedOn)
 }
 
 @Test @MainActor func theAppModelStartsTelemetryOnForANewWorkspace() throws {
@@ -456,6 +456,45 @@ private func makeClient(_ store: TelemetryStore, _ transport: any TelemetryTrans
     let model = AppModel(store: LocalStore(directory: folder), startsServices: false)
 
     #expect(model.settings.telemetryEnabled)
+    #expect(model.telemetry.isSwitchedOn)
     // The test bundle configures no PostHog key, so nothing may be sent.
     #expect(!model.telemetry.isActive)
+}
+
+@Test @MainActor func anUnreadableWorkspaceNeverReenablesTelemetry() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let store = LocalStore(directory: folder)
+    defer {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        try? FileManager.default.removeItem(at: folder)
+    }
+    var state = SavedState()
+    state.settings.telemetryEnabled = true
+    try store.save(state)
+    let broken = Data("{\"version\":1,\"settings\":".utf8)
+    try broken.write(to: store.stateURL)
+
+    // The opt-out could not be read, so losing the file must count as off.
+    let model = AppModel(store: store, startsServices: false)
+    #expect(!model.telemetry.isSwitchedOn)
+    #expect(!model.settings.telemetryEnabled)
+
+    // A later settings save must not turn it back on, and must not overwrite it.
+    model.saveSettings()
+    #expect(!model.telemetry.isSwitchedOn)
+    let untouched = try Data(contentsOf: store.stateURL)
+    #expect(untouched == broken)
+
+    // Losing the file also means no baseline, so defaults are never reported as
+    // edits. The next readable launch starts its diff from the saved settings.
+    #expect(model.pendingTelemetryChanges.isEmpty)
+    var saved = SavedState()
+    saved.settings.theme = .light
+    saved.settings.cleanup = .medium
+    try store.save(saved)
+
+    let next = AppModel(store: store, startsServices: false)
+    #expect(next.pendingTelemetryChanges.isEmpty)
+    next.settings.cleanup = .none
+    #expect(next.pendingTelemetryChanges.map(\.key) == [.cleanup])
 }
