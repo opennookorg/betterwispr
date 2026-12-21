@@ -2459,10 +2459,14 @@ are willing to send to that app's provider.
   sentence. Try “Traduis en anglais. Le build est prêt.” with the switch on and
   off. With it on, the command should be recognized if the speech engine
   punctuates the opening clause.
-- [ ] For a remote translation provider, decline the confirmation. Copy the
-  original from the capsule. Retry and confirm, then verify the translated
-  result can be pasted manually. During a new translation, press Escape and
-  verify a late reply never appears in History, the clipboard or the editor.
+- [ ] With Ollama chosen as the translation provider, translate a dictation
+  and verify no confirmation appears: Ollama runs on this Mac.
+- [ ] For a remote translation provider, decline the confirmation. The original
+  dictation should still be pasted, and History should list it without a
+  translation. Translate again and let it fail (for example with the provider
+  unreachable) to check that the card offers Copy original and Retry
+  translation. During a new translation, press Escape and verify a late reply
+  never appears in History, the clipboard or the editor.
 - [ ] Change the focused field while translating. Verify the result is copied
   for manual paste. With Send after paste on, verify a translation in the
   original field is pasted for review without sending it.
