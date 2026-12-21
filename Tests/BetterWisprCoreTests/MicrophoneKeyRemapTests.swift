@@ -6,7 +6,7 @@ import Testing
 @testable import BetterWisprCore
 
 /// The app makes one shortcut per id, so the fixed function-key listener never shares an object with a trigger.
-private func triggerFactory(_ key: TestDictationHotKey) -> (UInt32) -> any DictationHotKey {
+@MainActor private func triggerFactory(_ key: TestDictationHotKey) -> (UInt32) -> any DictationHotKey {
     let functionKey = TestDictationHotKey()
     return { id in id == 20 ? functionKey : key }
 }
