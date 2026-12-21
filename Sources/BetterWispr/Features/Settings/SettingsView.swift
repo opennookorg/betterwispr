@@ -255,14 +255,10 @@ struct SettingsView: View {
                             .disabled(model.settings.musicModeWhileDictating)
                     }
                     RowDivider()
-                    SettingToggle(L10n.tr("Floating recording capsule"), caption: L10n.tr("A small voice control at the bottom of your screen."), isOn: setting(\.showCapsule))
+                    SettingToggle(L10n.tr("Floating recording capsule"), caption: L10n.tr("A small voice control at the edge of your screen."), isOn: setting(\.showCapsule))
                     RowDivider()
-                    SettingRow(L10n.tr("Capsule position"), caption: L10n.tr("Where the capsule sits along the bottom of the screen. You can also right-click the capsule to move or hide it.")) {
-                        Picker(L10n.tr("Capsule position"), selection: setting(\.capsulePosition)) {
-                            ForEach(CapsulePosition.allCases, id: \.self) { Text($0.title).tag($0) }
-                        }
-                        .labelsHidden()
-                        .fixedSize()
+                    SettingRow(L10n.tr("Capsule position"), caption: L10n.tr("Where the capsule rests: along the bottom or on the side of your screen. You can also right-click the capsule to move or hide it.")) {
+                        CapsulePlacementControl(placement: setting(\.capsulePlacement))
                     }
                     RowDivider()
                     SettingToggle(L10n.tr("Hide capsule while dictating"), caption: L10n.tr("Keeps the capsule out of sight while you speak and while text is transcribed. Errors, Undo and the warning before a long dictation stops still appear. The menu bar icon turns into a microphone while you speak."), isOn: setting(\.hideCapsuleWhileDictating))

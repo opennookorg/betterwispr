@@ -44,9 +44,22 @@ public enum MeetingPromptPosition: String, Codable, CaseIterable, Sendable {
     case top, bottom
 }
 
-/// Where the floating capsule rests along the bottom of the screen.
-public enum CapsulePosition: String, Codable, CaseIterable, Sendable {
-    case bottomCenter, bottomLeft, bottomRight
+/// Where the floating capsule rests: along the bottom of the screen or centred on a side edge.
+public enum CapsulePlacement: String, Codable, CaseIterable, Sendable {
+    case bottomCenter, bottomLeft, bottomRight, leftEdge, rightEdge
+
+    /// Whether the capsule rests along the bottom of the screen rather than on a side edge.
+    public var restsAtBottom: Bool {
+        switch self {
+        case .bottomCenter, .bottomLeft, .bottomRight: true
+        case .leftEdge, .rightEdge: false
+        }
+    }
+}
+
+/// Where `capsulePlacement` was saved before it was named for placement.
+private enum LegacyCapsuleKey: String, CodingKey {
+    case capsulePosition
 }
 
 /// Seconds the meeting-detected prompt waits for an answer before it closes for that call.
@@ -132,7 +145,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var writesNumbersAsDigits: Bool = true
     public var removeFinalPeriod: Bool = false
     public var showCapsule: Bool = true
-    public var capsulePosition: CapsulePosition = .bottomCenter
+    public var capsulePlacement: CapsulePlacement = .bottomCenter
     /// Shows Parakeet's provisional words in the capsule while recording.
     public var showLiveText: Bool = true
     public var hideCapsuleWhileDictating: Bool = false
@@ -386,7 +399,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
         writesNumbersAsDigits = try container.decodeIfPresent(Bool.self, forKey: .writesNumbersAsDigits) ?? true
         removeFinalPeriod = try container.decodeIfPresent(Bool.self, forKey: .removeFinalPeriod) ?? false
         showCapsule = try container.decode(Bool.self, forKey: .showCapsule)
-        capsulePosition = (try? container.decodeIfPresent(CapsulePosition.self, forKey: .capsulePosition)) ?? .bottomCenter
+        let legacy = try decoder.container(keyedBy: LegacyCapsuleKey.self)
+        capsulePlacement = (try? container.decodeIfPresent(CapsulePlacement.self, forKey: .capsulePlacement))
+            ?? (try? legacy.decodeIfPresent(CapsulePlacement.self, forKey: .capsulePosition))
+            ?? .bottomCenter
         showLiveText = try container.decodeIfPresent(Bool.self, forKey: .showLiveText) ?? true
         hideCapsuleWhileDictating = try container.decodeIfPresent(Bool.self, forKey: .hideCapsuleWhileDictating) ?? false
         showNoSpeechNotice = try container.decodeIfPresent(Bool.self, forKey: .showNoSpeechNotice) ?? true
