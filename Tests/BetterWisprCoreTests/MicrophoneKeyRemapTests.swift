@@ -171,7 +171,7 @@ private enum RecoveryTiming: CaseIterable {
     #expect(model.microphoneKeyOptionEnabled)
 }
 
-@Test @MainActor func aWorkspaceWhoseMicrophoneKeyLostItsF5TriggerDropsThePreferenceAtLaunch() throws {
+@Test @MainActor func theMicrophoneKeyWorksWithAnF5HandsFreeTrigger() throws {
     let fixture = RemapFixture()
     defer { try? FileManager.default.removeItem(at: fixture.directory) }
     let store = LocalStore(directory: fixture.directory)
@@ -184,8 +184,52 @@ private enum RecoveryTiming: CaseIterable {
     hotKey.occupied = false
     let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
                          makeTriggerShortcut: { _ in hotKey })
-    // A toggle shortcut saved before triggers existed moves to hands-free, where the key option does not apply.
+    // A toggle shortcut saved before triggers existed migrates to hands-free, and keeps its microphone key.
     #expect(model.settings.handsFreeTriggers == [.keyboard(.f5)])
+    #expect(model.settings.hasMicrophoneKeyTrigger)
+    model.startDictationShortcut()
+    #expect(model.microphoneKeyRemapped)
+    #expect(model.microphoneKeyOptionEnabled)
+    #expect(fixture.mapping.contains("51539607759"))
+    #expect(try store.load().settings.usesInternalMicrophoneKey)
+}
+
+@Test @MainActor func removingTheHandsFreeF5TriggerRestoresTheMicrophoneKey() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let remap = fixture.makeRemap()
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let store = LocalStore(directory: fixture.directory)
+    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: remap,
+                         makeTriggerShortcut: { _ in hotKey })
+    model.applyDictationTriggers(pushToTalk: [], handsFree: [.keyboard(.f5)])
+    #expect(model.settings.hasMicrophoneKeyTrigger)
+    model.setMicrophoneKeyRemapped(true)
+    #expect(model.microphoneKeyRemapped)
+    #expect(fixture.mapping.contains("51539607759"))
+
+    // Moving the F5 rule off the hands-free list gives the key back and turns the option off.
+    model.applyDictationTriggers(pushToTalk: [.keyboard(.optionSpace)], handsFree: [])
+    #expect(!model.microphoneKeyRemapped)
+    #expect(!model.microphoneKeyOptionEnabled)
+    #expect(fixture.mapping == "()")
+    #expect(!remap.needsRecovery)
+    #expect(try store.load().settings.usesInternalMicrophoneKey == false)
+}
+
+@Test @MainActor func aWorkspaceWhoseMicrophoneKeyLostItsF5TriggerDropsThePreferenceAtLaunch() throws {
+    let fixture = RemapFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.directory) }
+    let store = LocalStore(directory: fixture.directory)
+    var state = SavedState()
+    state.settings.shortcut = .optionSpace
+    state.settings.usesInternalMicrophoneKey = true
+    try store.save(state)
+    let hotKey = TestDictationHotKey()
+    hotKey.occupied = false
+    let model = AppModel(store: store, startsServices: false, microphoneKeyRemap: fixture.makeRemap(),
+                         makeTriggerShortcut: { _ in hotKey })
     #expect(!model.settings.hasMicrophoneKeyTrigger)
     model.startDictationShortcut()
     #expect(!model.microphoneKeyRemapped)

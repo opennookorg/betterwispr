@@ -750,7 +750,7 @@ final class AppModel {
         registerShortcut()
     }
 
-    /// Remaps the firmware microphone key to the F5 rule while a push-to-talk trigger uses F5.
+    /// Remaps the firmware microphone key to the F5 rule while F5 is a dictation trigger, in either list.
     func setMicrophoneKeyRemapped(_ enabled: Bool) {
         guard !isBusy, capturingRecorder == nil else { return }
         guard enabled else {
@@ -799,15 +799,15 @@ final class AppModel {
         var errorDescription: String? { message }
     }
 
-    /// The F5 listener the keyboard rule needs is registered.
+    /// The F5 listener the keyboard rule needs is registered, in whichever list holds it.
     private var hasRegisteredMicrophoneKeyShortcut: Bool {
-        pushToTalkShortcuts.contains { $0.trigger == .keyboard(.f5) && $0.shortcut.isRegistered }
+        (pushToTalkShortcuts + handsFreeShortcuts).contains { $0.trigger == .keyboard(.f5) && $0.shortcut.isRegistered }
     }
 
     @discardableResult
     func startDictationShortcut(retryDelay: Duration = .seconds(1)) -> Task<Void, Never>? {
         let restored = restoreMicrophoneKey(recovering: true)
-        // A preference that lost its F5 push-to-talk trigger can't be honoured, so it is not left claiming to be on.
+        // A preference that lost its F5 trigger can't be honoured, so it is not left claiming to be on.
         if settings.usesInternalMicrophoneKey, !settings.hasMicrophoneKeyTrigger, !microphoneKeyRecoveryNeeded {
             try? saveMicrophoneKeyPreference(false)
         }
@@ -917,10 +917,10 @@ final class AppModel {
             ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t use the shortcut"), error))
             return
         }
-        // The microphone key is remapped only while a push-to-talk trigger is the F5 rule. Losing that trigger gives
-        // the key back before anything else touches the keyboard, and the change is refused if it can't be given back,
-        // so a rejected or dangerous change never reaches the disk.
-        if !pushToTalk.contains(.keyboard(.f5)) {
+        // The microphone key stands in for the F5 rule, whichever list holds it. Losing that rule gives the key back
+        // before anything else touches the keyboard, and the change is refused if it can't be given back, so a
+        // rejected or dangerous change never reaches the disk.
+        if !pushToTalk.contains(.keyboard(.f5)), !handsFree.contains(.keyboard(.f5)) {
             if (microphoneKeyRemapped || microphoneKeyRecoveryNeeded), !restoreMicrophoneKey(disabling: true) {
                 (settings.pushToTalkTriggers, settings.handsFreeTriggers, settings.tapToHandsFreeShortcut) = previous
                 settings.syncLegacyShortcut()

@@ -117,10 +117,11 @@ struct ShortcutsDialog: View {
                 }
             }
             // The firmware microphone key can stand in for an F5 trigger, so its toggle lives with that trigger.
-            if list == .pushToTalk, model.settings.hasMicrophoneKeyTrigger || model.microphoneKeyRecoveryNeeded {
+            // A recovery stays reachable from Push to talk even when the F5 rule has moved to Hands-free.
+            if triggers.contains(.keyboard(.f5)) || (list == .pushToTalk && model.microphoneKeyRecoveryNeeded) {
                 microphoneKeyOption
             }
-            if list == .pushToTalk, triggers.contains(.keyboard(.f5)) {
+            if triggers.contains(.keyboard(.f5)) {
                 footnote(L10n.tr("If F5 starts Apple Dictation, press Fn–F5 or use standard function keys in macOS Keyboard settings."))
             }
             if list == .pushToTalk, !model.accessibilityGranted, triggers.contains(where: \.needsAccessibility) {

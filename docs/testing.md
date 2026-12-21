@@ -2559,11 +2559,12 @@ Checked against the built bundle on a 1512 x 982 display:
 ## Dictation translation
 
 - [ ] In the Shortcuts dialog, add F5 under Push to talk and turn on Use the
-  internal keyboard's microphone key, which appears only while F5 is in that
+  internal keyboard's microphone key, which appears with an F5 rule in either
   list. With standard function keys off, press the microphone key without Fn
   from TextEdit: holding it dictates and releasing it finishes. Verify automatic
-  paste. Moving F5 out of Push to talk, or resetting the dialog, turns the option
-  off and restores the key. Turn the
+  paste. Move F5 to Hands-free and repeat: the option stays on and the same
+  press now toggles. Moving F5 out of both lists, or resetting the dialog, turns
+  the option off and restores the key. Turn the
   option off and verify that the same key opens Apple Dictation when configured
   to do so. Repeat with an unrelated keyboard remapping, then with a conflicting
   mapping. Check that the unrelated rule survives and the conflict is refused.

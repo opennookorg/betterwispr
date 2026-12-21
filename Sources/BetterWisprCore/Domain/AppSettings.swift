@@ -297,8 +297,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
         return held.contains { $0.overlaps(first) }
     }
 
-    /// Whether a push-to-talk trigger is the microphone key's F5 rule, which the keyboard remap stands in for.
-    public var hasMicrophoneKeyTrigger: Bool { pushToTalkTriggers.contains { $0 == .keyboard(.f5) } }
+    /// Whether an F5 rule is a dictation trigger, which the microphone key stands in for. A toggle workspace that
+    /// upgrades to F5 hands-free keeps the capability it had, so both lists count.
+    public var hasMicrophoneKeyTrigger: Bool { dictationTriggers.contains { $0 == .keyboard(.f5) } }
+
+    /// Every trigger that can start a dictation, in the order the dialog lists them.
+    public var dictationTriggers: [DictationTrigger] { pushToTalkTriggers + handsFreeTriggers }
 
     /// Whether letting go of this trigger quickly keeps listening hands-free, which the Hold or tap upgrade preserves.
     public func tapsToHandsFree(_ trigger: DictationTrigger) -> Bool {
