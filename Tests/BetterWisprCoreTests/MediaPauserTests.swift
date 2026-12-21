@@ -486,6 +486,11 @@ private final class FakeTap: MutingTap {
     #expect(MediaPauser.duckedVolume(from: 100, factor: 1.0) == 75)
 }
 
+@Test func eachPlayerReadsItsOwnVolumeProperty() {
+    #expect(MediaApp.music.volumeProperty == "pVol")
+    #expect(MediaApp.spotify.volumeProperty == "pSVo")
+}
+
 @Test @MainActor func musicModeNeverLowersAPlayerVolumeDuringACall() async {
     let players = FakeMediaPlayers([.music: .playing], volumes: [.music: 80])
     let pauser = MediaPauser(players: players, otherApps: nil, ducking: nil, callInProgress: { true })

@@ -268,7 +268,8 @@ fade-up time constants, so a fade can reverse mid-way. The IOProc uses a trylock
 on a lock held elsewhere and allocates nothing. The device's volume and mute are
 still never read or changed, and `SystemAudioDuck` rebuilds its tap when the
 default output device changes; a change that arrives while the tap is still
-starting is recorded and rebuilt once the start returns.
+starting is recorded and rebuilt once a successful start returns, and a rebuild
+bails on a tap that was already torn down.
 Lowering starts when the phase enters recording and ends when it leaves for any
 reason; a 650 ms delay after the ramp back to unity lets the fade finish before the
 tap is destroyed, and a dictation shorter than a start tears the tap down without

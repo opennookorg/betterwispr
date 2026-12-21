@@ -63,12 +63,14 @@ final class SystemAudioDuckTap: DuckingTap {
 
     func begin(targetGain: Float) async throws {
         starting = true
+        rebuildOnStart = false
         var started = false
         defer {
             starting = false
-            guard started, rebuildOnStart else { return }
-            rebuildOnStart = false
-            Task { @MainActor in await self.rebuildForOutputDeviceChange() }
+            if started, rebuildOnStart {
+                rebuildOnStart = false
+                Task { @MainActor in await self.rebuildForOutputDeviceChange() }
+            }
         }
         let outputID = try Self.defaultOutputDevice()
         let outputUID = try Self.deviceUID(outputID)
@@ -126,6 +128,7 @@ final class SystemAudioDuckTap: DuckingTap {
     }
 
     func stop() {
+        rebuildOnStart = false
         removeOutputListener()
         if aggregateID != kAudioObjectUnknown {
             if let procID {
@@ -150,10 +153,6 @@ final class SystemAudioDuckTap: DuckingTap {
         let block = Self.makeOutputListener { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                guard !self.starting else {
-                    self.rebuildOnStart = true
-                    return
-                }
                 await self.rebuildForOutputDeviceChange()
             }
         }
@@ -162,10 +161,15 @@ final class SystemAudioDuckTap: DuckingTap {
         }
     }
 
-    /// Moves the tap to the current default output device unless it is already there.
+    /// Records a change seen while starting, or moves the installed tap to the current default output device.
     private func rebuildForOutputDeviceChange() async {
+        guard !starting else {
+            rebuildOnStart = true
+            return
+        }
+        guard aggregateID != kAudioObjectUnknown else { return }
         let latest = (try? Self.defaultOutputDevice()) ?? AudioObjectID(kAudioObjectUnknown)
-        guard latest != outputDeviceID else { return }
+        guard latest != kAudioObjectUnknown, latest != outputDeviceID else { return }
         let target = gainState.withLock { $0.target }
         stop()
         try? await begin(targetGain: target)

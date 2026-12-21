@@ -7,7 +7,7 @@ All notable changes to BetterWispr are listed here. The format follows
 ## [Unreleased]
 
 ### Added
-- Music mode, in Settings > App and on by default. Lowers other apps’ audio (such as YouTube Music, Spotify and Music) smoothly while you dictate using a perceptual S-curve fade, then swells it back up afterward, without touching your Mac’s volume or mute settings. Includes a Volume while dictating slider (5%–75%, default 30%). Replaces Pause music while dictating and Mute other apps while dictating while on, leaving their saved settings intact when turned off. On macOS 14.2 and later it uses a private Core Audio process tap (skipping calls and meeting recordings, and asking for System Audio Recording permission); on older macOS versions it lowers Music and Spotify volume via Apple Events.
+- Music mode, in Settings > App and on by default. Lowers other apps’ audio (such as YouTube Music, Spotify and Music) smoothly while you dictate with a two-stage fade in log-gain space, then swells it back up afterward, without touching your Mac’s volume or mute settings. Includes a Volume while dictating slider (5%–75%, default 30%). Replaces Pause music while dictating and Mute other apps while dictating while on, leaving their saved settings intact when turned off. On macOS 14.2 and later it uses a private Core Audio process tap (skipping calls and meeting recordings, and asking for System Audio Recording permission); on older macOS versions it lowers Music and Spotify volume via Apple Events.
 
 ## [0.1.6] - 2026-11-13
 
