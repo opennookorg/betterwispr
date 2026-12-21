@@ -1513,11 +1513,23 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   after the bars move; no hands-free pill appears, it shows "Keep holding
   ⌥ Space." and pastes nothing. Repeat with an Fn shortcut and a modifier-only
   shortcut such as Right ⌥.
-- [ ] Capsule position: in Settings > App choose Bottom left, then Bottom right.
-  The idle capsule, its hover controls, live preview and every card sit at that
-  corner on the screen with the pointer, fully on screen. With the meeting
-  prompt set to Top center, a detected meeting still appears at the top center.
-  Right-click the hover controls to change the position from the capsule.
+- [ ] Capsule position: in Settings > App pick each of the five previews in turn.
+  The capsule moves while it stays on screen: Bottom center, Bottom left and
+  Bottom right sit just above the Dock as a horizontal pill, and Left edge and
+  Right edge sit halfway down the screen, 16 points from the visible edge and
+  clear of a left or right Dock or the notch. The side capsules turn a quarter
+  turn so their long axis follows the edge, their labels read bottom to top,
+  and their cards grow inward. The capsule glides to the new spot instead of
+  jumping, and the hover controls, live preview and every card arrive with it.
+  With the meeting prompt set to Top center, a detected meeting still appears at
+  the top center, horizontal. Right-click the hover controls to change the
+  position from the capsule.
+- [ ] With the capsule on a side edge, dictate in hold and toggle modes and
+  press Escape mid-recording; text still pastes into the focused field and Esc
+  still cancels. Hover the pill, use its controls and right-click it; every card
+  opens inward from the edge and reads bottom to top. Repeat on a second display:
+  the capsule follows the window with focus, and a display change, a Space change
+  or a full-screen app leaves it fully visible.
 - [ ] The idle capsule has no hide button. Right-click it and choose Hide capsule:
   it hides and a toast points to Floating recording capsule in Settings; Undo
   brings it back. Turning that setting off hides it too.
@@ -2450,6 +2462,54 @@ active and nothing leaves the Mac.
 - [ ] Separate language/accent/device groups and latency measurements. Record
   settings and model hashes; do not report another project's paper numbers as
   BetterWispr results.
+
+## Capsule placement, 2026-12-21, version 0.1.6
+
+Apple M4 Pro, macOS 27.3, debug build. `swift build`, `./scripts/build-app.sh`,
+`python3 scripts/localization.py check` and `swift test --filter Capsule` ran.
+The 33 capsule tests passed, including the placement geometry, panel-size,
+inset, pill-offset, held-pill and workspace-key migration checks. A full
+`swift test` run also fails 4 to 5 timing tests in `CapsuleTests`,
+`LiveTranscriptionTests`, `SpeechTests`, `YTDLPTests` and `AskThreadTests`,
+which is the same pattern already recorded above; those tests pass alone.
+
+Checked against the built bundle on a 1512 x 982 display:
+
+- The saved workspace keeps a placement written under the old `capsulePosition`
+  key: a workspace file holding only `capsulePosition: bottomCenter` opened at
+  bottom centre with the panel 440 x 240 at (536, 730). Settings writes the new
+  `capsulePlacement` key.
+- Each of the five previews in Settings moves the live capsule: bottom centre at
+  (536, 730), bottom left at (16, 730), bottom right at (1056, 730), left edge at
+  (0, 278) and right edge at (1192, 278), the side panels 320 x 460 and flush
+  with the visible frame.
+- A placement change glides. Sampling the panel origin every 12 ms from the
+  built bundle: bottom centre to left edge ran 536,730 -> 593,643 -> 537,608 ->
+  429,542 -> 336,485 -> 260,438 -> 0,278 over 1.12 s; right edge to bottom
+  centre ran 1192,278 -> 1196,347 -> 1084,412 -> 974,476 -> 801,576 -> 536,730
+  over 1.03 s. Both are monotone, with no off-screen frame and no streak across
+  the display. The panel steps once while the pill keeps its place as the window
+  resizes, then glides.
+- A move between opposite edges (farther than 0.6 x the screen width) cross-fades
+  instead of sliding: left edge to right edge held alpha 1.00, hid the panel,
+  swapped the origin to 1192,278 and faded back in over ~120 ms. Before this
+  change the same click slid the panel to x = -282 and streaked about 1,474
+  points across the display.
+- With the capsule docked on the left edge, an idle -> recording -> cancel cycle
+  kept the panel at (0, 278) 320 x 460 throughout: one sample, no re-animated
+  placement and no growth from the panel centre.
+- The side card is a vertical layout, not a rotation: 196 points wide inside the
+  320 x 460 panel, upright "Finish dictation", a vertical level meter, and the
+  idle stack of mic, notetaker and menu reading top to bottom. Screenshots of
+  both edges, idle and dictating, are on the pull request.
+- With the capsule on the left edge, a dictation started from the mic control
+  pasted "Docked on the left edge the capsule still" into a focused TextEdit
+  document, and the cancel control showed "Transcript cancelled" with Undo.
+- The right-click menu on a side placement opens with "Capsule position" and
+  lists all five placements, checked on left edge.
+- Not exercised: a second display, a Dock on the left or right edge, the notch
+  on a built-in display, a full-screen app, VoiceOver reading the side capsules,
+  and the placement animation with Reduce Motion enabled.
 
 ## Dictation translation
 

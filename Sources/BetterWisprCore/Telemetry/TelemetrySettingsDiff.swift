@@ -67,7 +67,7 @@ public enum TelemetrySettingsDiff {
         case .cleanup: settings.cleanup.rawValue
         case .language: settings.language
         case .historyRetention: settings.historyRetention.rawValue
-        case .capsulePosition: settings.capsulePosition.rawValue
+        case .capsulePosition: settings.capsulePlacement.rawValue
         case .autoPaste: flag(settings.autoPaste)
         case .copyToClipboard: flag(settings.copyToClipboard)
         case .saveHistory: flag(settings.saveHistory)
