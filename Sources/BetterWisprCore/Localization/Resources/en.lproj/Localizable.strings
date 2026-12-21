@@ -446,6 +446,7 @@
 "Hold or tap" = "Hold or tap";
 "Hold to speak and release to finish. Or tap once to dictate hands-free, then press again or click ✓ to finish." = "Hold to speak and release to finish. Or tap once to dictate hands-free, then press again or click ✓ to finish.";
 "Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is." = "Hold ⌃, ⌥ or ⌘ and press a key, or press an F-key. Esc leaves it as is.";
+"Hold ⌃, ⌥ or ⌘ and press a key, press and release two modifiers together, or press an F-key. Esc leaves it as it is." = "Hold ⌃, ⌥ or ⌘ and press a key, press and release two modifiers together, or press an F-key. Esc leaves it as it is.";
 "Home" = "Home";
 "Hour" = "Hour";
 "Hugging Face didn’t send the model files. Check your internet connection and try again." = "Hugging Face didn’t send the model files. Check your internet connection and try again.";
@@ -561,6 +562,7 @@
 "Needs Accessibility. Otherwise, text is copied." = "Needs Accessibility. Otherwise, text is copied.";
 "Needs Accessibility. Set “Press 🌐 key to” to “Do Nothing” in Keyboard settings." = "Needs Accessibility. Set “Press 🌐 key to” to “Do Nothing” in Keyboard settings.";
 "Needs Accessibility. Uses the left or right key you recorded." = "Needs Accessibility. Uses the left or right key you recorded.";
+"Needs Accessibility. Either side of each key works." = "Needs Accessibility. Either side of each key works.";
 "Needs Screen Recording. Allow BetterWispr under Privacy & Security, Screen & System Audio Recording in System Settings, then reopen BetterWispr." = "Needs Screen Recording. Allow BetterWispr under Privacy & Security, Screen & System Audio Recording in System Settings, then reopen BetterWispr.";
 "Needs attention" = "Needs attention";
 "Never" = "Never";
@@ -674,7 +676,7 @@
 "Press %@, say something, then press it again." = "Press %@, say something, then press it again.";
 "Press Return after pasting into Claude Desktop, or into Claude Code in the VS Code panel, Terminal or iTerm2. Elsewhere, text is only pasted. Hold Shift to paste only. Return also answers a Claude Code question, such as a permission prompt." = "Press Return after pasting into Claude Desktop, or into Claude Code in the VS Code panel, Terminal or iTerm2. Elsewhere, text is only pasted. Hold Shift to paste only. Return also answers a Claude Code question, such as a permission prompt.";
 "Press and release one modifier alone, or hold the modifiers and press another key." = "Press and release one modifier alone, or hold the modifiers and press another key.";
-"Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, use a key combination, or press an F-key. Esc cancels." = "Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, use a key combination, or press an F-key. Esc cancels.";
+"Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, press and release two modifiers together, use a key combination, or press an F-key. Esc cancels." = "Press and release ⌃, ⌥, ⇧, ⌘ or Fn alone, press and release two modifiers together, use a key combination, or press an F-key. Esc cancels.";
 "Press once to speak. Press again or click ✓ to finish." = "Press once to speak. Press again or click ✓ to finish.";
 "Press to toggle" = "Press to toggle";
 "Previews Parakeet’s recognition in the capsule while you record. The pasted text is still the full recognition." = "Previews Parakeet’s recognition in the capsule while you record. The pasted text is still the full recognition.";

@@ -1496,7 +1496,9 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   "Transcript cancelled" with Undo and pastes nothing. Once the capsule is idle,
   Escape reaches TextEdit again. Escape never stops a running notetaker. With a
   ⌘ ⌥ dictation shortcut, ⌘ ⌥ Escape still opens Force Quit while dictating.
-  With an Fn shortcut, pressing Esc while holding Fn cancels.
+  With an Fn shortcut, pressing Esc while holding Fn cancels. With a ⌘ ⇧ dictation
+  shortcut, holding the chord and pressing Esc cancels, bare Esc still cancels
+  hands-free, and Escape reaches the app once the capsule is idle.
 - [ ] On macOS 26 or later with Reduce Transparency off, dictate over a plain white
   window. The capsule stays dark and its white text and icons stay readable. Repeat
   with Reduce Transparency on, where the capsule is an opaque dark fill.
