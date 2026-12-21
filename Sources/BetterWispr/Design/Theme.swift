@@ -22,10 +22,11 @@ extension EnvironmentValues {
 }
 
 extension NSAppearance {
-    /// Whether this appearance is one of the Increase Contrast variants.
+    /// Whether Increase Contrast is on. A theme that assigns an appearance itself keeps that appearance's plain name, so the workspace setting has to answer too.
     var prefersHighContrast: Bool {
-        [.accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
-         .accessibilityHighContrastVibrantLight, .accessibilityHighContrastVibrantDark].contains(name)
+        NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+            || [.accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
+                .accessibilityHighContrastVibrantLight, .accessibilityHighContrastVibrantDark].contains(name)
     }
 
     var isDark: Bool { bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
