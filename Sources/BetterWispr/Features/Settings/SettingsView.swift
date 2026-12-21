@@ -77,7 +77,7 @@ struct SettingsView: View {
                     RowDivider()
                     SettingRow(L10n.tr("Spoken language"), caption: L10n.tr("A fixed language gives more consistent results.")) {
                         Picker(L10n.tr("Spoken language"), selection: setting(\.language)) {
-                            Text([.apple, .cohere].contains(model.selectedModel.engine) ? L10n.tr("System language") : L10n.tr("Detect automatically")).tag("auto")
+                            Text(model.selectedModel.usesSystemLanguageWhenAutomatic ? L10n.tr("System language") : L10n.tr("Detect automatically")).tag("auto")
                             ForEach(languageChoices, id: \.code) { Text($0.name).tag($0.code) }
                         }
                         .labelsHidden()
@@ -233,10 +233,34 @@ struct SettingsView: View {
                         }
                     }
                     RowDivider()
-                    SettingToggle(L10n.tr("Pause music while dictating"), caption: L10n.tr("Pauses Music and Spotify while you speak, then resumes them. On by default. macOS asks for permission for each of these apps that is open when BetterWispr starts or when you turn this on."), isOn: pauseMediaWhileDictating)
+                    SettingToggle(L10n.tr("Music mode"), caption: L10n.tr("Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on; during a call it pauses or mutes them the way those settings did. Nothing is lowered during a meeting recording. On in a new workspace, and off in one saved before Music mode existed, so an upgrade keeps the music setting you had. On macOS 14.2 and later it lowers every app, and macOS asks to use system audio the first time it runs; before that, only Music and Spotify are lowered."), isOn: musicModeWhileDictating)
+                    if model.settings.musicModeWhileDictating {
+                        RowDivider()
+                        SettingRow(L10n.tr("Volume while dictating"), caption: L10n.tr("How loud other apps’ audio stays while you speak.")) {
+                            HStack(spacing: 10) {
+                                Slider(value: setting(\.musicModeVolumeLevel), in: AppSettings.musicModeVolumeRange, step: 0.05) {
+                                    Text(L10n.tr("Volume while dictating"))
+                                }
+                                .labelsHidden()
+                                .frame(width: 140)
+                                Text(model.settings.musicModeVolumeLevel, format: .percent.precision(.fractionLength(0)))
+                                    .font(.callout.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .frame(minWidth: 38, alignment: .trailing)
+                            }
+                        }
+                    }
+                    RowDivider()
+                    SettingToggle(L10n.tr("Pause music while dictating"), caption: model.settings.musicModeWhileDictating
+                                      ? L10n.tr("Music mode replaces this. Turn it off to use it instead.")
+                                      : L10n.tr("Pauses Music and Spotify while you speak, then resumes them. On by default. macOS asks for permission for each of these apps that is open when BetterWispr starts or when you turn this on."), isOn: pauseMediaWhileDictating)
+                        .disabled(model.settings.musicModeWhileDictating)
                     if #available(macOS 14.2, *) {
                         RowDivider()
-                        SettingToggle(L10n.tr("Mute other apps while dictating"), caption: L10n.tr("Silences other apps, such as a video in your browser, while you speak. Videos keep playing silently, and your volume and mute settings don’t change. Nothing is muted if meeting notes are recording, or if a browser or a known call app such as Zoom, Teams or FaceTime is using the microphone when you start. Any other call goes silent while you speak. On by default. macOS asks to use system audio the first time it mutes. Whether other apps come back on their own if BetterWispr crashes during a dictation hasn’t been tested."), isOn: muteOtherAppsWhileDictating)
+                        SettingToggle(L10n.tr("Mute other apps while dictating"), caption: model.settings.musicModeWhileDictating
+                                          ? L10n.tr("Music mode replaces this. Turn it off to use it instead.")
+                                          : L10n.tr("Silences other apps, such as a video in your browser, while you speak. Videos keep playing silently, and your volume and mute settings don’t change. Nothing is muted if meeting notes are recording, or if a browser or a known call app such as Zoom, Teams or FaceTime is using the microphone when you start. Any other call goes silent while you speak. On by default. macOS asks to use system audio the first time it mutes. Whether other apps come back on their own if BetterWispr crashes during a dictation hasn’t been tested."), isOn: muteOtherAppsWhileDictating)
+                            .disabled(model.settings.musicModeWhileDictating)
                     }
                     RowDivider()
                     SettingToggle(L10n.tr("Floating recording capsule"), caption: L10n.tr("A small voice control at the bottom of your screen."), isOn: setting(\.showCapsule))
@@ -480,6 +504,19 @@ struct SettingsView: View {
             found.append(ScriptableTerminal(bundleID: bundleID, name: name, isOpen: allowed != nil, allowed: allowed == true))
         }
         terminals = found
+    }
+
+    private var musicModeWhileDictating: Binding<Bool> {
+        Binding(get: { model.settings.musicModeWhileDictating }, set: { isOn in
+            model.settings.musicModeWhileDictating = isOn
+            model.saveSettings()
+            guard isOn else { return }
+            if #available(macOS 14.2, *) {
+                Task { await SystemAudioMute.requestPermission() }
+            } else {
+                Task { await AppleEventMediaPlayers.requestPermission() }
+            }
+        })
     }
 
     private var pauseMediaWhileDictating: Binding<Bool> {

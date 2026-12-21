@@ -19,16 +19,17 @@ back to a network request. BetterWispr injects a tokenizer constructed from loca
 files before model loading; it does not use that network fallback during dictation.
 
 `Sources/BetterWisprCore/Speech/ParakeetProvider.swift` uses
-[FluidAudio](https://github.com/FluidInference/FluidAudio) 0.17.5 (Apache-2.0)
+[FluidAudio](https://github.com/FluidInference/FluidAudio) 0.18.7 (Apache-2.0)
 as a SwiftPM dependency to run NVIDIA Parakeet TDT on the Neural Engine. No
 FluidAudio source is copied. Models load with `AsrModels.loadLocal`, which never
 fetches missing files; downloads only run from an explicit model installation.
 
 `Sources/BetterWisprCore/Speech/CohereProvider.swift` uses the same FluidAudio
-dependency's `CoherePipeline` to run Cohere Transcribe. No FluidAudio source is
-copied. `CoherePipeline.loadModels` reads the encoder, decoder and vocabulary
-from the installed folder and never downloads; `ModelHub.download` runs only
-from an explicit model installation.
+dependency's `CoherePipeline` to run Cohere Transcribe, Cohere Transcribe 2 and
+Cohere Transcribe 2 Nano. No FluidAudio source is copied.
+`CoherePipeline.loadModels` reads the encoder, decoder and vocabulary from the
+installed folder and never downloads; `ModelHub.download` runs only from an
+explicit model installation.
 
 `Sources/BetterWisprCore/Speech/SpeakerDetection.swift` uses SpeakerKit from
 [argmax-oss-swift](https://github.com/argmaxinc/argmax-oss-swift) 1.1.0 (MIT,
@@ -345,7 +346,18 @@ encoder, the v2 decoder and `vocab.json` from
 [FluidInference/cohere-transcribe-03-2026-coreml](https://huggingface.co/FluidInference/cohere-transcribe-03-2026-coreml)
 (revision `main`, at `e1ce10d4cae2ca9a8b36cef5786fa3660f070050` when added),
 a conversion of [CohereLabs/cohere-transcribe-03-2026](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026).
-Both model cards list Apache-2.0. Do not infer weight terms
+Both model cards list Apache-2.0. Cohere Transcribe 2 Nano downloads the q8
+files from
+[FluidInference/cohere-transcribe-2.0-nano-coreml](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml)
+(revision `main`, at `e7abe35295a4d6e7cea3d8c81655f7223f10b31f` when added), a
+conversion of [CohereLabs/cohere-transcribe-2.0-nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano).
+Cohere Transcribe 2 downloads the f16 files from
+[FluidInference/cohere-transcribe-2.0-coreml](https://huggingface.co/FluidInference/cohere-transcribe-2.0-coreml)
+(revision `main`, at `3f6bb6d6f043ce1b3f642a1e879f3aea01ece01c` when added), a
+conversion of [CohereLabs/cohere-transcribe-2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0).
+For each, FluidAudio fetches the v3 encoder, the v4 decoder, `vocab.json` and
+the word timestamp head with its tokenizer; BetterWispr loads the first three.
+All four model cards list Apache-2.0. Do not infer weight terms
 from an ONNX/Core ML/MLX conversion library's license.
 
 The copied BetterShot development skills have separate provenance documented in
