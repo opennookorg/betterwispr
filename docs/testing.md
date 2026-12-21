@@ -1440,11 +1440,23 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   after the bars move; no hands-free pill appears, it shows "Keep holding
   ⌥ Space." and pastes nothing. Repeat with an Fn shortcut and a modifier-only
   shortcut such as Right ⌥.
-- [ ] Capsule position: in Settings > App choose Bottom left, then Bottom right.
-  The idle capsule, its hover controls, live preview and every card sit at that
-  corner on the screen with the pointer, fully on screen. With the meeting
-  prompt set to Top center, a detected meeting still appears at the top center.
-  Right-click the hover controls to change the position from the capsule.
+- [ ] Capsule position: in Settings > App pick each of the five previews in turn.
+  The capsule moves while it stays on screen: Bottom center, Bottom left and
+  Bottom right sit just above the Dock as a horizontal pill, and Left edge and
+  Right edge sit halfway down the screen, 16 points from the visible edge and
+  clear of a left or right Dock or the notch. The side capsules turn a quarter
+  turn so their long axis follows the edge, their labels read bottom to top,
+  and their cards grow inward. The capsule glides to the new spot instead of
+  jumping, and the hover controls, live preview and every card arrive with it.
+  With the meeting prompt set to Top center, a detected meeting still appears at
+  the top center, horizontal. Right-click the hover controls to change the
+  position from the capsule.
+- [ ] With the capsule on a side edge, dictate in hold and toggle modes and
+  press Escape mid-recording; text still pastes into the focused field and Esc
+  still cancels. Hover the pill, use its controls and right-click it; every card
+  opens inward from the edge and reads bottom to top. Repeat on a second display:
+  the capsule follows the window with focus, and a display change, a Space change
+  or a full-screen app leaves it fully visible.
 - [ ] The idle capsule has no hide button. Right-click it and choose Hide capsule:
   it hides and a toast points to Floating recording capsule in Settings; Undo
   brings it back. Turning that setting off hides it too.
@@ -2345,3 +2357,35 @@ are willing to send to that app's provider.
 - [ ] Separate language/accent/device groups and latency measurements. Record
   settings and model hashes; do not report another project's paper numbers as
   BetterWispr results.
+
+## Capsule placement, 2026-12-21, version 0.1.6
+
+Apple M4 Pro, macOS 27.3, debug build. `swift build`, `./scripts/build-app.sh`,
+`python3 scripts/localization.py check` and `swift test` ran. The 31 capsule
+tests passed, including the new placement geometry, panel-size, rotation,
+inset and pill-offset checks and the workspace-key migration. A full run also
+failed 4 to 5 timing tests in `CapsuleTests`, `LiveTranscriptionTests`,
+`SpeechTests`, `YTDLPTests` and `AskThreadTests`, which is the same pattern
+already recorded above; those tests passed alone.
+
+Checked against the built bundle on a 1512 x 982 display:
+
+- The saved workspace keeps a placement written under the old `capsulePosition`
+  key, and Settings writes the new `capsulePlacement` key.
+- Each of the five previews in Settings moves the live capsule: bottom centre at
+  x 536, bottom left at 16, bottom right at 1448, left and right edges flush at
+  0 and 1272 with the panel 240 x 440. The two side placements stayed centred
+  vertically on the visible frame and 16 points off the visible edge.
+- A placement change glides: sampling the panel origin at 12 ms intervals while
+  clicking a preview showed about 25 intermediate positions over 0.4 s in both
+  the horizontal and the vertical case, with the pill held still at the moment
+  the content turned, and no jump or off-screen frame.
+- Left edge and right edge render as a vertical pill with the tooltip, live
+  preview and cards turned a quarter turn and reading bottom to top.
+- With the capsule on the left edge, a dictation started from the mic control
+  pasted "Docked on the left edge, this vertical capsule still pastes into the
+  text field." into a focused TextEdit document, and the cancel control showed
+  "Transcript cancelled" with Undo.
+- Not exercised: a second display, a Dock on the left or right edge, the notch
+  on a built-in display, a full-screen app, VoiceOver reading the side capsules,
+  and the right-click menu in a side placement.

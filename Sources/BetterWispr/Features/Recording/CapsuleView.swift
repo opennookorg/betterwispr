@@ -17,7 +17,7 @@ struct CapsuleView: View {
     }
     private var meetingPrompt: DetectedMeeting? { model.meetingPrompt }
     private var atTop: Bool { model.showsCapsuleAtTop }
-    private var position: CapsulePosition { atTop ? .bottomCenter : model.settings.capsulePosition }
+    private var position: CapsulePlacement { atTop ? .bottomCenter : model.settings.capsulePlacement }
     private var showsCard: Bool {
         switch model.phase {
         case .cancelled, .completed, .unpasted, .failed, .sending, .asking: true
@@ -29,27 +29,25 @@ struct CapsuleView: View {
     }
     private var showsToolbar: Bool { !showsCard && !model.isBusy && !isMeetingCapturing && hover.isHovering }
     private var spring: Animation? { reduceMotion ? nil : .spring(duration: 0.26, bounce: 0) }
-    private var swap: AnyTransition { reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92, anchor: atTop ? .top : .bottom)) }
+    private var swap: AnyTransition { reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92, anchor: atTop ? .top : position.transitionAnchor)) }
+    private var padding: EdgeInsets { atTop ? EdgeInsets(top: 8, leading: 12, bottom: 0, trailing: 12) : position.layoutInsets }
+    private var isSide: Bool { !position.restsAtBottom }
 
     var body: some View {
-        VStack(alignment: position.stackAlignment, spacing: 6) {
-            if atTop {
-                surface
-                Spacer(minLength: 0)
+        Group {
+            if isSide {
+                stack
+                    .padding(padding)
+                    .frame(width: CapsulePlacement.capsuleWidth, height: CapsulePlacement.capsuleHeight,
+                           alignment: position == .leftEdge ? .top : .bottom)
+                    .rotationEffect(position.rotation)
+                    .frame(width: position.panelSize.width, height: position.panelSize.height)
             } else {
-                Spacer(minLength: 0)
-                if !showsCard, let target = hover.target {
-                    tooltip(for: target)
-                }
-                if model.isBusy, !model.liveTranscript.isEmpty {
-                    livePreview
-                }
-                surface
+                stack
+                    .padding(padding)
+                    .frame(width: CapsulePlacement.capsuleWidth, height: CapsulePlacement.capsuleHeight, alignment: atTop ? .top : position.alignment)
             }
         }
-        .padding(atTop ? .top : .bottom, atTop ? 8 : 16)
-        .padding(.horizontal, 12)
-        .frame(width: 440, height: 240, alignment: atTop ? .top : position.alignment)
         .coordinateSpace(name: "capsule")
         .onPreferenceChange(CapsuleRegions.self) { hover.update(regions: $0) }
         .environment(\.colorScheme, .dark)
@@ -86,6 +84,33 @@ struct CapsuleView: View {
             case .asking(let question): AccessibilityNotification.Announcement("\(question.title) \(question.message)").post()
             default: break
             }
+        }
+    }
+
+    /// The pill, its tooltip and live preview; a left-edge capsule turns this stack so the pill keeps to the screen edge.
+    private var stack: some View {
+        VStack(alignment: position.stackAlignment, spacing: 6) {
+            if atTop {
+                surface
+                Spacer(minLength: 0)
+            } else if position == .leftEdge {
+                surface
+                extras
+                Spacer(minLength: 0)
+            } else {
+                Spacer(minLength: 0)
+                extras
+                surface
+            }
+        }
+    }
+
+    @ViewBuilder private var extras: some View {
+        if !showsCard, let target = hover.target {
+            tooltip(for: target)
+        }
+        if model.isBusy, !model.liveTranscript.isEmpty {
+            livePreview
         }
     }
 
@@ -455,8 +480,8 @@ struct CapsuleView: View {
             meetingButton
         }
         .contextMenu {
-            Picker(L10n.tr("Capsule position"), selection: Binding(get: { model.settings.capsulePosition }, set: { model.settings.capsulePosition = $0; model.saveSettings() })) {
-                ForEach(CapsulePosition.allCases, id: \.self) { Text($0.title).tag($0) }
+            Picker(L10n.tr("Capsule position"), selection: Binding(get: { model.settings.capsulePlacement }, set: { model.settings.capsulePlacement = $0; model.saveSettings() })) {
+                ForEach(CapsulePlacement.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             Button(L10n.tr("Hide capsule"), action: model.hideIdleCapsule)
         }

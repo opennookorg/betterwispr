@@ -64,7 +64,7 @@
 "A mode changes cleanup and tone in the apps and websites it lists, or when you start or end a dictation with its trigger word. A trigger word wins over a website, and a website wins over an app. Websites are detected through Accessibility in supported browsers, and the address is used only on this Mac." = "Un mode change le nettoyage et le ton dans les apps et sites web de sa liste, ou quand vous commencez ou terminez une dictée par son mot déclencheur. Un mot déclencheur prime sur un site web, qui prime sur une app. Les sites sont détectés par l’accessibilité dans les navigateurs compatibles ; leur adresse est utilisée uniquement sur ce Mac.";
 "A recording is already running." = "Un enregistrement est déjà en cours.";
 "A small English-only model for Macs with less memory to spare." = "Petit modèle pour l’anglais uniquement, adapté aux Mac disposant de moins de mémoire.";
-"A small voice control at the bottom of your screen." = "Une petite commande vocale en bas de l’écran.";
+"A small voice control at the edge of your screen." = "Une petite commande vocale au bord de votre écran.";
 "A speech operation is already running." = "Une opération vocale est déjà en cours.";
 "A summary when you’re done" = "Un résumé à la fin";
 "API connection" = "Connexion API";
@@ -1137,9 +1137,11 @@
 "Hold only" = "Maintenir uniquement";
 "Dictation runs only while you hold the shortcut. Release to finish. A quick tap never starts hands-free dictation." = "La dictée ne dure que tant que vous maintenez le raccourci. Relâchez pour terminer. Un appui bref ne lance jamais de dictée sans les mains.";
 "Capsule position" = "Position de la capsule";
-"Where the capsule sits along the bottom of the screen. You can also right-click the capsule to move or hide it." = "Emplacement de la capsule en bas de l’écran. Vous pouvez aussi faire un clic droit sur la capsule pour la déplacer ou la masquer.";
+"Where the capsule rests: along the bottom or on the side of your screen. You can also right-click the capsule to move or hide it." = "Où la capsule se place : en bas ou sur le côté de l’écran. Vous pouvez aussi faire un clic droit sur la capsule pour la déplacer ou la masquer.";
 "Bottom left" = "En bas à gauche";
 "Bottom right" = "En bas à droite";
+"Left edge" = "Bord gauche";
+"Right edge" = "Bord droit";
 "Capsule hidden" = "Capsule masquée";
 "Turn on Floating recording capsule in Settings to bring it back." = "Activez Capsule d’enregistrement flottante dans les Réglages pour la retrouver.";
 "Hide capsule" = "Masquer la capsule";

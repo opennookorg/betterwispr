@@ -64,7 +64,7 @@
 "A mode changes cleanup and tone in the apps and websites it lists, or when you start or end a dictation with its trigger word. A trigger word wins over a website, and a website wins over an app. Websites are detected through Accessibility in supported browsers, and the address is used only on this Mac." = "A mode changes cleanup and tone in the apps and websites it lists, or when you start or end a dictation with its trigger word. A trigger word wins over a website, and a website wins over an app. Websites are detected through Accessibility in supported browsers, and the address is used only on this Mac.";
 "A recording is already running." = "A recording is already running.";
 "A small English-only model for Macs with less memory to spare." = "A small English-only model for Macs with less memory to spare.";
-"A small voice control at the bottom of your screen." = "A small voice control at the bottom of your screen.";
+"A small voice control at the edge of your screen." = "A small voice control at the edge of your screen.";
 "A speech operation is already running." = "A speech operation is already running.";
 "A summary when you’re done" = "A summary when you’re done";
 "API connection" = "API connection";
@@ -1137,9 +1137,11 @@
 "Hold only" = "Hold only";
 "Dictation runs only while you hold the shortcut. Release to finish. A quick tap never starts hands-free dictation." = "Dictation runs only while you hold the shortcut. Release to finish. A quick tap never starts hands-free dictation.";
 "Capsule position" = "Capsule position";
-"Where the capsule sits along the bottom of the screen. You can also right-click the capsule to move or hide it." = "Where the capsule sits along the bottom of the screen. You can also right-click the capsule to move or hide it.";
+"Where the capsule rests: along the bottom or on the side of your screen. You can also right-click the capsule to move or hide it." = "Where the capsule rests: along the bottom or on the side of your screen. You can also right-click the capsule to move or hide it.";
 "Bottom left" = "Bottom left";
 "Bottom right" = "Bottom right";
+"Left edge" = "Left edge";
+"Right edge" = "Right edge";
 "Capsule hidden" = "Capsule hidden";
 "Turn on Floating recording capsule in Settings to bring it back." = "Turn on Floating recording capsule in Settings to bring it back.";
 "Hide capsule" = "Hide capsule";

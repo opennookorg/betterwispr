@@ -17,6 +17,9 @@ final class CapsuleHover {
     @ObservationIgnored private var regions: [Target: CGRect] = [:]
     @ObservationIgnored private var location: CGPoint?
 
+    /// Where the pill sat in the last layout, so a placement change can hold it still while the panel moves.
+    var surface: CGRect? { regions[.surface] }
+
     func update(regions: [Target: CGRect]) {
         self.regions = regions
         move(to: location)
@@ -123,6 +126,9 @@ final class CapsuleController {
     private let hover = CapsuleHover()
     private let content: CapsuleHostingView
     private var pointerMonitors: [Any] = []
+    private var glide: Task<Void, Never>?
+    /// The placement the panel currently reflects, so a change can glide instead of jumping.
+    private var placementShown: CapsulePlacement?
 
     init(model: AppModel) {
         self.model = model
@@ -139,10 +145,12 @@ final class CapsuleController {
         panel.acceptsMouseMovedEvents = true
         panel.isReleasedWhenClosed = false
         panel.contentView = content
-        NotificationCenter.default.addObserver(self, selector: #selector(reposition),
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(reposition),
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(focusChanged),
             name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(focusChanged),
+            name: NSWorkspace.didActivateApplicationNotification, object: nil)
         observeMeetings()
         observeHover()
         pointerMonitors = [
@@ -183,34 +191,116 @@ final class CapsuleController {
         }
     }
 
+    /// The placement the panel shows: a meeting prompt at the top always rests centered below the menu bar.
+    private var placement: CapsulePlacement {
+        model.showsCapsuleAtTop ? .bottomCenter : model.settings.capsulePlacement
+    }
+
     func show() {
-        reposition()
+        let placementChanged = placementShown != nil && placementShown != placement
+        reposition(animated: placementChanged && panel.isVisible)
         content.trackPointer()
         panel.orderFrontRegardless()
     }
 
-    @objc private func reposition() {
-        let screens = NSScreen.screens
-        let pointer = NSEvent.mouseLocation
-        let meetingScreen = model.meetingPrompt.flatMap { meeting in
-            Self.screenIndex(showing: MeetingPlatform.windowBounds(of: meeting.appID), in: screens.map(\.frame)).map { screens[$0] }
-        }
-        guard let screen = meetingScreen ?? screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }) ?? NSScreen.main else { return }
-        panel.setFrameOrigin(Self.origin(atTop: model.showsCapsuleAtTop, position: model.settings.capsulePosition, size: panel.frame.size, frame: screen.frame,
-                                         visibleFrame: screen.visibleFrame, safeTop: screen.safeAreaInsets.top))
+    @objc private func screensChanged() {
+        reposition(animated: false)
     }
 
-    /// The panel origin at `position` along the bottom of the visible frame, or centered just below the menu bar and camera housing.
-    static func origin(atTop: Bool, position: CapsulePosition = .bottomCenter, size: CGSize, frame: CGRect, visibleFrame: CGRect, safeTop: CGFloat) -> CGPoint {
-        guard atTop else {
-            let x = switch position {
-            case .bottomCenter: visibleFrame.midX - size.width / 2
-            case .bottomLeft: visibleFrame.minX + 16
-            case .bottomRight: visibleFrame.maxX - size.width - 16
+    @objc private func focusChanged() {
+        reposition(animated: true)
+    }
+
+    /// Moves the panel onto the screen with focus; `animated` glides it there from where the pill is now.
+    private func reposition(animated: Bool) {
+        let previous = placementShown
+        let holdsPill = animated && previous != placement
+        if panel.frame.size != placement.panelSize {
+            panel.setFrame(NSRect(origin: panel.frame.origin, size: placement.panelSize), display: false)
+        }
+        guard let origin = restingOrigin() else { return }
+        placementShown = placement
+        if holdsPill { holdPill(from: previous) }
+        glide(to: origin, animated: animated && panel.isVisible)
+    }
+
+    /// The panel origin on the screen showing the call, else the frontmost app's window, else the pointer.
+    private func restingOrigin() -> CGPoint? {
+        let screens = NSScreen.screens
+        guard let screen = model.meetingPrompt.flatMap({ meeting in
+            Self.screenIndex(showing: MeetingPlatform.windowBounds(of: meeting.appID), in: screens.map(\.frame)).map { screens[$0] }
+        }) ?? Self.screenIndex(showing: Self.frontmostWindows(excluding: panel.windowNumber), in: screens.map(\.frame)).map({ screens[$0] })
+            ?? screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) })
+            ?? NSScreen.main
+        else { return nil }
+        return Self.origin(atTop: model.showsCapsuleAtTop, placement: placement, size: panel.frame.size, frame: screen.frame,
+                           visibleFrame: screen.visibleFrame, safeTop: screen.safeAreaInsets.top)
+    }
+
+    /// Sets the panel origin so the pill keeps its place on screen while its content turns and re-anchors.
+    private func holdPill(from previous: CapsulePlacement?) {
+        guard let surface = hover.surface else { return }
+        let turned = (previous?.restsAtBottom ?? true) != placement.restsAtBottom
+        let size = turned ? CGSize(width: surface.height, height: surface.width) : surface.size
+        let center = CGPoint(x: panel.frame.minX + surface.midX, y: panel.frame.maxY - surface.midY)
+        let offset = placement.pillOffset(for: size, in: panel.frame.size)
+        panel.setFrameOrigin(CGPoint(x: center.x - offset.x - size.width / 2,
+                                     y: center.y - offset.y - size.height / 2))
+    }
+
+    /// Glides the panel to `origin` on the spring the capsule content uses, from wherever it is now.
+    private func glide(to origin: CGPoint, animated: Bool) {
+        glide?.cancel()
+        glide = nil
+        guard animated, panel.frame.origin != origin, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            panel.setFrameOrigin(origin)
+            return
+        }
+        let start = panel.frame.origin
+        glide = Task { @MainActor [weak self] in
+            // Two independent critically damped springs, matching `.spring(duration: 0.26, bounce: 0)` above.
+            let step = 1.0 / 120
+            let omega = 2 * Double.pi / 0.26
+            var x = start.x, y = start.y
+            var vx = 0.0, vy = 0.0
+            while !Task.isCancelled {
+                vx += ((origin.x - x) * omega * omega - 2 * omega * vx) * step
+                vy += ((origin.y - y) * omega * omega - 2 * omega * vy) * step
+                x += vx * step
+                y += vy * step
+                guard abs(origin.x - x) > 0.5 || abs(origin.y - y) > 0.5 || abs(vx) > 2 || abs(vy) > 2 else {
+                    self?.panel.setFrameOrigin(origin)
+                    return
+                }
+                guard let self else { return }
+                self.panel.setFrameOrigin(CGPoint(x: x, y: y))
+                guard (try? await Task.sleep(for: .seconds(step))) != nil else { return }
             }
-            return CGPoint(x: x, y: visibleFrame.minY + 12)
+        }
+    }
+
+    /// The panel origin for `placement` along the bottom of the visible frame or centered on a side edge, or centered just below the menu bar and camera housing.
+    static func origin(atTop: Bool, placement: CapsulePlacement = .bottomCenter, size: CGSize, frame: CGRect, visibleFrame: CGRect, safeTop: CGFloat) -> CGPoint {
+        guard atTop else {
+            return CGPoint(x: placement.restingX(in: visibleFrame, width: size.width),
+                           y: placement.restingY(in: visibleFrame, height: size.height))
         }
         return CGPoint(x: frame.midX - size.width / 2, y: min(visibleFrame.maxY, frame.maxY - safeTop) - size.height - 4)
+    }
+
+    /// The frontmost app's on-screen windows, largest first, so the capsule follows focus even when the pointer never moved.
+    static func frontmostWindows(excluding windowNumber: Int) -> [CGRect] {
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        else { return [] }
+        return windows.compactMap { window in
+            guard let owner = window[kCGWindowOwnerPID as String] as? pid_t, owner == pid,
+                  window[kCGWindowLayer as String] as? Int == 0,
+                  window[kCGWindowNumber as String] as? Int != windowNumber,
+                  let bounds = window[kCGWindowBounds as String] as? NSDictionary else { return nil }
+            return CGRect(dictionaryRepresentation: bounds)
+        }
+        .sorted { $0.width * $0.height > $1.width * $1.height }
     }
 
     /// The screen, by index into `screens` (the first is the primary display), holding most of the frontmost sizable window in Quartz `windows`.
@@ -232,28 +322,105 @@ final class CapsuleController {
     }
 }
 
-extension CapsulePosition {
+extension CapsulePlacement {
     var title: String {
         switch self {
         case .bottomCenter: L10n.tr("Bottom center")
         case .bottomLeft: L10n.tr("Bottom left")
         case .bottomRight: L10n.tr("Bottom right")
+        case .leftEdge: L10n.tr("Left edge")
+        case .rightEdge: L10n.tr("Right edge")
         }
     }
 
+    /// Where the pill sits inside the preview of a screen in Settings, and within the panel itself.
     var alignment: Alignment {
         switch self {
         case .bottomCenter: .bottom
         case .bottomLeft: .bottomLeading
         case .bottomRight: .bottomTrailing
+        case .leftEdge: .leading
+        case .rightEdge: .trailing
         }
     }
 
+    /// A side placement centers its stack, since the capsule's own horizontal axis becomes the screen's vertical one.
     var stackAlignment: HorizontalAlignment {
         switch self {
-        case .bottomCenter: .center
+        case .bottomCenter, .leftEdge, .rightEdge: .center
         case .bottomLeft: .leading
         case .bottomRight: .trailing
         }
+    }
+
+    /// Where a card grows from when it swaps in, so it never detaches from the edge the pill rests against.
+    var transitionAnchor: UnitPoint {
+        switch self {
+        case .bottomCenter, .bottomLeft, .bottomRight: .bottom
+        case .leftEdge: .leading
+        case .rightEdge: .trailing
+        }
+    }
+
+    /// The capsule's own layout size, before a side placement turns it.
+    static let capsuleWidth: CGFloat = 440
+    static let capsuleHeight: CGFloat = 240
+
+    /// Half-turned on its side, a side-edge capsule is as tall as it is wide at the bottom.
+    var panelSize: CGSize {
+        restsAtBottom ? CGSize(width: Self.capsuleWidth, height: Self.capsuleHeight)
+                      : CGSize(width: Self.capsuleHeight, height: Self.capsuleWidth)
+    }
+
+    /// Side placements turn the whole capsule so its long axis follows the edge and its text reads bottom to top.
+    var rotation: Angle { restsAtBottom ? .zero : .degrees(-90) }
+
+    /// Padding in panel space: side edges keep the pill the same 16 points off the screen edge.
+    var contentInsets: EdgeInsets {
+        switch self {
+        case .bottomCenter, .bottomLeft, .bottomRight: EdgeInsets(top: 0, leading: 12, bottom: 16, trailing: 12)
+        case .leftEdge: EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 12)
+        case .rightEdge: EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 16)
+        }
+    }
+
+    /// The same padding expressed in the capsule's own layout, before a side placement turns it.
+    var layoutInsets: EdgeInsets {
+        let insets = contentInsets
+        guard !restsAtBottom else { return insets }
+        // A quarter turn clockwise puts the layout's top edge on the left and its leading edge at the bottom.
+        return EdgeInsets(top: insets.leading, leading: insets.bottom, bottom: insets.trailing, trailing: insets.top)
+    }
+
+    /// The panel origin's x: centered or at a margin along the bottom, flush with a side edge.
+    func restingX(in visibleFrame: CGRect, width: CGFloat) -> CGFloat {
+        switch self {
+        case .bottomCenter: visibleFrame.midX - width / 2
+        case .bottomLeft: visibleFrame.minX + 16
+        case .bottomRight: visibleFrame.maxX - width - 16
+        case .leftEdge: visibleFrame.minX
+        case .rightEdge: visibleFrame.maxX - width
+        }
+    }
+
+    /// The panel origin's y: just above the Dock along the bottom, centered on the screen on a side edge.
+    func restingY(in visibleFrame: CGRect, height: CGFloat) -> CGFloat {
+        switch self {
+        case .bottomCenter, .bottomLeft, .bottomRight: visibleFrame.minY + 12
+        case .leftEdge, .rightEdge: visibleFrame.midY - height / 2
+        }
+    }
+
+    /// Where a pill of `pill` size rests inside a panel of `panel` size, used to hold it still while the layout changes.
+    func pillOffset(for pill: CGSize, in panel: CGSize) -> CGPoint {
+        let insets = contentInsets
+        let x: CGFloat = if alignment == .leading || alignment == .bottomLeading {
+            insets.leading
+        } else if alignment == .trailing || alignment == .bottomTrailing {
+            panel.width - insets.trailing - pill.width
+        } else {
+            (panel.width - pill.width) / 2
+        }
+        return CGPoint(x: x, y: restsAtBottom ? insets.bottom : (panel.height - pill.height) / 2)
     }
 }

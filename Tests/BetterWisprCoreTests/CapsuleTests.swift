@@ -525,17 +525,56 @@ func pendingSendStaysCancellableThroughTheFinalPromptCheck(delay: Duration) asyn
             == CGPoint(x: 2252, y: 624))
 }
 
-@Test @MainActor func capsuleRestsAtItsChosenBottomPositionButMeetingPromptsAtTheTopStayCentered() {
-    let size = CGSize(width: 440, height: 240)
+@Test @MainActor func capsuleRestsAtItsChosenPlacementButMeetingPromptsAtTheTopStayCentered() {
     let frame = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
     let visible = CGRect(x: 1512, y: 70, width: 1920, height: 985)
-    func origin(_ position: CapsulePosition, atTop: Bool = false) -> CGPoint {
-        CapsuleController.origin(atTop: atTop, position: position, size: size, frame: frame, visibleFrame: visible, safeTop: 0)
+    func origin(_ placement: CapsulePlacement, atTop: Bool = false) -> CGPoint {
+        let size = (atTop ? CapsulePlacement.bottomCenter : placement).panelSize
+        return CapsuleController.origin(atTop: atTop, placement: placement, size: size, frame: frame, visibleFrame: visible, safeTop: 0)
     }
     #expect(origin(.bottomCenter) == CGPoint(x: 2252, y: 82))
     #expect(origin(.bottomLeft) == CGPoint(x: 1528, y: 82))
     #expect(origin(.bottomRight) == CGPoint(x: 2976, y: 82))
-    #expect(CapsulePosition.allCases.map { origin($0, atTop: true) } == Array(repeating: CGPoint(x: 2252, y: 811), count: 3))
+    #expect(origin(.leftEdge) == CGPoint(x: 1512, y: 342.5))
+    #expect(origin(.rightEdge) == CGPoint(x: 3192, y: 342.5))
+    #expect(CapsulePlacement.allCases.map { origin($0, atTop: true) } == Array(repeating: CGPoint(x: 2252, y: 811), count: 5))
+}
+
+@Test @MainActor func sideEdgeCapsulesTurnTheirLongAxisToFollowTheEdge() {
+    #expect(CapsulePlacement.bottomCenter.panelSize == CGSize(width: 440, height: 240))
+    #expect(CapsulePlacement.bottomLeft.panelSize == CGSize(width: 440, height: 240))
+    #expect(CapsulePlacement.bottomRight.panelSize == CGSize(width: 440, height: 240))
+    #expect(CapsulePlacement.leftEdge.panelSize == CGSize(width: 240, height: 440))
+    #expect(CapsulePlacement.rightEdge.panelSize == CGSize(width: 240, height: 440))
+    #expect(CapsulePlacement.bottomLeft.rotation == .zero && CapsulePlacement.bottomRight.rotation == .zero)
+    #expect(CapsulePlacement.leftEdge.rotation == .degrees(-90) && CapsulePlacement.rightEdge.rotation == .degrees(-90))
+    let left = CapsulePlacement.leftEdge.layoutInsets
+    #expect(left.top == 16 && left.leading == 8 && left.bottom == 12 && left.trailing == 8)
+    let right = CapsulePlacement.rightEdge.layoutInsets
+    #expect(right.top == 12 && right.leading == 8 && right.bottom == 16 && right.trailing == 8)
+}
+
+@Test @MainActor func sideEdgePlacementsStayInsideTheDockAndMenuBarOnNarrowScreens() {
+    let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
+    let visible = CGRect(x: 60, y: 70, width: 1452, height: 875)
+    let left = CapsuleController.origin(atTop: false, placement: .leftEdge, size: CapsulePlacement.leftEdge.panelSize, frame: frame, visibleFrame: visible, safeTop: 32)
+    let right = CapsuleController.origin(atTop: false, placement: .rightEdge, size: CapsulePlacement.rightEdge.panelSize, frame: frame, visibleFrame: visible, safeTop: 32)
+    #expect(left == CGPoint(x: 60, y: 287.5))
+    #expect(right == CGPoint(x: 1272, y: 287.5))
+    #expect(left.x + CapsulePlacement.leftEdge.contentInsets.leading == 76)
+    #expect(right.x + CapsulePlacement.rightEdge.panelSize.width - CapsulePlacement.rightEdge.contentInsets.trailing == 1496)
+}
+
+@Test @MainActor func aPillOfAnySizeSitsWhereThePlacementSaysSoInsideThePanel() {
+    let panel = CGSize(width: 440, height: 240)
+    let pill = CGSize(width: 120, height: 36)
+    #expect(CapsulePlacement.bottomCenter.pillOffset(for: pill, in: panel) == CGPoint(x: 160, y: 16))
+    #expect(CapsulePlacement.bottomLeft.pillOffset(for: pill, in: panel) == CGPoint(x: 12, y: 16))
+    #expect(CapsulePlacement.bottomRight.pillOffset(for: pill, in: panel) == CGPoint(x: 308, y: 16))
+    let upright = CGSize(width: 36, height: 120)
+    let sidePanel = CapsulePlacement.leftEdge.panelSize
+    #expect(CapsulePlacement.leftEdge.pillOffset(for: upright, in: sidePanel) == CGPoint(x: 16, y: 160))
+    #expect(CapsulePlacement.rightEdge.pillOffset(for: upright, in: sidePanel) == CGPoint(x: 188, y: 160))
 }
 
 @Test @MainActor func meetingPromptFollowsTheScreenHoldingTheCallWindow() {
