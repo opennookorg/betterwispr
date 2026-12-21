@@ -21,9 +21,9 @@
     <key>NSSpeechRecognitionUsageDescription</key><string>BetterWispr uses Apple's on-device speech recognition only when you choose the Apple model. Cloud recognition is never enabled.</string>
     <key>NSAppTransportSecurity</key>
     <dict><key>NSAllowsLocalNetworking</key><true/></dict>
-    <!-- Anonymous usage telemetry. Both values must be set to start sending; empty keeps the
-         no-op transport active, so nothing leaves the Mac. See PRIVACY.md and
-         Sources/BetterWisprCore/Telemetry/TelemetryConfiguration.swift. -->
+    <!-- Anonymous usage telemetry to PostHog. Supply POSTHOG_API_KEY and POSTHOG_HOST in the
+         environment (or these two values); while both are empty the no-op transport is active and
+         nothing leaves the Mac. See PRIVACY.md and TelemetryConfiguration.swift. -->
     <key>BetterWisprTelemetryEndpoint</key><string></string>
     <key>BetterWisprTelemetryWriteKey</key><string></string>
     <key>SUFeedURL</key><string>https://github.com/opennookorg/betterwispr/releases/latest/download/appcast.xml</string>

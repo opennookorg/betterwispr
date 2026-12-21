@@ -13,6 +13,8 @@ public actor TelemetryClient {
     private let transport: any TelemetryTransport
     private let installID: InstallIdentifier
     private let environment: TelemetryEnvironment
+    private let apiKey: String
+    private let geoipDisabled: Bool
     private let retryDelays: [Duration]
     private let batchSize: Int
     private let flushDelay: Duration
@@ -31,6 +33,8 @@ public actor TelemetryClient {
                 transport: any TelemetryTransport,
                 installID: InstallIdentifier = InstallIdentifier(),
                 environment: TelemetryEnvironment,
+                apiKey: String,
+                geoipDisabled: Bool = true,
                 enabled: Bool,
                 retryDelays: [Duration] = TelemetryClient.defaultRetryDelays,
                 batchSize: Int = TelemetryClient.defaultBatchSize,
@@ -41,13 +45,15 @@ public actor TelemetryClient {
         self.transport = transport
         self.installID = installID
         self.environment = environment
+        self.apiKey = apiKey
+        self.geoipDisabled = geoipDisabled
         self.retryDelays = retryDelays
         self.batchSize = max(1, min(batchSize, 100))
         self.flushDelay = flushDelay
         self.failureBackoff = failureBackoff
         self.now = now
         self.enabled = enabled
-        if enabled, transport.isAvailable {
+        if enabled, transport.isAvailable, !apiKey.isEmpty {
             self.queue = store.load()
         } else {
             self.queue = TelemetryQueue()
@@ -59,7 +65,7 @@ public actor TelemetryClient {
     public var queuedEventCount: Int { queue.count }
 
     public func record(_ event: TelemetryEvent) {
-        guard enabled, transport.isAvailable else { return }
+        guard enabled, transport.isAvailable, !apiKey.isEmpty else { return }
         queue.append(event, at: now())
         persist()
         if queue.count >= batchSize {
@@ -90,7 +96,7 @@ public actor TelemetryClient {
     /// Sends everything queued, waiting at most `timeout` (used on quit).
     /// Whatever is not acknowledged stays in the queue for the next launch.
     public func flush(timeout: Duration = .seconds(2)) async {
-        guard enabled, transport.isAvailable, !queue.isEmpty else { return }
+        guard enabled, transport.isAvailable, !apiKey.isEmpty, !queue.isEmpty else { return }
         let started = ContinuousClock.now
         while enabled, transport.isAvailable, !queue.isEmpty,
               started.duration(to: .now) < timeout, !Task.isCancelled {
@@ -103,7 +109,7 @@ public actor TelemetryClient {
     @discardableResult
     private func beginDrain(sendingEverything: Bool) -> Task<Void, Never>? {
         if let draining { return draining }
-        guard enabled, transport.isAvailable, !queue.isEmpty else { return nil }
+        guard enabled, transport.isAvailable, !apiKey.isEmpty, !queue.isEmpty else { return nil }
         if let nextAttemptAt, ContinuousClock.now < nextAttemptAt { return nil }
         scheduledFlush?.cancel()
         scheduledFlush = nil
@@ -123,7 +129,8 @@ public actor TelemetryClient {
             guard sendingEverything || queue.count >= batchSize else { return }
             let records = queue.batch(limit: batchSize)
             guard !records.isEmpty, let identifier = try? installID.resume() else { return }
-            let payload = TelemetryPayload(installID: identifier, environment: environment, records: records)
+            let payload = TelemetryPayload(apiKey: apiKey, installID: identifier, environment: environment,
+                                           records: records, geoipDisabled: geoipDisabled)
             do {
                 try await send(payload)
                 nextAttemptAt = nil

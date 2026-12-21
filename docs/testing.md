@@ -2348,12 +2348,13 @@ active and nothing leaves the Mac.
   anonymous usage data on. Watch a network monitor through a launch, a dictation
   and a quit: the app makes no request, and no `telemetry-queue.json` appears in
   `~/Library/Application Support/BetterWispr/`.
-- [ ] To watch a batch, set `BETTERWISPR_TELEMETRY_ENDPOINT` to a local HTTP echo
-  server and `BETTERWISPR_TELEMETRY_WRITE_KEY` to a test value for the app
-  process only. Complete one dictation and quit. The request body names the app
-  version, macOS version and architecture, and one `dictation_completed` event
-  with duration and word-count buckets, the engine, the model ID and whether
-  formatting ran. It contains no transcript, path or prompt.
+- [ ] To watch a batch, set `POSTHOG_HOST` to a local HTTP echo server (loopback
+  is allowed over http) and `POSTHOG_API_KEY` to a test value for the app process
+  only, then dictate once and quit. The request goes to `<host>/batch/` with
+  `api_key`, and a `batch` holding one `dictation_completed` entry whose
+  properties name the duration and word-count buckets, the engine, the model ID,
+  the app version, the macOS version, the architecture and `$geoip_disable:
+  true`. It contains no transcript, path or prompt.
 - [ ] With that collector stopped, queue three dictations and quit within two
   seconds. The queue file holds the events; start the app with the collector
   running and they arrive as one batch, without duplicates in the app's history.

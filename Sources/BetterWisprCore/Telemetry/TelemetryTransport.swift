@@ -1,31 +1,43 @@
 import Foundation
 
-/// One batch on the wire. The install identifier is the only ID in it.
+/// One PostHog ingest batch: `api_key` plus one entry per queued event. The
+/// install identifier is the `distinct_id`.
 public struct TelemetryPayload: Codable, Equatable, Sendable {
     public struct Event: Codable, Equatable, Sendable {
-        public let name: String
-        public let occurredAt: Date
+        public let event: String
+        public let distinctID: String
+        public let timestamp: Date
         public let properties: [String: TelemetryValue]
 
-        public init(_ record: TelemetryRecord) {
-            name = record.event.name.rawValue
-            occurredAt = record.occurredAt
-            properties = Dictionary(uniqueKeysWithValues: record.event.properties.map { ($0.key.rawValue, $0.value) })
+        enum CodingKeys: String, CodingKey {
+            case event, timestamp, properties
+            case distinctID = "distinct_id"
+        }
+
+        public init(_ record: TelemetryRecord, installID: String, environment: TelemetryEnvironment, geoipDisabled: Bool) {
+            event = record.event.name.rawValue
+            distinctID = installID
+            timestamp = record.occurredAt
+            var properties = Dictionary(uniqueKeysWithValues: record.event.properties.map { ($0.key.rawValue, $0.value) })
+            properties["app_version"] = .string(environment.appVersion)
+            properties["macos_version"] = .string(environment.osVersion)
+            properties["architecture"] = .string(environment.architecture)
+            if geoipDisabled { properties["$geoip_disable"] = .bool(true) }
+            self.properties = properties
         }
     }
 
-    public let installID: String
-    public let appVersion: String
-    public let macosVersion: String
-    public let architecture: String
-    public let events: [Event]
+    public let apiKey: String
+    public let batch: [Event]
 
-    public init(installID: String, environment: TelemetryEnvironment, records: [TelemetryRecord]) {
-        self.installID = installID
-        appVersion = environment.appVersion
-        macosVersion = environment.osVersion
-        architecture = environment.architecture
-        events = records.map(Event.init)
+    enum CodingKeys: String, CodingKey {
+        case batch
+        case apiKey = "api_key"
+    }
+
+    public init(apiKey: String, installID: String, environment: TelemetryEnvironment, records: [TelemetryRecord], geoipDisabled: Bool) {
+        self.apiKey = apiKey
+        batch = records.map { Event($0, installID: installID, environment: environment, geoipDisabled: geoipDisabled) }
     }
 }
 
@@ -41,23 +53,21 @@ public protocol TelemetryTransport: Sendable {
     func send(_ payload: TelemetryPayload) async throws
 }
 
-/// The transport shipped until a backend exists.
+/// The transport shipped until an API key and host exist.
 public struct NoOpTelemetryTransport: TelemetryTransport {
     public init() {}
     public var isAvailable: Bool { false }
     public func send(_ payload: TelemetryPayload) async throws {}
 }
 
-/// Posts one JSON batch. It never retries or reads a response body; the client
-/// owns retries and keeps unacknowledged events queued.
+/// Posts one batch to PostHog ingest. It never retries or reads a response
+/// body; the client owns retries and keeps unacknowledged events queued.
 public struct HTTPTelemetryTransport: TelemetryTransport {
-    private let endpoint: URL
-    private let writeKey: String
+    private let batchURL: URL
     private let session: URLSession
 
-    public init(endpoint: URL, writeKey: String, timeout: TimeInterval = 15) {
-        self.endpoint = endpoint
-        self.writeKey = writeKey
+    public init(batchURL: URL, timeout: TimeInterval = 15) {
+        self.batchURL = batchURL
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
         configuration.httpCookieAcceptPolicy = .never
@@ -72,11 +82,10 @@ public struct HTTPTelemetryTransport: TelemetryTransport {
     public var isAvailable: Bool { true }
 
     public func send(_ payload: TelemetryPayload) async throws {
-        var request = URLRequest(url: endpoint)
+        var request = URLRequest(url: batchURL)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(writeKey)", forHTTPHeaderField: "Authorization")
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         request.httpBody = try encoder.encode(payload)

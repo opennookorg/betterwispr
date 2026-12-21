@@ -43,11 +43,14 @@ public enum TelemetryProperty: String, Codable, CaseIterable, Sendable {
 public enum TelemetryValue: Codable, Equatable, Sendable {
     case string(String)
     case integer(Int)
+    case bool(Bool)
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
         if let value = try? container.decode(Int.self) {
             self = .integer(value)
+        } else if let value = try? container.decode(Bool.self) {
+            self = .bool(value)
         } else {
             self = .string(try container.decode(String.self))
         }
@@ -58,6 +61,7 @@ public enum TelemetryValue: Codable, Equatable, Sendable {
         switch self {
         case .string(let value): try container.encode(value)
         case .integer(let value): try container.encode(value)
+        case .bool(let value): try container.encode(value)
         }
     }
 }

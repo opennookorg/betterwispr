@@ -6,10 +6,22 @@ what is never sent, how long it is kept and how to turn it off.
 
 ## Status of this build
 
-The app ships with no telemetry collector configured, so the no-op transport is
-active and nothing leaves your Mac. When a collector is configured, it receives
-only what is described below. You can turn the switch off at any time in
-**Settings › Privacy**.
+The app ships with no PostHog project key configured, so the no-op transport is
+active and nothing leaves your Mac. When a key and host are supplied, PostHog
+receives only what is described below. You can turn the switch off at any time
+in **Settings › Privacy**.
+
+## Where it goes
+
+Batches are posted to PostHog, a product analytics service, at
+`<host>/batch/`. Each batch carries the project API key, one entry per event, and
+the install identifier as PostHog's `distinct_id`. The API key ships with the
+app, not in your account, and is never written to disk.
+
+Location is not collected. Every event sets `$geoip_disable` to true, so PostHog
+does not turn your IP address into a city or country. PostHog still receives the
+connecting IP address to accept the request; the project's data settings keep it
+out of reports.
 
 ## What is sent
 
@@ -68,8 +80,8 @@ telemetry off deletes it, and turning it back on creates a new one.
 - On your Mac: unsent events wait in a queue file readable only by your macOS
   user, holding at most 500 events. Sending removes each batch once the
   collector acknowledges it. Turning telemetry off deletes the whole queue.
-- At the collector: batches are kept in raw form for 90 days and then deleted.
-  Reports are built from aggregated counts.
+- At PostHog: events are kept for 90 days, set as the project's event retention,
+  and then deleted. Reports are built from aggregated counts.
 
 ## Turning it off
 

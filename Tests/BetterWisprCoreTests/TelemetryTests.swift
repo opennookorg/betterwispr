@@ -66,6 +66,7 @@ private func makeClient(_ store: TelemetryStore, _ transport: any TelemetryTrans
                     transport: transport,
                     installID: InstallIdentifier(storage: secrets),
                     environment: environment,
+                    apiKey: "phc_test",
                     enabled: enabled,
                     retryDelays: retryDelays,
                     batchSize: batchSize,
@@ -134,17 +135,23 @@ private func makeClient(_ store: TelemetryStore, _ transport: any TelemetryTrans
     #expect(TelemetryBuckets.words(201) == "over_200")
 }
 
-@Test func encodedPayloadHasNoFreeTextField() throws {
+@Test func thePayloadIsOnePostHogBatchWithNoFreeTextField() throws {
     let event = TelemetryEvent.dictationCompleted(duration: 12, wordCount: 40, engine: .parakeet, modelID: "parakeet-ultra", formatting: false)
     let record = TelemetryRecord(event: event, occurredAt: Date(timeIntervalSince1970: 1_700_000_000))
-    let payload = TelemetryPayload(installID: "abc", environment: environment, records: [record])
+    let payload = TelemetryPayload(apiKey: "phc_test", installID: "install-abc", environment: environment,
+                                   records: [record], geoipDisabled: true)
     let encoder = JSONEncoder()
     encoder.dateEncodingStrategy = .iso8601
     let json = try #require(String(data: encoder.encode(payload), encoding: .utf8))
     #expect(!json.contains("transcript"))
-    #expect(!json.contains("text"))
+    #expect(!json.contains("\"text\""))
+    #expect(json.contains("\"api_key\":\"phc_test\""))
+    #expect(json.contains("\"distinct_id\":\"install-abc\""))
+    #expect(json.contains("\"event\":\"dictation_completed\""))
     #expect(json.contains("\"duration_bucket\":\"5_30s\""))
     #expect(json.contains("\"formatting\":\"off\""))
+    #expect(json.contains("\"$geoip_disable\":true"))
+    #expect(json.contains("\"app_version\":\"0.1.6\""))
 }
 
 @Test func onlyWhitelistedSettingKeysAreReported() {
@@ -207,11 +214,12 @@ private func makeClient(_ store: TelemetryStore, _ transport: any TelemetryTrans
 
     let payloads = await transport.payloads
     #expect(payloads.count <= 3)
-    #expect(payloads.allSatisfy { $0.events.count <= 20 })
-    #expect(payloads.reduce(0) { $0 + $1.events.count } == 45)
-    #expect(payloads[0].installID == secrets.stored)
-    #expect(payloads[0].appVersion == "0.1.6")
-    #expect(payloads[0].events[0].occurredAt == Date(timeIntervalSince1970: 1_700_000_000))
+    #expect(payloads.allSatisfy { $0.batch.count <= 20 })
+    #expect(payloads.reduce(0) { $0 + $1.batch.count } == 45)
+    #expect(payloads[0].apiKey == "phc_test")
+    #expect(payloads[0].batch[0].distinctID == secrets.stored)
+    #expect(payloads[0].batch[0].properties["app_version"] == TelemetryValue.string("0.1.6"))
+    #expect(payloads[0].batch[0].timestamp == Date(timeIntervalSince1970: 1_700_000_000))
     #expect(await client.queuedEventCount == 0)
     #expect(store.load().isEmpty)
 }
@@ -301,7 +309,7 @@ private func makeClient(_ store: TelemetryStore, _ transport: any TelemetryTrans
     let payloads = await transport.payloads
     let queued = await client.queuedEventCount
     #expect(payloads.count == 1)
-    #expect(payloads.first?.events.count == 1)
+    #expect(payloads.first?.batch.count == 1)
     #expect(queued == 0)
 }
 
@@ -339,8 +347,8 @@ private func makeClient(_ store: TelemetryStore, _ transport: any TelemetryTrans
     await client.flush()
     let payloads = await transport.payloads
     #expect(payloads.count == 2)
-    #expect(payloads[1].installID == secrets.stored)
-    #expect(payloads[1].installID != firstID)
+    #expect(payloads[1].batch[0].distinctID != firstID)
+    #expect(payloads[1].batch[0].distinctID == secrets.stored)
 }
 
 @Test func aClientStartedOffIsInert() async throws {
@@ -388,18 +396,28 @@ private func makeClient(_ store: TelemetryStore, _ transport: any TelemetryTrans
 
 // MARK: - Configuration
 
-@Test func telemetryIsConfiguredOnlyWithAnEndpointAndKey() {
-    #expect(TelemetryConfiguration(endpoint: URL(string: "https://telemetry.example.com/batch"), writeKey: "key").isConfigured)
-    #expect(!TelemetryConfiguration(endpoint: URL(string: "http://telemetry.example.com/batch"), writeKey: "key").isConfigured)
-    #expect(TelemetryConfiguration(endpoint: URL(string: "http://127.0.0.1:8080/batch"), writeKey: "key").isConfigured)
-    #expect(!TelemetryConfiguration(endpoint: URL(string: "https://telemetry.example.com/batch"), writeKey: "").isConfigured)
-    #expect(!TelemetryConfiguration(endpoint: nil, writeKey: "key").isConfigured)
+@Test func telemetryIsConfiguredOnlyWithAPostHogKeyAndHost() {
+    let host = URL(string: "https://us.i.posthog.com")
+    #expect(TelemetryConfiguration(host: host, apiKey: "phc_test").isConfigured)
+    #expect(TelemetryConfiguration(host: host, apiKey: "phc_test").batchURL?.absoluteString == "https://us.i.posthog.com/batch/")
+    #expect(TelemetryConfiguration(host: URL(string: "https://us.i.posthog.com/"), apiKey: "phc_test").batchURL?.absoluteString == "https://us.i.posthog.com/batch/")
+    #expect(!TelemetryConfiguration(host: URL(string: "http://us.i.posthog.com"), apiKey: "phc_test").isConfigured)
+    #expect(TelemetryConfiguration(host: URL(string: "http://127.0.0.1:8080"), apiKey: "phc_test").isConfigured)
+    #expect(!TelemetryConfiguration(host: host, apiKey: "").isConfigured)
+    #expect(!TelemetryConfiguration(host: nil, apiKey: "phc_test").isConfigured)
 
     let fromEnvironment = TelemetryConfiguration.current(environment: [
-        TelemetryConfiguration.endpointEnvironmentKey: "https://telemetry.example.com/batch",
-        TelemetryConfiguration.writeKeyEnvironmentKey: "key",
+        TelemetryConfiguration.apiKeyEnvironmentKey: "phc_test",
+        TelemetryConfiguration.hostEnvironmentKey: "https://us.i.posthog.com",
     ])
     #expect(fromEnvironment.isConfigured)
+    #expect(fromEnvironment.geoipDisabled)
+    let allowedGeoIP = TelemetryConfiguration.current(environment: [
+        TelemetryConfiguration.apiKeyEnvironmentKey: "phc_test",
+        TelemetryConfiguration.hostEnvironmentKey: "https://us.i.posthog.com",
+        TelemetryConfiguration.geoipEnvironmentKey: "false",
+    ])
+    #expect(!allowedGeoIP.geoipDisabled)
     #expect(TelemetryConfiguration.current(environment: [:]).isConfigured == false)
 }
 

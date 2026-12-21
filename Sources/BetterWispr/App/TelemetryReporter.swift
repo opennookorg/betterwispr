@@ -17,15 +17,22 @@ final class TelemetryReporter {
         let active = enabled && configuration.isConfigured
         self.enabled = active
         let transport: any TelemetryTransport
-        if configuration.isConfigured, let endpoint = configuration.endpoint, let writeKey = configuration.writeKey {
-            transport = HTTPTelemetryTransport(endpoint: endpoint, writeKey: writeKey)
+        if configuration.isConfigured, let batchURL = configuration.batchURL, let apiKey = configuration.apiKey {
+            transport = HTTPTelemetryTransport(batchURL: batchURL)
+            client = TelemetryClient(store: TelemetryStore(directory: store.directory),
+                                     transport: transport,
+                                     environment: .current(),
+                                     apiKey: apiKey,
+                                     geoipDisabled: configuration.geoipDisabled,
+                                     enabled: active)
         } else {
             transport = NoOpTelemetryTransport()
+            client = TelemetryClient(store: TelemetryStore(directory: store.directory),
+                                     transport: transport,
+                                     environment: .current(),
+                                     apiKey: "",
+                                     enabled: false)
         }
-        client = TelemetryClient(store: TelemetryStore(directory: store.directory),
-                                 transport: transport,
-                                 environment: .current(),
-                                 enabled: active)
     }
 
     var isActive: Bool { enabled && configured }

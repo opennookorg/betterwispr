@@ -58,10 +58,14 @@ in-flight send, deletes the queue and removes the Keychain install identifier.
 
 Event properties are a closed list (`TelemetryProperty`), and every identifier
 is cut to the shape of an identifier, so no transcript, path or prompt can be
-sent. `TelemetryConfiguration` reads `BetterWisprTelemetryEndpoint` and
-`BetterWisprTelemetryWriteKey` from `Info.plist` (or the matching
-`BETTERWISPR_TELEMETRY_*` environment variables). While both are empty the
-no-op transport is active and nothing leaves the Mac. See [privacy](../PRIVACY.md).
+sent. `HTTPTelemetryTransport` posts PostHog's ingest format — `POST <host>/batch/`
+with `{api_key, batch: [{event, distinct_id, timestamp, properties}]}`, the
+install identifier as `distinct_id` — and sets `$geoip_disable` on every event
+unless the host turns it off. `TelemetryConfiguration` reads `POSTHOG_API_KEY`
+and `POSTHOG_HOST` from the environment, falling back to the empty
+`BetterWisprTelemetryWriteKey` and `BetterWisprTelemetryEndpoint` values in
+`Info.plist`. While the key or host is missing the no-op transport is active and
+nothing leaves the Mac. See [privacy](../PRIVACY.md).
 
 ## Dictation flow
 
