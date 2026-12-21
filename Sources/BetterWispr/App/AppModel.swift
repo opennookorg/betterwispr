@@ -429,7 +429,9 @@ final class AppModel {
 
     var activeTriggerName: String {
         if formatsDictation { return settings.formatShortcut.displayName }
-        return activeTrigger?.displayName ?? settings.primaryTrigger.displayName
+        // Once fn is no longer held, only the double-tap finishes the session it handed over.
+        if activeTrigger?.isFunctionTap == true, functionPressStarted == nil { return L10n.tr("Double-tap fn") }
+        return activeTrigger?.displayName ?? settings.primaryTriggerName
     }
 
     private func pushToTalkReleased(_ trigger: DictationTrigger?) {
@@ -461,6 +463,22 @@ final class AppModel {
         doubleTap.reset()
         guard functionPressStarted != nil else { return }
         functionPressStarted = nil
+        guard phase == .preparing || phase == .recording else { return }
+        // Not from inside the event-tap callback: a slow one is what makes macOS disable the tap.
+        Task { @MainActor [weak self] in self?.dropFunctionSession() }
+    }
+
+    /// macOS disabled the tap, so the fn release never arrives: end the session the press started.
+    private func functionAborted() {
+        doubleTap.reset()
+        guard functionPressStarted != nil else { return }
+        functionPressStarted = nil
+        guard phase == .preparing || phase == .recording else { return }
+        if phase == .recording { finishRecording() } else { dropFunctionSession() }
+    }
+
+    /// Drops a function-key session with no card, because its press turned out not to be a dictation.
+    private func dropFunctionSession() {
         guard phase == .preparing || phase == .recording else { return }
         discardRecording()
         statusMessage = ""
@@ -535,6 +553,7 @@ final class AppModel {
                 functionKeyTap.onPress = { [weak self] in self?.functionPressed() }
                 functionKeyTap.onRelease = { [weak self] in self?.functionReleased() }
                 functionKeyTap.onChord = { [weak self] in self?.functionChorded() }
+                functionKeyTap.onDisabled = { [weak self] in self?.functionAborted() }
                 functionKeyTap.start()
             } else {
                 functionKeyTap.stop()

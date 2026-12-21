@@ -47,6 +47,7 @@ struct ShortcutsDialog: View {
                     stop()
                     model.resetDictationTriggers()
                 }
+                .disabled(model.isBusy)
                 Spacer()
                 Button(L10n.tr("Done")) { stop(); dismiss() }
                     .keyboardShortcut(.defaultAction)
@@ -167,12 +168,14 @@ struct ShortcutsDialog: View {
                     .foregroundStyle(.secondary)
                     .help(L10n.tr("Change %@", String(trigger.displayName)))
                     .accessibilityLabel(L10n.tr("Change %@", String(trigger.spokenName)))
+                    .disabled(model.isBusy)
                 Button { remove(trigger, from: list) } label: { Image(systemName: "trash") }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                     .foregroundStyle(.secondary)
                     .help(L10n.tr("Remove %@", String(trigger.displayName)))
                     .accessibilityLabel(L10n.tr("Remove %@", String(trigger.spokenName)))
+                    .disabled(model.isBusy)
             }
         }
         .padding(.horizontal, 16)
@@ -207,6 +210,7 @@ struct ShortcutsDialog: View {
                 .foregroundStyle(.secondary)
                 .help(L10n.tr("Add a shortcut"))
                 .accessibilityLabel(L10n.tr("Add a shortcut"))
+                .disabled(model.isBusy)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)

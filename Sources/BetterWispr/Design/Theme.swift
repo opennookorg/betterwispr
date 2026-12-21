@@ -120,11 +120,6 @@ struct KeyCap: View {
     let label: String
     let spoken: String
 
-    init(trigger: DictationTrigger) {
-        label = trigger.displayName
-        spoken = trigger.spokenName
-    }
-
     var body: some View {
         Text(label)
             .font(.callout.weight(.medium))
@@ -139,14 +134,15 @@ struct KeyCap: View {
 /// A localized sentence that draws its `%@` placeholder as the trigger's key cap.
 struct ShortcutSentence: View {
     let format: String
-    let trigger: DictationTrigger
+    let label: String
+    let spoken: String
     var spacing: CGFloat = 4
 
     var body: some View {
         if let marker = format.range(of: "%@") {
             HStack(spacing: spacing) {
                 part(format[..<marker.lowerBound])
-                KeyCap(trigger: trigger)
+                KeyCap(label: label, spoken: spoken)
                 part(format[marker.upperBound...])
             }
         } else {

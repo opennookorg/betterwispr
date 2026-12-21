@@ -151,7 +151,7 @@ struct CapsuleView: View {
         HStack(spacing: 4) {
             Text(tooltipTitle(for: target))
             if target == .microphone {
-                Text(model.settings.primaryTrigger.displayName).fontWeight(.semibold)
+                Text(model.settings.primaryTriggerName).fontWeight(.semibold)
             }
             if target == .dictation {
                 Text(L10n.tr("Esc to cancel")).foregroundStyle(.secondary)

@@ -20,6 +20,8 @@ final class FunctionKeyTap {
     var onRelease: (() -> Void)?
     /// Called when the held press turns out to be a chord, so whatever the press started can be dropped.
     var onChord: (() -> Void)?
+    /// Called when macOS disables the tap, because the release of a held press then never arrives.
+    var onDisabled: (() -> Void)?
 
     var isRunning: Bool { tap != nil }
 
@@ -77,10 +79,12 @@ final class FunctionKeyTap {
     func handle(_ proxy: CGEventTapProxy?, _ type: CGEventType, _ event: CGEvent) -> CGEvent? {
         tapProxy = proxy
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            let wasHeld = fnDownAt != nil
             heldDownEvent = nil
             heldDownPutBack = false
             fnDownAt = nil
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            if wasHeld { onDisabled?() }
             return event
         }
         let keycode = event.getIntegerValueField(.keyboardEventKeycode)

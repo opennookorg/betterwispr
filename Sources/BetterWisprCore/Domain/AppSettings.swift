@@ -252,9 +252,14 @@ public struct AppSettings: Codable, Equatable, Sendable {
     }
 
     /// The trigger hints name, so they never point at a shortcut nothing listens for: the first push-to-talk
-    /// trigger, else the first hands-free one, else the default Option Space.
-    public var primaryTrigger: DictationTrigger {
-        pushToTalkTriggers.first ?? handsFreeTriggers.first ?? .keyboard(.optionSpace)
+    /// trigger, else the first hands-free one, else the fixed double-tap of the function key, which is always on.
+    public var primaryTriggerName: String {
+        (pushToTalkTriggers.first ?? handsFreeTriggers.first)?.displayName ?? L10n.tr("Double-tap fn")
+    }
+
+    /// The primary trigger for VoiceOver, with the same fallback as `primaryTriggerName`.
+    public var primaryTriggerSpokenName: String {
+        (pushToTalkTriggers.first ?? handsFreeTriggers.first)?.spokenName ?? L10n.tr("Double-tap the function key")
     }
 
     /// Whether hints should say Hold instead of Press for the primary trigger.

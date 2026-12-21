@@ -73,7 +73,7 @@ struct HistoryView: View {
                     ContentUnavailableView(
                         L10n.tr("No Dictations"),
                         systemImage: "clock",
-                        description: Text(L10n.tr("Your saved dictations will appear here. Start speaking with %@.", String(model.settings.primaryTrigger.displayName)))
+                        description: Text(L10n.tr("Your saved dictations will appear here. Start speaking with %@.", String(model.settings.primaryTriggerName)))
                     )
                 } else {
                     ContentUnavailableView.search(text: query)

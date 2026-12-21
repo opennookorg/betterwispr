@@ -287,15 +287,18 @@ private func decodeLegacySettings(mode: String?, shortcut: [String: Any] = ["key
     #expect(model.phase != .preparing)
 }
 
-@Test func hintsNameAMouseTriggerWhenNoKeyboardTriggerIsConfigured() {
+@Test func hintsNameTheTriggerThatActuallyListens() {
     var settings = AppSettings()
     settings.pushToTalkTriggers = [.mouse(button: 3)]
     settings.handsFreeTriggers = []
     // Nothing listens for Option Space here, so the hints must not name it.
-    #expect(settings.primaryTrigger == .mouse(button: 3))
+    #expect(settings.primaryTriggerName == DictationTrigger.mouseName(3))
     #expect(settings.primaryShortcutIsHeld)
     settings.pushToTalkTriggers = []
     settings.handsFreeTriggers = [.mouse(button: 4)]
-    #expect(settings.primaryTrigger == .mouse(button: 4))
+    #expect(settings.primaryTriggerName == DictationTrigger.mouseName(4))
     #expect(!settings.primaryShortcutIsHeld)
+    // With no listed trigger, the fixed double-tap is the only one left.
+    settings.handsFreeTriggers = []
+    #expect(settings.primaryTriggerName == L10n.tr("Double-tap fn"))
 }
