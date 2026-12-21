@@ -234,7 +234,11 @@
 "Codex transcription took too long. Check your connection or try a shorter recording." = "La transcription Codex a pris trop de temps. Vérifiez votre connexion ou essayez un enregistrement plus court.";
 "Codex · Subscription" = "Codex · Abonnement";
 "Cohere Transcribe" = "Cohere Transcribe";
+"Cohere Transcribe 2" = "Cohere Transcribe 2";
+"Cohere Transcribe 2 Nano" = "Cohere Transcribe 2 Nano";
+"Cohere's large model for 14 languages, with punctuation. It detects the spoken language, uses about 4 GB of memory while loaded and is slower than Nano." = "Grand modèle de Cohere pour 14 langues, avec ponctuation. Il détecte la langue parlée, utilise environ 4 Go de mémoire une fois chargé et est plus lent que Nano.";
 "Cohere's model for 14 languages, with punctuation. It can't detect the language, so choose the spoken language in Settings." = "Modèle de Cohere pour 14 langues, avec ponctuation. Il ne détecte pas la langue : choisissez la langue parlée dans les Réglages.";
+"Cohere's small model for 14 languages, with punctuation. It detects the spoken language." = "Petit modèle de Cohere pour 14 langues, avec ponctuation. Il détecte la langue parlée.";
 "Combine the full transcript and your current thoughts using %@" = "Combiner la transcription complète et vos notes actuelles avec %@";
 "Command" = "Commande";
 "Configure and test notes models…" = "Configurer et tester les modèles de notes…";
@@ -1069,9 +1073,11 @@
 "~1.6 GB" = "~1,6 Go";
 "~2.2 GB" = "~2,2 Go";
 "~330 MB" = "~330 Mo";
+"~4.3 GB" = "~4,3 Go";
 "~490 MB" = "~490 Mo";
 "~560 MB" = "~560 Mo";
 "~580 MB" = "~580 Mo";
+"~585 MB" = "~585 Mo";
 "~650 MB" = "~650 Mo";
 "~720 MB" = "~720 Mo";
 "~730 MB" = "~730 Mo";
