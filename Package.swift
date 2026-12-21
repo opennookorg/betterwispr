@@ -12,7 +12,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", exact: "1.1.0"),
-        .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.17.5"),
+        .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.7"),
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.0"),
         .package(url: "https://github.com/mattt/llama.swift", exact: "2.10549.0")
     ],
