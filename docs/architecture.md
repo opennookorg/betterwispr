@@ -1011,6 +1011,17 @@ to a FluidAudio version, repository and download size. The `modelName` must equa
 the repository's `folderName`, because FluidAudio loads files from that folder.
 Model IDs are persisted, so renaming/removing one requires a fallback or migration.
 
+Cohere entries use `.cohere`, and `CohereProvider.checkpoint(for:)` maps each
+catalog ID to the FluidAudio checkpoint it loads, so a Cohere catalog ID must also
+stay in that switch. Every checkpoint installs into `Models/Cohere/<folderName>`
+with its own `.betterwispr-installed` marker and its own required-file set, so two
+Cohere models coexist and are tracked separately: Cohere Transcribe keeps the v2
+decoder it shipped with, while the 2.0 models use the encoder and decoder
+FluidAudio ships today and are decoded long-form by FluidAudio's own chunker.
+`CohereProvider.language(for:checkpoint:)` passes a fixed language to a checkpoint
+whose decoder requires one and `nil` to a checkpoint that detects the language,
+which is what lets Spoken language stay on automatic.
+
 Verify that the model/tokenizer match before presenting the entry as supported.
 Download once, quit the app, disconnect networking, then prepare and transcribe
 again. Test cancellation, corrupt/incomplete files and insufficient storage.
