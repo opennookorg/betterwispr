@@ -194,7 +194,7 @@ struct ShortcutsDialog: View {
                 .background(Color.accentColor.opacity(0.15), in: .rect(cornerRadius: 6, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.accentColor.opacity(0.4)))
                 .accessibilityLabel(L10n.tr("%@, waiting for keys", L10n.tr("Add a shortcut")))
-            Text(L10n.tr("A key combination, a modifier alone or a side mouse button. Esc cancels."))
+            Text(L10n.tr("A key combination, a modifier alone, two modifiers together or a side mouse button. Esc cancels."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
             Spacer()
