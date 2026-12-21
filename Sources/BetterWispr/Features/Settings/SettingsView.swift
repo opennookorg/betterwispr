@@ -381,6 +381,12 @@ struct SettingsView: View {
                     Label(L10n.tr("Built-in models process speech on this Mac. A selected API connection sends audio to its endpoint. Codex subscription transcription sends audio directly to ChatGPT through an unofficial endpoint. Temporary recordings are removed after processing; external providers control their own retention."), systemImage: "lock.shield")
                 }
 
+                SettingsSection(L10n.tr("Privacy")) {
+                    SettingToggle(L10n.tr("Share anonymous usage data"), caption: L10n.tr("Counts, never content: app and macOS version, chip type, how long and how many words each dictation had, its speech model, whether formatting ran, whether transcription failed, models added or removed, when meeting notes start and stop, onboarding steps reached, and which settings you change, as the setting name and chosen option."), isOn: setting(\.telemetryEnabled))
+                } footer: {
+                    Text(L10n.tr("Never sent: recordings, transcripts, clipboard contents, window titles, file paths, meeting content, prompts or API keys. A random install ID in your Keychain stands in for an account and is replaced when you turn this off. Turning this off stops every send at once and deletes queued events; unsent events otherwise stay on this Mac, at most 500."))
+                }
+
                 SettingsSection(L10n.tr("Voice commands")) {
                     ForEach(Array(Self.voiceCommands.enumerated()), id: \.offset) { index, command in
                         if index > 0 { RowDivider() }

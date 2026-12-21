@@ -2412,6 +2412,35 @@ are willing to send to that app's provider.
 - [ ] Watch a network monitor while an app calls the tools. The `BetterWispr
   --mcp` process makes no connections.
 
+## Usage telemetry check, 2026-12-21
+
+`TelemetryTests` cover the queue bound and persistence, batch splitting, retry
+and its limit, the bounded flush, the opt-out path, the install identifier, the
+transport configuration and the redaction boundary. They never open a socket.
+The app ships with no collector configured, so `NoOpTelemetryTransport` is
+active and nothing leaves the Mac.
+
+- [ ] Build the app with no telemetry keys. Settings > Privacy shows Share
+  anonymous usage data on. Watch a network monitor through a launch, a dictation
+  and a quit: the app makes no request, and no `telemetry-queue.json` appears in
+  `~/Library/Application Support/BetterWispr/`.
+- [ ] To watch a batch, set `POSTHOG_HOST` to a local HTTP echo server (loopback
+  is allowed over http) and `POSTHOG_API_KEY` to a test value for the app process
+  only, then dictate once and quit. The request goes to `<host>/batch/` with
+  `api_key`, and a `batch` holding one `dictation_completed` entry whose
+  properties name the duration and word-count buckets, the engine, the model ID,
+  the app version, the macOS version, the architecture and `$geoip_disable:
+  true`. It contains no transcript, path or prompt.
+- [ ] With that collector stopped, queue three dictations and quit within two
+  seconds. The queue file holds the events; start the app with the collector
+  running and they arrive as one batch, without duplicates in the app's history.
+- [ ] Turn Share anonymous usage data off while events are queued. The queue
+  file is gone, the Keychain item `com.betterwispr.telemetry` (`install-id`) is
+  gone, and no request is sent. Turn it on again and a new install ID appears in
+  the next batch.
+- [ ] Quit within two seconds of a dictation. The app leaves promptly and the
+  unsent events stay queued for the next launch.
+
 ## Accuracy
 
 - [ ] Follow [the corpus and scoring protocol](accuracy.md). Use consented natural
