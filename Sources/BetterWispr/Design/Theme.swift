@@ -117,30 +117,36 @@ struct PageLink: View {
 }
 
 struct KeyCap: View {
-    let shortcut: DictationShortcut
+    let label: String
+    let spoken: String
+
+    init(trigger: DictationTrigger) {
+        label = trigger.displayName
+        spoken = trigger.spokenName
+    }
 
     var body: some View {
-        Text(shortcut.displayName)
+        Text(label)
             .font(.callout.weight(.medium))
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
             .background(Color.primary.opacity(0.07), in: .rect(cornerRadius: 5, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Color.primary.opacity(0.12)))
-            .accessibilityLabel(shortcut.spokenName)
+            .accessibilityLabel(spoken)
     }
 }
 
-/// A localized sentence that draws its `%@` placeholder as the shortcut's key cap.
+/// A localized sentence that draws its `%@` placeholder as the trigger's key cap.
 struct ShortcutSentence: View {
     let format: String
-    let shortcut: DictationShortcut
+    let trigger: DictationTrigger
     var spacing: CGFloat = 4
 
     var body: some View {
         if let marker = format.range(of: "%@") {
             HStack(spacing: spacing) {
                 part(format[..<marker.lowerBound])
-                KeyCap(shortcut: shortcut)
+                KeyCap(trigger: trigger)
                 part(format[marker.upperBound...])
             }
         } else {

@@ -151,7 +151,7 @@ struct CapsuleView: View {
         HStack(spacing: 4) {
             Text(tooltipTitle(for: target))
             if target == .microphone {
-                Text(model.settings.primaryShortcut.displayName).fontWeight(.semibold)
+                Text(model.settings.primaryTrigger.displayName).fontWeight(.semibold)
             }
             if target == .dictation {
                 Text(L10n.tr("Esc to cancel")).foregroundStyle(.secondary)
@@ -379,7 +379,7 @@ struct CapsuleView: View {
             HStack(spacing: 0) {
                 Button {
                     model.meetingDetector.dismiss()
-                    model.startNotetaker()
+                    model.startNotetaker(detectedCall: meeting)
                 } label: {
                     Text(L10n.tr("Start notetaker"))
                         .font(.system(size: 12, weight: .semibold))

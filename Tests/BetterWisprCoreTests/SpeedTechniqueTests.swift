@@ -1,4 +1,5 @@
 import AVFoundation
+import FluidAudio
 import Foundation
 import Testing
 @testable import BetterWisprCore
@@ -68,6 +69,8 @@ import Testing
 @Test func warmUpClipIsOneQuietSecondThatWhisperStillTranscribes() throws {
     let url = try WarmUpClip.url()
     #expect(try WarmUpClip.url() == url)
+    // A cached clip of the older, quieter amplitude must not be reused.
+    #expect(url.lastPathComponent == "betterwispr-warm-up-noise.caf")
     let file = try AVAudioFile(forReading: url)
     #expect(file.processingFormat.sampleRate == 16_000)
     #expect(file.processingFormat.channelCount == 1)
@@ -76,7 +79,9 @@ import Testing
     try file.read(into: buffer)
     let samples = Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
     #expect(WhisperKitProvider.containsSignal(in: samples))
-    #expect(samples.allSatisfy { abs($0) <= 0.001 })
+    // Cohere Transcribe 2 skips windows it measures as silent, so a quieter clip would never reach its encoder.
+    #expect(!CoherePipeline.isEffectivelySilent(samples[...]))
+    #expect(samples.allSatisfy { abs($0) <= 0.01 })
 }
 
 @Test func notesPresetsAreValidConnectionsAndUseTheirHostsFastFields() throws {

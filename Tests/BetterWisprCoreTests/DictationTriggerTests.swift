@@ -246,3 +246,33 @@ private func decodeLegacySettings(mode: String?) throws -> AppSettings {
     #expect(model.settings.pushToTalkTriggers == [.keyboard(.optionSpace)])
     #expect(try store.load().settings.handsFreeTriggers.isEmpty)
 }
+
+@Test @MainActor func anotherTriggersReleaseDoesNotFinishAHeldDictation() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let model = AppModel(store: LocalStore(directory: folder), startsServices: false)
+    model.settings.soundEffects = false
+    defer { model.discardRecording() }
+    model.applyDictationTriggers(pushToTalk: [.keyboard(.optionSpace), .mouse(button: 4)], handsFree: [])
+    model.triggerPressed(.mouse(button: 4))
+    #expect(model.phase == .preparing && model.isHeldSession)
+    // A second trigger pressed during the hold is ignored, and so is its release.
+    model.triggerReleased(.keyboard(.optionSpace))
+    #expect(model.phase == .preparing)
+    #expect(model.activeTrigger == .mouse(button: 4))
+    model.triggerReleased(.mouse(button: 4))
+    #expect(model.phase != .preparing)
+}
+
+@Test func hintsNameAMouseTriggerWhenNoKeyboardTriggerIsConfigured() {
+    var settings = AppSettings()
+    settings.pushToTalkTriggers = [.mouse(button: 3)]
+    settings.handsFreeTriggers = []
+    // Nothing listens for Option Space here, so the hints must not name it.
+    #expect(settings.primaryTrigger == .mouse(button: 3))
+    #expect(settings.primaryShortcutIsHeld)
+    settings.pushToTalkTriggers = []
+    settings.handsFreeTriggers = [.mouse(button: 4)]
+    #expect(settings.primaryTrigger == .mouse(button: 4))
+    #expect(!settings.primaryShortcutIsHeld)
+}

@@ -2,6 +2,7 @@ import AppKit
 import BetterWisprCore
 import Carbon.HIToolbox
 @preconcurrency import CoreGraphics
+import IOKit.hidsystem
 import OSLog
 
 /// Consumes the fn key (keycode 63) and the separate Globe key pair (keycode 179) macOS 26 sends, so macOS's

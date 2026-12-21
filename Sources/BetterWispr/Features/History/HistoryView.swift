@@ -5,6 +5,7 @@ struct HistoryView: View {
     @Bindable var model: AppModel
     @State private var query = ""
     @State private var transcriptToDelete: Transcript?
+    @State private var pendingCleanAll = false
 
     private var filteredHistory: [Transcript] {
         query.isEmpty ? model.history : model.history.filter { $0.text.localizedStandardContains(query) }
@@ -56,6 +57,14 @@ struct HistoryView: View {
             }
         }
         .listStyle(.inset)
+        .toolbar {
+            ToolbarItem {
+                Button(L10n.tr("Clean now…"), role: .destructive) { pendingCleanAll = true }
+                    .disabled(model.history.isEmpty && model.failedDictations.isEmpty)
+                    .help(L10n.tr("Delete every saved dictation right away"))
+                    .accessibilityLabel(L10n.tr("Clean now"))
+            }
+        }
         .overlay {
             if filteredHistory.isEmpty {
                 if query.isEmpty, !model.failedDictations.isEmpty {
@@ -64,7 +73,7 @@ struct HistoryView: View {
                     ContentUnavailableView(
                         L10n.tr("No Dictations"),
                         systemImage: "clock",
-                        description: Text(L10n.tr("Your saved dictations will appear here. Start speaking with %@.", String(model.settings.primaryShortcut.displayName)))
+                        description: Text(L10n.tr("Your saved dictations will appear here. Start speaking with %@.", String(model.settings.primaryTrigger.displayName)))
                     )
                 } else {
                     ContentUnavailableView.search(text: query)
@@ -83,6 +92,12 @@ struct HistoryView: View {
             }
         } message: {
             Text(L10n.tr("This removes the saved text from this Mac. It cannot be undone."))
+        }
+        .alert(L10n.tr("Delete all dictations?"), isPresented: $pendingCleanAll) {
+            Button(L10n.tr("Clean now"), role: .destructive) { model.deleteAllHistory() }
+            Button(L10n.tr("Cancel"), role: .cancel) {}
+        } message: {
+            Text(model.cleanAllHistoryMessage)
         }
     }
 

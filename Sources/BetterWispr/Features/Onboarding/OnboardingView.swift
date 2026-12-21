@@ -57,7 +57,7 @@ struct OnboardingView: View {
     private var speechChoices: [SpeechModel] {
         Self.speechChoices(from: model.models, appleSpeechAvailable: appleSpeechAvailable)
     }
-    private var shortcut: String { model.settings.primaryShortcut.displayName }
+    private var shortcut: String { model.settings.primaryTrigger.displayName }
 
     var body: some View {
         VStack(spacing: 0) {

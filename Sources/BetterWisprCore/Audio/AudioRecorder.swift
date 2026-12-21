@@ -145,11 +145,12 @@ public final class AudioRecorder {
         }
     }
 
-    /// Deletes dictation audio left by a crash; a day's grace spares a recording another running copy is still writing.
+    /// Deletes dictation audio left by a crash, recordings and the clips encoded for upload alike; a day's grace spares
+    /// a recording another running copy is still writing.
     public static func removeLeftovers(in folder: URL = FileManager.default.temporaryDirectory, now: Date = Date()) {
         let prefix = "betterwispr-"
         let items = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        for url in items where url.pathExtension == "caf" {
+        for url in items where url.pathExtension == "caf" || url.pathExtension == "m4a" {
             let name = url.deletingPathExtension().lastPathComponent
             guard name.hasPrefix(prefix), UUID(uuidString: String(name.dropFirst(prefix.count))) != nil else { continue }
             let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now

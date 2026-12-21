@@ -80,7 +80,7 @@ struct HomeView: View {
                             format: model.settings.primaryShortcutIsHeld
                                 ? L10n.tr("Hold %@ in any app and your words will show up here.")
                                 : L10n.tr("Press %@ in any app and your words will show up here."),
-                            shortcut: model.settings.primaryShortcut)
+                            trigger: model.settings.primaryTrigger)
                         .foregroundStyle(.secondary)
                     } else {
                         Text(L10n.tr("Turn on Save dictation history to find and reuse what you said."))
@@ -192,7 +192,7 @@ private struct DictationPanel: View {
                 format: model.settings.primaryShortcutIsHeld
                     ? L10n.tr("Hold %@ in any app and start talking.")
                     : L10n.tr("Press %@ in any app and start talking."),
-                shortcut: model.settings.primaryShortcut, spacing: 5)
+                trigger: model.settings.primaryTrigger, spacing: 5)
             .foregroundStyle(.secondary)
         }
     }
