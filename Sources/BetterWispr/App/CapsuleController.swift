@@ -215,12 +215,14 @@ final class CapsuleController {
     private func reposition(animated: Bool) {
         let previous = placementShown
         let holdsPill = animated && previous != placement
+        // Read the pill's place on screen before the panel changes size, or the reading uses the new height.
+        let resting = holdsPill ? pillOnScreen() : nil
         if panel.frame.size != placement.panelSize {
             panel.setFrame(NSRect(origin: panel.frame.origin, size: placement.panelSize), display: false)
         }
         guard let origin = restingOrigin() else { return }
         placementShown = placement
-        if holdsPill { holdPill(from: previous) }
+        if let resting { holdPill(at: resting.center, size: resting.size, from: previous) }
         glide(to: origin, animated: animated && panel.isVisible)
     }
 
@@ -237,15 +239,25 @@ final class CapsuleController {
                            visibleFrame: screen.visibleFrame, safeTop: screen.safeAreaInsets.top)
     }
 
+    /// The pill's centre on screen and its size in the layout the panel shows right now.
+    private func pillOnScreen() -> (center: CGPoint, size: CGSize)? {
+        guard let surface = hover.surface else { return nil }
+        return (CGPoint(x: panel.frame.minX + surface.midX, y: panel.frame.maxY - surface.midY), surface.size)
+    }
+
     /// Sets the panel origin so the pill keeps its place on screen while its content turns and re-anchors.
-    private func holdPill(from previous: CapsulePlacement?) {
-        guard let surface = hover.surface else { return }
+    private func holdPill(at center: CGPoint, size: CGSize, from previous: CapsulePlacement?) {
+        panel.setFrameOrigin(Self.origin(holdingPillAt: center, size: size, from: previous,
+                                         placement: placement, panel: panel.frame.size))
+    }
+
+    /// The panel origin that keeps a pill of `size` centred at `center`, given the layout it came from.
+    static func origin(holdingPillAt center: CGPoint, size: CGSize, from previous: CapsulePlacement?,
+                       placement: CapsulePlacement, panel: CGSize) -> CGPoint {
         let turned = (previous?.restsAtBottom ?? true) != placement.restsAtBottom
-        let size = turned ? CGSize(width: surface.height, height: surface.width) : surface.size
-        let center = CGPoint(x: panel.frame.minX + surface.midX, y: panel.frame.maxY - surface.midY)
-        let offset = placement.pillOffset(for: size, in: panel.frame.size)
-        panel.setFrameOrigin(CGPoint(x: center.x - offset.x - size.width / 2,
-                                     y: center.y - offset.y - size.height / 2))
+        let pill = turned ? CGSize(width: size.height, height: size.width) : size
+        let offset = placement.pillOffset(for: pill, in: panel)
+        return CGPoint(x: center.x - offset.x - pill.width / 2, y: center.y - offset.y - pill.height / 2)
     }
 
     /// Glides the panel to `origin` on the spring the capsule content uses, from wherever it is now.
@@ -288,7 +300,7 @@ final class CapsuleController {
         return CGPoint(x: frame.midX - size.width / 2, y: min(visibleFrame.maxY, frame.maxY - safeTop) - size.height - 4)
     }
 
-    /// The frontmost app's on-screen windows, largest first, so the capsule follows focus even when the pointer never moved.
+    /// The frontmost app's on-screen windows in front-to-back order, so the capsule follows the window in use even when the pointer never moved.
     static func frontmostWindows(excluding windowNumber: Int) -> [CGRect] {
         guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
               let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
@@ -300,7 +312,6 @@ final class CapsuleController {
                   let bounds = window[kCGWindowBounds as String] as? NSDictionary else { return nil }
             return CGRect(dictionaryRepresentation: bounds)
         }
-        .sorted { $0.width * $0.height > $1.width * $1.height }
     }
 
     /// The screen, by index into `screens` (the first is the primary display), holding most of the frontmost sizable window in Quartz `windows`.

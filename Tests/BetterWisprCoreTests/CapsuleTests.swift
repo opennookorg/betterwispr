@@ -577,6 +577,28 @@ func pendingSendStaysCancellableThroughTheFinalPromptCheck(delay: Duration) asyn
     #expect(CapsulePlacement.rightEdge.pillOffset(for: upright, in: sidePanel) == CGPoint(x: 188, y: 160))
 }
 
+@Test @MainActor func aPlacementChangeKeepsThePillWhereItWasOnScreen() {
+    let center = CGPoint(x: 756, y: 945)
+    let side = CapsulePlacement.leftEdge.panelSize
+    let turned = CapsuleController.origin(holdingPillAt: center, size: CGSize(width: 108, height: 28),
+                                          from: .bottomCenter, placement: .leftEdge, panel: side)
+    let upright = CapsulePlacement.leftEdge.pillOffset(for: CGSize(width: 28, height: 108), in: side)
+    #expect(turned.x + upright.x + 14 == center.x && turned.y + upright.y + 54 == center.y)
+
+    let flat = CapsulePlacement.bottomLeft.panelSize
+    let slid = CapsuleController.origin(holdingPillAt: center, size: CGSize(width: 108, height: 28),
+                                        from: .bottomCenter, placement: .bottomLeft, panel: flat)
+    let laying = CapsulePlacement.bottomLeft.pillOffset(for: CGSize(width: 108, height: 28), in: flat)
+    #expect(slid.x + laying.x + 54 == center.x && slid.y + laying.y + 14 == center.y)
+}
+
+@Test @MainActor func theWindowInUseDecidesTheScreenEvenWhenAnotherOfItsWindowsIsLarger() {
+    let screens = [CGRect(x: 0, y: 0, width: 1512, height: 982), CGRect(x: 1512, y: 0, width: 1920, height: 1080)]
+    let frontToBack = [CGRect(x: 100, y: 100, width: 900, height: 600), CGRect(x: 1600, y: 100, width: 1600, height: 900)]
+    #expect(CapsuleController.screenIndex(showing: frontToBack, in: screens) == 0)
+    #expect(CapsuleController.screenIndex(showing: frontToBack.reversed(), in: screens) == 1)
+}
+
 @Test @MainActor func meetingPromptFollowsTheScreenHoldingTheCallWindow() {
     let screens = [CGRect(x: 0, y: 0, width: 1512, height: 982), CGRect(x: 1512, y: -200, width: 1920, height: 1080)]
     #expect(CapsuleController.screenIndex(showing: [CGRect(x: 1600, y: 300, width: 1200, height: 800)], in: screens) == 1)
