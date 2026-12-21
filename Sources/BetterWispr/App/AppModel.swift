@@ -632,7 +632,8 @@ final class AppModel {
                     if functionKeyWanted { failed.append((.functionTap, error)) }
                 }
             }
-            if functionTapShortcut.isRegistered {
+            // Only a fn that dictates can meet a chord, so the key monitors stay off for everyone else.
+            if functionTapShortcut.isRegistered, functionKeyWanted {
                 functionTapShortcut.onChordWhilePressed = { [weak self] in self?.functionChorded() }
                 startFunctionKeyChordMonitor()
             } else {

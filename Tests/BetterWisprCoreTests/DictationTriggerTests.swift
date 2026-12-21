@@ -130,9 +130,9 @@ import Testing
     model.triggerReleased(trigger)
     // A quick tap keeps listening instead of finishing, the way the old Hold or tap mode behaved.
     #expect(model.phase == .preparing && !model.isHeldSession)
-    // Pressing it again finishes that session rather than starting another one.
-    model.triggerPressed(trigger)
-    #expect(model.phase == .preparing && model.isHeldSession == false)
+    // The tap belongs to the inherited trigger only, so a trigger added later still holds and finishes.
+    #expect(!model.settings.tapsToHandsFree(.keyboard(.fnControl)))
+    #expect(!model.settings.tapsToHandsFree(.mouse(button: 4)))
 }
 
 @Test func aLegacyToggleShortcutBecomesHandsFree() throws {

@@ -116,13 +116,14 @@ final class GlobalShortcut {
     func handleModifierEvent(_ event: NSEvent, shortcut: DictationShortcut) {
         if shortcut.isPlainChord, event.type == .flagsChanged { return handlePlainChordEvent(event, shortcut: shortcut) }
         let chord = shortcut.modifiers.contains(.function)
-        guard event.type == .flagsChanged, chord || event.keyCode == shortcut.keyCode,
-              let mask = Self.modifierMasks[Int(shortcut.keyCode)] else { return }
+        guard event.type == .flagsChanged, let mask = Self.modifierMasks[Int(shortcut.keyCode)] else { return }
+        // Another modifier went down while this one is held, so the press is a chord rather than a dictation of its own.
         if modifierPressed, event.keyCode != shortcut.keyCode,
            let other = Self.modifierMasks[Int(event.keyCode)],
            event.modifierFlags.rawValue & UInt(other) != 0 {
             onChordWhilePressed?()
         }
+        guard chord || event.keyCode == shortcut.keyCode else { return }
         let pressed = event.modifierFlags.rawValue & UInt(mask) != 0 && (!chord || event.modifierFlags.contains(.function))
         guard pressed != modifierPressed else { return }
         // Only start with this modifier alone; always deliver its matching release.

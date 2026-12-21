@@ -410,8 +410,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
             handsFreeTriggers = [.keyboard(shortcut)]
         } else {
             pushToTalkTriggers = [.keyboard(shortcut)]
-            // Hold or tap, and the mode a workspace saved before there was one, kept listening hands-free on a quick tap.
-            if dictationMode != .holdOnly, tapToHandsFreeShortcut == nil { tapToHandsFreeShortcut = shortcut }
+            // Hold or tap, and the mode a workspace saved before there was one, kept listening hands-free on a quick
+            // tap. fn is left out, since its presses go through the double-tap tracker instead.
+            if dictationMode != .holdOnly, !DictationTrigger.keyboard(shortcut).isFunctionTap, tapToHandsFreeShortcut == nil {
+                tapToHandsFreeShortcut = shortcut
+            }
         }
         handsFreeTriggers = try container.decodeIfPresent([DictationTrigger].self, forKey: .handsFreeTriggers) ?? handsFreeTriggers
         cancelShortcut = try container.decodeIfPresent(DictationShortcut.self, forKey: .cancelShortcut)
