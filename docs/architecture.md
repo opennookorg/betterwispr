@@ -166,7 +166,9 @@ the policy immediately and persist through the existing workspace store.
    context is captured for the mode chosen at the start, so a trigger word can
    turn it off but not on. A saved mode with an unknown cleanup or tone makes the
    workspace unreadable and leaves the file untouched.
-   Vocabulary runs last so it can restore names a tone lowercased.
+   Vocabulary runs last so it can restore names a tone lowercased. With the
+   opt-in “Remove final period”, one closing period or full stop is then dropped
+   in any language, while the raw text stays as recognized.
    Keep both raw and final text, plus the destination bundle ID and vocabulary
    fix count for Insights; save a transcript only when history is enabled.
 6. Deliver through clipboard/guarded paste when enabled. Only paste if the
