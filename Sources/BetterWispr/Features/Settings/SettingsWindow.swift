@@ -261,7 +261,7 @@ struct SettingsEntry: Identifiable {
             SettingsEntry(id: "sendDelay", tab: .output, section: send, title: L10n.tr("Wait before sending"), detail: L10n.tr("The capsule counts down before the send key. Dictate again during it to add more, and the next dictation sends both, or click Don’t send."), revealedBy: "sendToClaude"),
             SettingsEntry(id: "sendKeys", tab: .output, section: sendKeys, title: sendKeys, detail: L10n.tr("Add App…")),
 
-            SettingsEntry(id: "showCapsule", tab: .feedback, section: capsule, title: L10n.tr("Floating recording capsule"), detail: L10n.tr("A small voice control at the bottom of your screen.")),
+            SettingsEntry(id: "showCapsule", tab: .feedback, section: capsule, title: L10n.tr("Floating recording capsule"), detail: L10n.tr("A small voice control at the edge of your screen.")),
             SettingsEntry(id: "capsulePosition", tab: .feedback, section: capsule, title: L10n.tr("Capsule position"), detail: L10n.tr("Where the capsule rests: along the bottom or on the side of your screen. You can also right-click the capsule to move or hide it.")),
             SettingsEntry(id: "hideCapsule", tab: .feedback, section: capsule, title: L10n.tr("Hide capsule while dictating")),
             SettingsEntry(id: "liveText", tab: .feedback, section: capsule, title: L10n.tr("Show words as you speak"), detail: L10n.tr("Previews Parakeet’s recognition in the capsule while you record. The pasted text is still the full recognition.")),

@@ -301,7 +301,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var feedback: some View {
         SettingsSection(L10n.tr("Recording capsule")) {
-            SettingToggle(L10n.tr("Floating recording capsule"), caption: L10n.tr("A small voice control at the bottom of your screen."), isOn: setting(\.showCapsule))
+            SettingToggle(L10n.tr("Floating recording capsule"), caption: L10n.tr("A small voice control at the edge of your screen."), isOn: setting(\.showCapsule))
                 .settingAnchor("showCapsule")
             SettingRow(L10n.tr("Capsule position"), caption: L10n.tr("Where the capsule rests: along the bottom or on the side of your screen. You can also right-click the capsule to move or hide it.")) {
                 CapsulePlacementControl(placement: setting(\.capsulePlacement))
