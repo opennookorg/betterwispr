@@ -12,6 +12,9 @@ All notable changes to BetterWispr are listed here. The format follows
 ### Changed
 - FluidAudio 0.18.7 replaces 0.17.5, which the Cohere Transcribe 2 models need.
 
+### Fixed
+- Detect Google Meet calls whose browser window title uses a nonbreaking space in "Google Meet". Meeting detection now treats Unicode whitespace as ordinary spaces when matching window titles.
+
 ## [0.1.6] - 2026-11-13
 
 ### Added
