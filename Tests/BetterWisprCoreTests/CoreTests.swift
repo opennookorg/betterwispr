@@ -28,10 +28,11 @@ import Testing
     #expect(try String(contentsOf: store.stateURL, encoding: .utf8) == "broken")
 }
 
-@Test func aWorkspaceSavedBeforeMusicModeDefaultsItOnAndClampsVolume() throws {
+@Test func aWorkspaceSavedBeforeMusicModeKeepsItsOwnTogglesAndClampsVolume() throws {
     let saved = #"{"autoPaste":true,"language":"auto","launchAtLogin":false,"muteOtherAppsWhileDictating":false,"pauseMediaWhileDictating":false,"saveHistory":true,"selectedModelID":"parakeet-v3","showCapsule":true,"silenceThreshold":0.002,"mediaDefaultsVersion":1}"#
     let settings = try JSONDecoder().decode(AppSettings.self, from: Data(saved.utf8))
-    #expect(settings.musicModeWhileDictating)
+    #expect(!settings.musicModeWhileDictating)
+    #expect(AppSettings().musicModeWhileDictating)
     #expect(settings.musicModeVolumeLevel == 0.30)
     #expect(!settings.pauseMediaWhileDictating)
     #expect(!settings.muteOtherAppsWhileDictating)
@@ -87,7 +88,7 @@ import Testing
     #expect(!settings.hideCapsuleWhileDictating)
     #expect(settings.showNoSpeechNotice)
     #expect(DictationSound.allCases.map(settings.soundName) == ["Tink", "Purr", "Bottle", "Basso"])
-    #expect(settings.musicModeWhileDictating)
+    #expect(!settings.musicModeWhileDictating)
     #expect(settings.musicModeVolumeLevel == 0.30)
     #expect(settings.pauseMediaWhileDictating)
     #expect(settings.muteOtherAppsWhileDictating)

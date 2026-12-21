@@ -230,7 +230,7 @@ struct SettingsView: View {
                         }
                     }
                     RowDivider()
-                    SettingToggle(L10n.tr("Music mode"), caption: L10n.tr("Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on. Nothing is lowered during a call or meeting recording. On by default. On macOS 14.2 and later it lowers every app, and macOS asks to use system audio the first time it runs; before that, only Music and Spotify are lowered."), isOn: musicModeWhileDictating)
+                    SettingToggle(L10n.tr("Music mode"), caption: L10n.tr("Lowers other apps’ audio, such as YouTube Music, Spotify and Music, while you speak, then brings it back up. Replaces Pause music and Mute other apps while on; during a call it pauses or mutes them the way those settings did. Nothing is lowered during a meeting recording. On in a new workspace, and off in one saved before Music mode existed, so an upgrade keeps the setting you had. On macOS 14.2 and later it lowers every app, and macOS asks to use system audio the first time it runs; before that, only Music and Spotify are lowered."), isOn: musicModeWhileDictating)
                     if model.settings.musicModeWhileDictating {
                         RowDivider()
                         SettingRow(L10n.tr("Volume while dictating"), caption: L10n.tr("How loud other apps’ audio stays while you speak.")) {
@@ -249,13 +249,13 @@ struct SettingsView: View {
                     }
                     RowDivider()
                     SettingToggle(L10n.tr("Pause music while dictating"), caption: model.settings.musicModeWhileDictating
-                                      ? L10n.tr("Turn off Music mode to use this instead.")
+                                      ? L10n.tr("Music mode replaces this. Turn it off to use it instead.")
                                       : L10n.tr("Pauses Music and Spotify while you speak, then resumes them. On by default. macOS asks for permission for each of these apps that is open when BetterWispr starts or when you turn this on."), isOn: pauseMediaWhileDictating)
                         .disabled(model.settings.musicModeWhileDictating)
                     if #available(macOS 14.2, *) {
                         RowDivider()
                         SettingToggle(L10n.tr("Mute other apps while dictating"), caption: model.settings.musicModeWhileDictating
-                                          ? L10n.tr("Turn off Music mode to use this instead.")
+                                          ? L10n.tr("Music mode replaces this. Turn it off to use it instead.")
                                           : L10n.tr("Silences other apps, such as a video in your browser, while you speak. Videos keep playing silently, and your volume and mute settings don’t change. Nothing is muted if meeting notes are recording, or if a browser or a known call app such as Zoom, Teams or FaceTime is using the microphone when you start. Any other call goes silent while you speak. On by default. macOS asks to use system audio the first time it mutes. Whether other apps come back on their own if BetterWispr crashes during a dictation hasn’t been tested."), isOn: muteOtherAppsWhileDictating)
                             .disabled(model.settings.musicModeWhileDictating)
                     }

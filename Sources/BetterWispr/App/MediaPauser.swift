@@ -91,6 +91,9 @@ final class MediaPauser {
         if #available(macOS 14.2, *) { true } else { false }
     }
 
+    /// Whether a known call app or a browser is recording, so Music mode leaves the call alone.
+    var isInCall: Bool { callInProgress() }
+
     /// Lowers other apps' audio unless a call may be running, so nothing changes volume mid-call.
     func duck(to factor: Float) {
         guard !callInProgress() else { return }

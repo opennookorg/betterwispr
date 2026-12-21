@@ -171,15 +171,19 @@ final class AppModel {
             }
             if phase.armsCancelShortcut != oldValue.armsCancelShortcut { onBusyChange?(phase.armsCancelShortcut) }
             switch (oldValue == .recording, phase == .recording) {
-            case (false, true) where settings.musicModeWhileDictating && meetings.capturingID == nil: mediaPauser.duck(to: settings.musicModeVolumeLevel)
-            case (false, true) where settings.muteOtherAppsWhileDictating && meetings.capturingID == nil: mediaPauser.muteOtherApps()
+            case (false, true) where meetings.capturingID == nil:
+                if settings.musicModeWhileDictating, !mediaPauser.isInCall {
+                    mediaPauser.duck(to: settings.musicModeVolumeLevel)
+                } else if settings.muteOtherAppsWhileDictating {
+                    mediaPauser.muteOtherApps()
+                }
             case (true, false):
                 mediaPauser.unmuteOtherApps()
                 mediaPauser.restoreVolume()
             default: break
             }
             switch (oldValue.holdsMicrophone, phase.holdsMicrophone) {
-            case (false, true) where !settings.musicModeWhileDictating && settings.pauseMediaWhileDictating: mediaPauser.pause()
+            case (false, true) where settings.pauseMediaWhileDictating && (!settings.musicModeWhileDictating || mediaPauser.isInCall): mediaPauser.pause()
             case (true, false): mediaPauser.resume()
             default: break
             }

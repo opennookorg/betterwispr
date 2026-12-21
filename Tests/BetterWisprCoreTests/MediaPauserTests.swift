@@ -510,6 +510,22 @@ private final class FakeTap: MutingTap {
     #expect(await players.log.isEmpty)
 }
 
+@Test @MainActor func musicModeFallsBackToPausingDuringACall() async {
+    let folder = temporaryFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let players = FakeMediaPlayers([.music: .playing], volumes: [.music: 80])
+    let model = dictationModel(players, in: folder, useSystemDuck: true, callInProgress: { true })
+    model.settings.musicModeWhileDictating = true
+    model.settings.pauseMediaWhileDictating = true
+    model.settings.muteOtherAppsWhileDictating = true
+    model.phase = .recording
+    await model.mediaPauser.pending?.value
+    #expect(await players.log == ["pause music"])
+    model.phase = .transcribing
+    await model.mediaPauser.pending?.value
+    #expect(await players.log == ["pause music", "play music"])
+}
+
 @Test @MainActor func musicModeLowersOnlyPlayingAppsAndRestoresTheirVolumes() async {
     let players = FakeMediaPlayers([.music: .playing, .spotify: .paused], volumes: [.music: 80, .spotify: 60])
     let pauser = MediaPauser(players: players, otherApps: nil, ducking: nil)

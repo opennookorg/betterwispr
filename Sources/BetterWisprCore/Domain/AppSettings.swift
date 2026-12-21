@@ -142,7 +142,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var soundVolume: Float = 0.6
     /// macOS system sound names picked per cue; missing cues use `DictationSound.defaultSoundName`.
     public var sounds: [DictationSound: String] = [:]
-    /// Lowers other apps' audio while dictating instead of pausing or muting, then restores it.
+    /// Lowers other apps' audio while dictating instead of pausing or muting, then restores it. A workspace saved
+    /// before it existed decodes it off, so an upgrade keeps the pausing and muting the user chose.
     public var musicModeWhileDictating: Bool = true
     public static let musicModeVolumeRange: ClosedRange<Float> = 0.05...0.75
     /// How loud other apps' audio stays while Music mode is active: a gain on the tapped audio, or before macOS 14.2 the factor applied to Music's and Spotify's own volume.
@@ -317,7 +318,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         soundEffects = try container.decodeIfPresent(Bool.self, forKey: .soundEffects) ?? true
         soundVolume = min(max(try container.decodeIfPresent(Float.self, forKey: .soundVolume) ?? 0.6, Self.soundVolumeRange.lowerBound), Self.soundVolumeRange.upperBound)
         sounds = try container.decodeIfPresent([DictationSound: String].self, forKey: .sounds) ?? [:]
-        musicModeWhileDictating = try container.decodeIfPresent(Bool.self, forKey: .musicModeWhileDictating) ?? true
+        musicModeWhileDictating = try container.decodeIfPresent(Bool.self, forKey: .musicModeWhileDictating) ?? false
         musicModeVolumeLevel = min(max(try container.decodeIfPresent(Float.self, forKey: .musicModeVolumeLevel) ?? 0.30, Self.musicModeVolumeRange.lowerBound), Self.musicModeVolumeRange.upperBound)
         pauseMediaWhileDictating = try container.decodeIfPresent(Bool.self, forKey: .pauseMediaWhileDictating) ?? true
         muteOtherAppsWhileDictating = try container.decodeIfPresent(Bool.self, forKey: .muteOtherAppsWhileDictating) ?? true
