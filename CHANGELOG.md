@@ -14,7 +14,7 @@ All notable changes to BetterWispr are listed here. The format follows
 - Cohere Transcribe 2 Nano and Cohere Transcribe 2, two on-device speech models in Models for the 14 languages of Cohere Transcribe, with punctuation. Both detect the spoken language, so Spoken language can stay on Detect automatically; a language chosen there is still given to the model. Nano is a 585 MB download. Cohere Transcribe 2 is a 4.3 GB download, uses about 4 GB of memory while loaded and is slower than Nano. Both need macOS 15 or later, so they aren't listed on macOS 14. An installed Cohere Transcribe keeps using the files it already downloaded.
 
 ### Changed
-- A long dictation uses much less of the Mac. Past five minutes the capsule and dashboard waveforms redraw four times a second instead of with every screen update, the audio level follows along at two updates a second, the timer counts whole seconds, and Send keys looks at the app in front less often. A dictation left running is no longer a steady pull on a CPU core and the GPU. Shorter dictations behave as before.
+- The dictation waveform redraws at most 30 times a second where it followed the display, and past five minutes of one dictation four times a second. The audio level arrives in 60 ms batches rather than on every 20 ms audio buffer, and also slows to two updates a second at five minutes, where the recording timer steps a second at a time and Send keys looks at the app in front every ten seconds instead of every two. Meeting level meters and the audio that is recorded are unchanged.
 - FluidAudio 0.18.7 replaces 0.17.5, which the Cohere Transcribe 2 models need.
 
 ### Fixed

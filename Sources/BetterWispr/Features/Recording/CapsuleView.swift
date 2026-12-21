@@ -634,8 +634,9 @@ private struct CapsuleWaveform: View {
         Waveform(mode: mode, animated: animated, count: count, animationInterval: animationInterval)
     }
 
-    private var animationInterval: TimeInterval {
-        !isNotetaking && model.isExtendedRecording ? 0.25 : 1.0 / 30
+    private var animationInterval: TimeInterval? {
+        guard !isNotetaking else { return nil }
+        return model.isExtendedRecording ? 0.25 : 1.0 / 30
     }
 
     private var mode: Waveform.Mode {
@@ -716,7 +717,7 @@ struct Waveform: View {
     let animated: Bool
     var color: Color = .white
     var count = 5
-    var animationInterval: TimeInterval = 1.0 / 30
+    var animationInterval: TimeInterval?
     @State private var history = LevelHistory()
 
     private static let barWidth: CGFloat = 2

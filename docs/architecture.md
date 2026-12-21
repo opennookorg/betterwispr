@@ -67,7 +67,10 @@ the policy immediately and persist through the existing workspace store.
    long-dictation rules: an hourly reminder from the main-actor ticker, a hard stop
    counted in frames at the file's sample rate, which keeps the file readable by
    WhisperKit's 32-bit `AVAudioFrameCount` conversions and finishes like a normal
-   stop, and the ten-minute threshold for asking before an API upload or auto-paste.
+   stop, the ten-minute threshold for asking before an API upload or auto-paste, and
+   the five-minute point past which the ticker, the level batches and the waveform
+   timelines slow to a few updates a second, so a forgotten recording stops driving
+   the main actor and the GPU at display rate.
 2. Validate the selected provider and check microphone permission. Apple speech
    authorization and API-key checks still precede capture. Installed neural-model
    warm-up runs independently, so it need not delay capture; readiness is checked
