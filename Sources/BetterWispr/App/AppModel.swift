@@ -964,7 +964,8 @@ final class AppModel {
                     self.transcribe(recording)
                 } else {
                     let api = self.provider as? APISpeechProvider
-                    let sentWhileRecording = api?.sentLiveAudio == true
+                    // Only an OpenAI-compatible connection uploads while recording.
+                    let sentWhileRecording = recording.model.connection?.api == .openAICompatible && api?.sentLiveAudio == true
                     api?.discardLiveUpload()
                     self.keepFailedDictation(recording)
                     let destination = String(recording.model.audioDestination ?? recording.model.localizedName)
