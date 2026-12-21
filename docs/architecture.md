@@ -264,6 +264,38 @@ a relaunch. This is not verified: see the crash check in `docs/testing.md`. Noth
 is persisted or restored at the next launch, because BetterWispr changes no saved
 system state and a new process can't see the private tap of the old one.
 
+"Music mode" (`AppSettings.musicModeWhileDictating`) keeps every other app
+playing quietly instead of pausing or muting it, and while it is on the two
+settings above are disabled and do not run. It is on in a new workspace and
+loads off in one saved before it existed, so an upgrade keeps the pausing and
+muting the user chose; `mediaDefaultsVersion` keeps forcing the two older
+defaults on because that flip shipped earlier, and a saved `musicMode` value
+overrides its own fallback. `SystemAudioDuck` reads other apps
+through the same kind of private process tap as `SystemAudioMute`, but its
+aggregate device copies the tapped audio to the output instead of discarding it,
+scaled by a target gain interpolated in natural-log gain with separate fade-down and
+fade-up time constants, so a fade can reverse mid-way. The IOProc uses a trylock on
+`OSAllocatedUnfairLock` and only plain arithmetic, so the audio thread never waits
+on a lock held elsewhere and allocates nothing. The device's volume and mute are
+still never read or changed, and `SystemAudioDuck` rebuilds its tap when the
+default output device changes; a change that arrives while the tap is still
+starting is recorded and rebuilt once a successful start returns, and a rebuild
+bails on a tap that was already torn down.
+Lowering starts when the phase enters recording and ends when it leaves for any
+reason; a 650 ms delay after the ramp back to unity lets the fade finish before the
+tap is destroyed, and a dictation shorter than a start tears the tap down without
+ramping. While meeting notes record it does nothing. When a known call app or a
+browser holds the microphone the tap stays off so nothing changes under the call,
+and the two settings above run in its place: pausing still pauses Music and
+Spotify, and muting still skips a call as it always did. A failure is logged and
+shown as a toast without stopping the dictation. Before macOS 14.2 there is no tap, so `MediaPauser` lowers
+Music and Spotify's own volume through Apple Events instead and restores it only
+while it is still within 2 points of the value it set. Those two players keep that
+lowered volume in their own saved state, so quitting unexpectedly mid-dictation
+before 14.2 can leave it lowered; nothing is written to repair it at launch. The
+slider is a gain on the tapped audio on 14.2 and later, and the same factor applied
+to those two players' volume before that.
+
 With "Send to Claude" on (`AppSettings.sendToClaude`, off by default), a pasted
 dictation is followed by a Return key press when `ClaudePrompt` recognizes the
 focused field as a Claude prompt. Anything it does not recognize is only pasted,
