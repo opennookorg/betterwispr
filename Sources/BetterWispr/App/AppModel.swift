@@ -1296,7 +1296,7 @@ final class AppModel {
         failedDictations = failedDictationStore.list()
     }
 
-    /// Deletes all kept audio while Save history is off; a failure card's Try again still has its temporary recording.
+    /// Deletes all kept audio and the kept URL a failure card would reuse, while Save history is off or after Clean now; a failure card's Try again still has its temporary recording.
     private func deleteKeptAudio() {
         failedDictationStore.removeAll()
         failedDictations = failedDictationStore.list()
@@ -1773,6 +1773,36 @@ final class AppModel {
             history = previous
             ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t delete dictation"), error))
         }
+    }
+
+    /// What Clean now deletes, as the confirmation says it: every saved dictation, or only kept audio when none are left.
+    var cleanAllHistoryMessage: String {
+        switch history.count {
+        case 0: L10n.tr("The audio of failed dictations will be deleted from this Mac. This can’t be undone.")
+        case 1: L10n.tr("1 dictation and the audio of failed ones will be deleted from this Mac. This can’t be undone.")
+        default: L10n.tr("%ld dictations and the audio of failed ones will be deleted from this Mac. Usage totals and Insights will shrink, because they count saved dictations. This can’t be undone.", history.count)
+        }
+    }
+
+    /// Deletes every saved dictation and the audio of failed ones right away. Usage totals and Insights shrink with
+    /// them, because they count saved dictations; nothing else, such as learned writing examples, is touched.
+    func deleteAllHistory() {
+        let previous = history
+        history = []
+        do {
+            try persist()
+        } catch {
+            history = previous
+            ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t clean up history"), error))
+            return
+        }
+        deleteKeptAudio()
+        let message = switch previous.count {
+        case 0: L10n.tr("The audio of failed dictations was removed from this Mac.")
+        case 1: L10n.tr("1 dictation was removed from this Mac.")
+        default: L10n.tr("%ld dictations were removed from this Mac.", previous.count)
+        }
+        ToastWindow.shared.show(Toast(title: L10n.tr("History cleaned"), message: message, systemImage: "trash"))
     }
 
     func updateTranscript(_ transcript: Transcript, text: String) {

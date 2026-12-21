@@ -8,6 +8,7 @@ All notable changes to BetterWispr are listed here. The format follows
 
 ### Added
 - Remove final period, an optional switch in Settings > After you speak. Removes the final sentence-ending period from dictation in any language, including Russian, after cleanup and vocabulary replacements. Internal periods, ellipses, dotted abbreviations and other punctuation stay unchanged. Off by default; History keeps the original transcription.
+- Clean now, a button beside the Keep history picker in Settings and on the History page. It deletes every saved dictation and the audio of failed ones from this Mac right away, after asking, and says how many went in a toast. Usage totals and Insights shrink with them, since they count saved dictations. Learned writing examples, meetings and transcribed files are untouched.
 
 ### Fixed
 - Detect Google Meet calls whose browser window title uses a nonbreaking space in "Google Meet". Meeting detection now treats Unicode whitespace as ordinary spaces when matching window titles.
