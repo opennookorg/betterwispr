@@ -229,7 +229,7 @@ public final class APISpeechProvider: SpeechProvider {
     }
 
     /// Sends one piece. OpenAI-compatible endpoints get AAC, about an eighth of the WAV size, and the piece is sent again
-    /// as WAV when the endpoint answers 400, 415 or 422.
+    /// as WAV when the endpoint refuses the clip or returns no text for it, so a server that can't decode M4A loses nothing.
     nonisolated private static func send(_ wav: Data, connection: SpeechConnection, key: String, language: String?,
                                          timeout: TimeInterval, session: URLSession, compress: Bool) async throws -> ClipAnswer {
         var uploads: [(Data, String, String)] = []
@@ -244,9 +244,12 @@ public final class APISpeechProvider: SpeechProvider {
                 let (data, response) = try await session.data(for: request)
                 try Task.checkCancellation()
                 guard let http = response as? HTTPURLResponse else { throw SpeechAPIError.invalidResponse }
-                if index < uploads.count - 1, [400, 415, 422].contains(http.statusCode) { continue }
                 if http.statusCode == 429 { return .tryAgain(SpeechAPIError.http(429), after: Self.retryPause(http)) }
-                return .text(try Self.transcript(data, status: http.statusCode, api: connection.api))
+                if index < uploads.count - 1, !(200..<300).contains(http.statusCode) { continue }
+                let text = try Self.transcript(data, status: http.statusCode, api: connection.api)
+                // A server that decodes the compressed clip as something else answers with no text, so the WAV is sent instead.
+                if index < uploads.count - 1, text.isEmpty { continue }
+                return .text(text)
             } catch let error as URLError where error.code == .timedOut {
                 return .tryAgain(error, after: .zero)
             }

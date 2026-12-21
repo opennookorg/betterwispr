@@ -737,7 +737,7 @@ final class AppModel {
         var onSamples: (@Sendable ([Float]) -> Void)?
         if let live { onSamples = { samples in Task { @MainActor in live.append(samples) } } }
         // API dictation uploads finished pieces while the user speaks; the buffer keeps capture order without hopping threads.
-        let liveAudio = model.engine == .api ? LiveAudioBuffer() : nil
+        let liveAudio = model.connection?.api == .openAICompatible ? LiveAudioBuffer() : nil
         if let liveAudio {
             let preview = onSamples
             onSamples = { samples in
@@ -1145,6 +1145,7 @@ final class AppModel {
                 if let persistenceWarning { self.statusMessage = L10n.tr("History could not be saved: %@", String(persistenceWarning)) }
             } catch {
                 guard self.generation == token else { return }
+                (self.provider as? APISpeechProvider)?.discardLiveUpload()
                 var failure = DictationFailure(title: L10n.tr("Couldn’t transcribe."), message: error.localizedDescription)
                 if !transcribed {
                     self.keepFailedDictation(recording)
