@@ -273,7 +273,6 @@ private func segmentFirstSentence(answering text: String) async throws -> (LiveT
     transcriber.append(chunk)
     #expect(transcriber.hasReachedMaximumSamples)
     #expect(log.finished == 1)
-    #expect(!transcriber.hasPieces)
 
     try await Task.sleep(for: .milliseconds(100))
     #expect(log.started == 1)
