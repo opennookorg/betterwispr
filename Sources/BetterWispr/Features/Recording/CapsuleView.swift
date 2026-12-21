@@ -478,7 +478,7 @@ struct CapsuleView: View {
                     if let deadline = model.meetingDetector.deadline {
                         MeetingPromptCountdown(deadline: deadline)
                     }
-                    meetingActions
+                    meetingActions(meeting)
                 }
                 .padding(14)
                 .frame(width: cardWidth, alignment: .leading)
@@ -490,7 +490,7 @@ struct CapsuleView: View {
                     if let deadline = model.meetingDetector.deadline {
                         MeetingPromptCountdown(deadline: deadline)
                     }
-                    meetingActions
+                    meetingActions(meeting)
                     meetingDismiss
                 }
                 .padding(.leading, 10)
@@ -532,11 +532,11 @@ struct CapsuleView: View {
         }
     }
 
-    private var meetingActions: some View {
+    private func meetingActions(_ meeting: DetectedMeeting) -> some View {
         HStack(spacing: 0) {
             Button {
                 model.meetingDetector.dismiss()
-                model.startNotetaker()
+                model.startNotetaker(detectedCall: meeting)
             } label: {
                 Text(L10n.tr("Start notetaker"))
                     .font(.system(size: 12, weight: .semibold))

@@ -171,12 +171,19 @@ final class AppModel {
             }
             if phase.armsCancelShortcut != oldValue.armsCancelShortcut { onBusyChange?(phase.armsCancelShortcut) }
             switch (oldValue == .recording, phase == .recording) {
-            case (false, true) where settings.muteOtherAppsWhileDictating && meetings.capturingID == nil: mediaPauser.muteOtherApps()
-            case (true, false): mediaPauser.unmuteOtherApps()
+            case (false, true) where meetings.capturingID == nil:
+                if settings.musicModeWhileDictating, !mediaPauser.isInCall {
+                    mediaPauser.duck(to: settings.musicModeVolumeLevel)
+                } else if settings.muteOtherAppsWhileDictating {
+                    mediaPauser.muteOtherApps()
+                }
+            case (true, false):
+                mediaPauser.unmuteOtherApps()
+                mediaPauser.restoreVolume()
             default: break
             }
             switch (oldValue.holdsMicrophone, phase.holdsMicrophone) {
-            case (false, true) where settings.pauseMediaWhileDictating: mediaPauser.pause()
+            case (false, true) where settings.pauseMediaWhileDictating && (!settings.musicModeWhileDictating || mediaPauser.isInCall): mediaPauser.pause()
             case (true, false): mediaPauser.resume()
             default: break
             }
@@ -230,6 +237,9 @@ final class AppModel {
     var onShowNotetaker: ((UUID) -> Void)?
 
     @ObservationIgnored let mediaPauser: MediaPauser
+    @ObservationIgnored let telemetry: TelemetryReporter
+    /// Settings as last saved, so only keys the user changed are reported.
+    @ObservationIgnored private var telemetryBaseline: AppSettings?
     @ObservationIgnored private let store: LocalStore
     @ObservationIgnored private let failedDictationStore: FailedDictationStore
     @ObservationIgnored private let recorder = AudioRecorder()
@@ -258,6 +268,8 @@ final class AppModel {
     @ObservationIgnored private var pieceEdits: (settings: AppSettings, tasks: [String: Task<String?, Never>])?
     @ObservationIgnored private var cardDismissal: Task<Void, Never>?
     @ObservationIgnored private var shortcutPressedAt: Date?
+    /// Whether the shortcut that started this hold is the Dictate and format one, so the other listener's release can't finish it.
+    @ObservationIgnored private var pressedFormatting: Bool?
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var targetApplication: NSRunningApplication?
     @ObservationIgnored private var targetElement: AXUIElement?
@@ -302,30 +314,52 @@ final class AppModel {
     init(store: LocalStore = LocalStore(), startsServices: Bool = true, mediaPauser: MediaPauser? = nil) {
         self.store = store
         failedDictationStore = FailedDictationStore(directory: store.directory.appendingPathComponent("Failed Dictations", isDirectory: true))
-        self.mediaPauser = mediaPauser ?? (startsServices ? MediaPauser() : MediaPauser(players: NoMediaPlayers(), otherApps: nil))
+        self.mediaPauser = mediaPauser ?? (startsServices ? MediaPauser() : MediaPauser(players: NoMediaPlayers(), otherApps: nil, ducking: nil))
         self.startsServices = startsServices
         meetings = MeetingModel(store: startsServices ? nil : MeetingStore(directory: store.directory.appendingPathComponent("Meetings")))
         transcriptions = TranscriptionModel(store: startsServices ? nil : MeetingStore(directory: store.directory.appendingPathComponent("Transcriptions")))
         meetingDetector = MeetingDetector(meetings: meetings)
+        // An unreadable workspace must never re-enable telemetry: a saved opt-out
+        // lives in that file, so losing it counts as off, as it does for the MCP
+        // server. Keep this guard on both the reporter and every later save.
+        let loadedSettings: AppSettings
+        let storageReadable: Bool
         do {
             let state = try store.load()
             settings = state.settings
             history = state.history
             vocabulary = state.vocabulary
+            loadedSettings = state.settings
+            storageReadable = true
         } catch {
-            storageIsReadable = false
             statusMessage = L10n.tr("Could not read your saved workspace. It has been left untouched: %@", String(error.localizedDescription))
+            loadedSettings = AppSettings()
+            storageReadable = false
         }
+        // The workspace holds the person's choice, so an unreadable one keeps
+        // the switch off rather than falling back to the default.
+        var effectiveSettings = loadedSettings
+        if !storageReadable { effectiveSettings.telemetryEnabled = false }
         let examplesStore = StyleExampleStore(url: store.directory.appendingPathComponent("style-examples.json"))
         if let examples = try? examplesStore.load() {
             styleExamples = examples
             styleExampleStore = examplesStore
         }
+        let reporter = TelemetryReporter(store: store, enabled: storageReadable && effectiveSettings.telemetryEnabled)
+        telemetry = reporter
+        meetings.telemetry = reporter
+        settings = effectiveSettings
+        storageIsReadable = storageReadable
         meetingDetector.timeout = settings.meetingPromptTimeout.seconds
         if storageIsReadable, !settings.saveHistory { deleteKeptAudio() } else { pruneFailedDictations() }
-        guard startsServices else { return }
+        guard startsServices else {
+            if storageReadable { telemetryBaseline = settings }
+            return
+        }
         self.mediaPauser.onMuteFailure = { ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t mute other apps"), $0)) }
-        if settings.pauseMediaWhileDictating { Task { await AppleEventMediaPlayers.requestPermission() } }
+        self.mediaPauser.onDuckFailure = { ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t lower other apps"), $0)) }
+        let asksAppleEvents = settings.pauseMediaWhileDictating || (settings.musicModeWhileDictating && !MediaPauser.ducksSystemAudio)
+        if asksAppleEvents { Task { await AppleEventMediaPlayers.requestPermission() } }
         AudioRecorder.removeLeftovers()
         Task { [weak self] in
             while !Task.isCancelled {
@@ -363,7 +397,7 @@ final class AppModel {
         customCancelShortcut.onPress = { [weak self] in self?.cancelOrHoldBack() }
         selectedTextShortcut.onPress = { [weak self] in self?.cleanUpSelectedText() }
         formatShortcut.onPress = { [weak self] in self?.shortcutPressed(formatting: true) }
-        formatShortcut.onRelease = { [weak self] in self?.shortcutReleased() }
+        formatShortcut.onRelease = { [weak self] in self?.shortcutReleased(formatting: true) }
         onBusyChange = { [weak self] busy in self?.armCancelShortcut(busy) }
         warmUpSelectedModel()
         let warmUpAfterWake: @Sendable (Notification) -> Void = { [weak self] _ in
@@ -378,21 +412,24 @@ final class AppModel {
             MainActor.assumeIsolated { self?.holdBackReturn() }
         }
         _ = DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main, using: warmUpAfterWake)
+        if storageReadable { telemetryBaseline = settings }
     }
 
     func shortcutPressed(formatting: Bool = false) {
         guard shortcutPressedAt == nil || !isBusy else { return }
         guard settings.dictationMode != .toggle, !isBusy else { toggleRecording(formatting: formatting); return }
-        shortcutPressedAt = Date()
+        shortcutPressedAt = (formatting ? formatShortcut : globalShortcut).pressStartedAt ?? Date()
+        pressedFormatting = formatting
         startRecording(held: true, formatting: formatting)
     }
 
     /// The shortcut that started this dictation, for the hints that say how to finish it.
     private var activeShortcut: DictationShortcut { formatsDictation ? settings.formatShortcut : settings.shortcut }
 
-    func shortcutReleased() {
-        guard let pressedAt = shortcutPressedAt else { return }
+    func shortcutReleased(formatting: Bool = false) {
+        guard let pressedAt = shortcutPressedAt, pressedFormatting == formatting else { return }
         shortcutPressedAt = nil
+        pressedFormatting = nil
         guard phase == .preparing || phase == .recording else { return }
         switch settings.dictationMode.release(afterHolding: Date().timeIntervalSince(pressedAt), recording: phase == .recording) {
         case .keepListening:
@@ -446,7 +483,7 @@ final class AppModel {
 
     func changeShortcut(_ shortcut: DictationShortcut) {
         guard !isBusy else { return }
-        if shortcut == settings.cancelShortcut || shortcut == settings.selectedTextShortcut || shortcut == settings.formatShortcut {
+        if shortcut.overlaps(settings.cancelShortcut) || shortcut.overlaps(settings.selectedTextShortcut) || shortcut.overlaps(settings.formatShortcut) {
             registerShortcut()
             ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t use %@", String(shortcut.displayName)), ShortcutError.alreadyAssigned(shortcut)))
             return
@@ -468,7 +505,7 @@ final class AppModel {
         if let shortcut {
             do {
                 if shortcut.isModifierOnly { throw ShortcutError.needsKey }
-                if shortcut == settings.shortcut || shortcut == settings.selectedTextShortcut || shortcut == settings.formatShortcut { throw ShortcutError.alreadyAssigned(shortcut) }
+                if shortcut.overlaps(settings.shortcut) || shortcut.overlaps(settings.selectedTextShortcut) || shortcut.overlaps(settings.formatShortcut) { throw ShortcutError.alreadyAssigned(shortcut) }
                 try customCancelShortcut.register(shortcut)
                 customCancelShortcut.unregister()
             } catch {
@@ -561,7 +598,7 @@ final class AppModel {
             do {
                 if shortcut.isModifierOnly { throw ShortcutError.needsKey }
                 if shortcut.keyCode == UInt32(kVK_Escape) { throw ShortcutError.cancelsDictation }
-                if shortcut == settings.shortcut || shortcut == settings.cancelShortcut || shortcut == settings.formatShortcut { throw ShortcutError.alreadyAssigned(shortcut) }
+                if shortcut.overlaps(settings.shortcut) || shortcut.overlaps(settings.cancelShortcut) || shortcut.overlaps(settings.formatShortcut) { throw ShortcutError.alreadyAssigned(shortcut) }
                 try selectedTextShortcut.register(shortcut)
             } catch {
                 registerShortcut()
@@ -580,7 +617,7 @@ final class AppModel {
         do {
             if shortcut.isModifierOnly, shortcut.modifiers.isEmpty { throw ShortcutError.needsKey }
             if shortcut.keyCode == UInt32(kVK_Escape) { throw ShortcutError.cancelsDictation }
-            if [settings.shortcut, settings.cancelShortcut, settings.selectedTextShortcut].contains(shortcut) { throw ShortcutError.alreadyAssigned(shortcut) }
+            if shortcut.overlaps(settings.shortcut) || shortcut.overlaps(settings.cancelShortcut) || shortcut.overlaps(settings.selectedTextShortcut) { throw ShortcutError.alreadyAssigned(shortcut) }
             try formatShortcut.register(shortcut)
         } catch {
             registerShortcut()
@@ -736,6 +773,15 @@ final class AppModel {
         self.live = live
         var onSamples: (@Sendable ([Float]) -> Void)?
         if let live { onSamples = { samples in Task { @MainActor in live.append(samples) } } }
+        // API dictation uploads finished pieces while the user speaks; the buffer keeps capture order without hopping threads.
+        let liveAudio = model.connection?.api == .openAICompatible ? LiveAudioBuffer() : nil
+        if let liveAudio {
+            let preview = onSamples
+            onSamples = { samples in
+                liveAudio.append(samples)
+                preview?(samples)
+            }
+        }
         operation = Task { [weak self, onSamples] in
             guard let self else { return }
             do {
@@ -750,6 +796,9 @@ final class AppModel {
                 self.recorder.silenceThreshold = self.settings.silenceThreshold
                 self.recorder.microphone = self.settings.microphone
                 self.statusMessage = L10n.tr("Starting microphone…")
+                if let liveAudio, let api = self.provider as? APISpeechProvider, self.preparedModelID == model.id {
+                    api.beginLiveUpload(liveAudio, language: self.settings.language == "auto" ? nil : self.settings.language)
+                }
                 try await self.recorder.start(onSamples: onSamples)
                 let url = await website?.value
                 try Task.checkCancellation()
@@ -781,6 +830,7 @@ final class AppModel {
                 guard self.generation == token else { return }
                 self.recorder.cancel()
                 self.endLivePreview()
+                (self.provider as? APISpeechProvider)?.discardLiveUpload()
                 self.dictationContext.take()?.cancel()
                 self.fail(DictationFailure(title: L10n.tr("Couldn’t start dictation."), message: error.localizedDescription))
             }
@@ -904,12 +954,14 @@ final class AppModel {
                 guard self.generation == token, !Task.isCancelled else {
                     streamed?.edits.values.forEach { $0.cancel() }
                     try? FileManager.default.removeItem(at: audio.url)
+                    (self.provider as? APISpeechProvider)?.discardLiveUpload()
                     return
                 }
                 self.recordingDuration = audio.duration
                 guard audio.hasSpeech else {
                     streamed?.edits.values.forEach { $0.cancel() }
                     try? FileManager.default.removeItem(at: audio.url)
+                    (self.provider as? APISpeechProvider)?.discardLiveUpload()
                     self.noSpeechHeard()
                     return
                 }
@@ -934,6 +986,7 @@ final class AppModel {
                 }
                 self.recorder.cancel()
                 self.endLivePreview()
+                (self.provider as? APISpeechProvider)?.discardLiveUpload()
                 self.recordingInterrupted(by: error, title: L10n.tr("Couldn’t finish recording."))
             }
         }
@@ -947,8 +1000,19 @@ final class AppModel {
                     recording.uploadApproved = true
                     self.transcribe(recording)
                 } else {
+                    let api = self.provider as? APISpeechProvider
+                    // Only an OpenAI-compatible connection uploads while recording.
+                    let sentWhileRecording = recording.model.connection?.api == .openAICompatible && api?.sentLiveAudio == true
+                    api?.discardLiveUpload()
                     self.keepFailedDictation(recording)
-                    self.fail(DictationFailure(title: L10n.tr("Not sent."), message: self.settings.saveHistory ? L10n.tr("The recording stayed on your Mac and is kept in History.") : L10n.tr("The recording stayed on your Mac. You can try it again now.")))
+                    let destination = String(recording.model.audioDestination ?? recording.model.localizedName)
+                    let message = switch (sentWhileRecording, self.settings.saveHistory) {
+                    case (true, true): L10n.tr("The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac and is kept in History.", destination)
+                    case (true, false): L10n.tr("The first ten minutes went to %@ while you were recording and can’t be recalled. The rest stayed on your Mac, and you can try it again now.", destination)
+                    case (false, true): L10n.tr("The recording stayed on your Mac and is kept in History.")
+                    case (false, false): L10n.tr("The recording stayed on your Mac. You can try it again now.")
+                    }
+                    self.fail(DictationFailure(title: L10n.tr("Not sent."), message: message))
                 }
             }
             return
@@ -1063,7 +1127,8 @@ final class AppModel {
                 } else if english {
                     spoken = StyleFormatter.apply(tone, to: spoken)
                 }
-                let (text, fixes) = VocabularyProcessor.corrected(entries, in: spoken)
+                let (corrected, fixes) = VocabularyProcessor.corrected(entries, in: spoken)
+                let text = writingSettings.removeFinalPeriod ? StyleFormatter.removingFinalPeriod(from: corrected) : corrected
                 guard !text.isEmpty else { self.noSpeechHeard(); return }
                 transcribed = true
                 self.forgetFailedDictation(recording)
@@ -1071,6 +1136,10 @@ final class AppModel {
                 let transcript = Transcript(text: text, rawText: raw, duration: audio.duration,
                                             modelName: model.name, language: language ?? "auto",
                                             appBundleID: appBundleID, vocabularyFixes: fixes + heard.fixes + recognitionFixes)
+                self.telemetry.record(.dictationCompleted(duration: audio.duration,
+                                                          wordCount: text.split { $0.isWhitespace }.count,
+                                                          engine: model.engine, modelID: model.id,
+                                                          formatting: format != nil))
                 var persistenceWarning: String?
                 if writingSettings.saveHistory {
                     do { try self.addToHistory(transcript) } catch { persistenceWarning = error.localizedDescription }
@@ -1129,11 +1198,13 @@ final class AppModel {
                 if let persistenceWarning { self.statusMessage = L10n.tr("History could not be saved: %@", String(persistenceWarning)) }
             } catch {
                 guard self.generation == token else { return }
+                (self.provider as? APISpeechProvider)?.discardLiveUpload()
                 var failure = DictationFailure(title: L10n.tr("Couldn’t transcribe."), message: error.localizedDescription)
                 if !transcribed {
                     self.keepFailedDictation(recording)
                     failure.message += L10n.tr(" You can try this same recording again.")
                 }
+                self.telemetry.record(.transcriptionFailed(TelemetryErrorCode.classify(error)))
                 self.fail(failure)
             }
         }
@@ -1295,7 +1366,7 @@ final class AppModel {
         failedDictations = failedDictationStore.list()
     }
 
-    /// Deletes all kept audio while Save history is off; a failure card's Try again still has its temporary recording.
+    /// Deletes all kept audio and the kept URL a failure card would reuse, while Save history is off or after Clean now; a failure card's Try again still has its temporary recording.
     private func deleteKeptAudio() {
         failedDictationStore.removeAll()
         failedDictations = failedDictationStore.list()
@@ -1337,6 +1408,7 @@ final class AppModel {
         acceptanceCheck?.task?.cancel()
         acceptanceCheck = nil
         shortcutPressedAt = nil
+        pressedFormatting = nil
         correctionWatcher.stop()
         dictationContext.take()?.cancel()
         pieceEdits?.tasks.values.forEach { $0.cancel() }
@@ -1533,8 +1605,12 @@ final class AppModel {
     func removeBuiltInModel() {
         guard !isInstalling, canEditConnections else { return }
         Task {
-            do { try await BuiltInModel.remove() }
-            catch { statusMessage = L10n.tr("Couldn’t remove %@: %@", String(BuiltInModel.displayName), String(error.localizedDescription)) }
+            do {
+                try await BuiltInModel.remove()
+                telemetry.record(.modelUninstalled(Self.builtInModelID))
+            } catch {
+                statusMessage = L10n.tr("Couldn’t remove %@: %@", String(BuiltInModel.displayName), String(error.localizedDescription))
+            }
             refreshModels()
         }
     }
@@ -1570,6 +1646,7 @@ final class AppModel {
                 self.installation = nil
                 self.installTask = nil
                 self.refreshModels()
+                self.telemetry.record(.modelInstalled(id))
                 completion()
                 if self.speakerDetectionQueued { self.installSpeakerDetection() }
             } catch {
@@ -1774,6 +1851,36 @@ final class AppModel {
         }
     }
 
+    /// What Clean now deletes, as the confirmation says it: every saved dictation, or only kept audio when none are left.
+    var cleanAllHistoryMessage: String {
+        switch history.count {
+        case 0: L10n.tr("The audio of failed dictations will be deleted from this Mac. This can’t be undone.")
+        case 1: L10n.tr("1 dictation and the audio of failed ones will be deleted from this Mac. This can’t be undone.")
+        default: L10n.tr("%ld dictations and the audio of failed ones will be deleted from this Mac. Usage totals and Insights will shrink, because they count saved dictations. This can’t be undone.", history.count)
+        }
+    }
+
+    /// Deletes every saved dictation and the audio of failed ones right away. Usage totals and Insights shrink with
+    /// them, because they count saved dictations; nothing else, such as learned writing examples, is touched.
+    func deleteAllHistory() {
+        let previous = history
+        history = []
+        do {
+            try persist()
+        } catch {
+            history = previous
+            ToastWindow.shared.show(Toast(failure: L10n.tr("Couldn’t clean up history"), error))
+            return
+        }
+        deleteKeptAudio()
+        let message = switch previous.count {
+        case 0: L10n.tr("The audio of failed dictations was removed from this Mac.")
+        case 1: L10n.tr("1 dictation was removed from this Mac.")
+        default: L10n.tr("%ld dictations were removed from this Mac.", previous.count)
+        }
+        ToastWindow.shared.show(Toast(title: L10n.tr("History cleaned"), message: message, systemImage: "trash"))
+    }
+
     func updateTranscript(_ transcript: Transcript, text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text != transcript.text, let index = history.firstIndex(where: { $0.id == transcript.id }) else { return }
@@ -1900,6 +2007,7 @@ final class AppModel {
     }
 
     func saveSettings() {
+        reportTelemetrySettings()
         if !settings.sendsAfterPaste { holdBackReturn() }
         if startsServices { applyDockVisibility() }
         syncShiftShortcut()
@@ -1916,10 +2024,39 @@ final class AppModel {
             statusMessage = L10n.tr("Could not save settings: %@", String(error.localizedDescription))
         }
         applyAppearance()
+        if !settings.stopAfterCall { meetings.capturing?.callEnd = nil }
         if startsServices { meetingDetector.isEnabled = settings.detectMeetings }
         meetingDetector.timeout = settings.meetingPromptTimeout.seconds
         meetings.remembersVoices = settings.rememberVoices
         onPresentationChange?()
+    }
+
+    /// Reports whitelisted setting keys as enum cases only, and applies the
+    /// telemetry switch at once, so turning it off stops sends and clears the queue.
+    private func reportTelemetrySettings() {
+        // An unreadable workspace cannot save a choice, so the switch stays off
+        // instead of showing on while nothing could be sent.
+        if !storageIsReadable { settings.telemetryEnabled = false }
+        telemetry.setEnabled(storageIsReadable && settings.telemetryEnabled)
+        guard storageIsReadable else { return }
+        guard let baseline = telemetryBaseline else {
+            telemetryBaseline = settings
+            return
+        }
+        guard baseline != settings else { return }
+        let changes = pendingTelemetryChanges
+        telemetryBaseline = settings
+        for change in changes {
+            telemetry.record(.settingChanged(change))
+        }
+    }
+
+    /// The settings the next save would report. Empty while the workspace is
+    /// unreadable or before a readable load set a baseline, so defaults never
+    /// read as edits the person made.
+    var pendingTelemetryChanges: [TelemetrySettingChange] {
+        guard storageIsReadable, let baseline = telemetryBaseline else { return [] }
+        return TelemetrySettingsDiff.changes(from: baseline, to: settings)
     }
 
     func applyDockVisibility() {

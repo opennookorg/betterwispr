@@ -143,6 +143,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var appendTrailingSpace: Bool = false
     /// Writes spoken numbers as digits, such as "forty-two" as "42", in every language.
     public var writesNumbersAsDigits: Bool = true
+    public var removeFinalPeriod: Bool = false
     public var showCapsule: Bool = true
     public var capsulePlacement: CapsulePlacement = .bottomCenter
     /// Shows Parakeet's provisional words in the capsule while recording.
@@ -155,6 +156,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var soundVolume: Float = 0.6
     /// macOS system sound names picked per cue; missing cues use `DictationSound.defaultSoundName`.
     public var sounds: [DictationSound: String] = [:]
+    /// Lowers other apps' audio while dictating instead of pausing or muting, then restores it. A workspace saved
+    /// before it existed decodes it off, so an upgrade keeps the pausing and muting the user chose.
+    public var musicModeWhileDictating: Bool = true
+    public static let musicModeVolumeRange: ClosedRange<Float> = 0.05...0.75
+    /// How loud other apps' audio stays while Music mode is active: a gain on the tapped audio, or before macOS 14.2 the factor applied to Music's and Spotify's own volume.
+    public var musicModeVolumeLevel: Float = 0.30
     /// Pauses Music and Spotify while the microphone is open, then resumes only what it paused.
     public var pauseMediaWhileDictating: Bool = true
     /// Silences other apps while a dictation records, unless a known call app or a browser is using the microphone.
@@ -164,6 +171,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var mediaDefaultsVersion: Int = AppSettings.mediaDefaultsVersion
     /// Offers the notetaker when a known call app or web meeting starts recording.
     public var detectMeetings: Bool = true
+    public var stopAfterCall: Bool = true
     public var meetingPromptPosition: MeetingPromptPosition = .bottom
     public var meetingPromptTimeout: MeetingPromptTimeout = .thirtySeconds
     /// Names a meeting note after the Calendar event under way when recording starts and lists its invitees.
@@ -219,6 +227,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var completedOnboardingVersion: Int = 0
     /// The onboarding page to resume after quitting midway.
     public var onboardingStep: Int = 0
+    /// Anonymous usage counts, on by default; off stops every send and clears the queue.
+    public var telemetryEnabled: Bool = true
 
     public var notesSelection: NotesModelSelection {
         get {
@@ -316,6 +326,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         historyClock = try container.decodeIfPresent(RetentionClock.self, forKey: .historyClock) ?? RetentionClock()
         appendTrailingSpace = try container.decodeIfPresent(Bool.self, forKey: .appendTrailingSpace) ?? false
         writesNumbersAsDigits = try container.decodeIfPresent(Bool.self, forKey: .writesNumbersAsDigits) ?? true
+        removeFinalPeriod = try container.decodeIfPresent(Bool.self, forKey: .removeFinalPeriod) ?? false
         showCapsule = try container.decode(Bool.self, forKey: .showCapsule)
         let legacy = try decoder.container(keyedBy: LegacyCapsuleKey.self)
         capsulePlacement = (try? container.decodeIfPresent(CapsulePlacement.self, forKey: .capsulePlacement))
@@ -327,6 +338,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         soundEffects = try container.decodeIfPresent(Bool.self, forKey: .soundEffects) ?? true
         soundVolume = min(max(try container.decodeIfPresent(Float.self, forKey: .soundVolume) ?? 0.6, Self.soundVolumeRange.lowerBound), Self.soundVolumeRange.upperBound)
         sounds = try container.decodeIfPresent([DictationSound: String].self, forKey: .sounds) ?? [:]
+        musicModeWhileDictating = try container.decodeIfPresent(Bool.self, forKey: .musicModeWhileDictating) ?? false
+        musicModeVolumeLevel = min(max(try container.decodeIfPresent(Float.self, forKey: .musicModeVolumeLevel) ?? 0.30, Self.musicModeVolumeRange.lowerBound), Self.musicModeVolumeRange.upperBound)
         pauseMediaWhileDictating = try container.decodeIfPresent(Bool.self, forKey: .pauseMediaWhileDictating) ?? true
         muteOtherAppsWhileDictating = try container.decodeIfPresent(Bool.self, forKey: .muteOtherAppsWhileDictating) ?? true
         mediaDefaultsVersion = try container.decodeIfPresent(Int.self, forKey: .mediaDefaultsVersion) ?? 0
@@ -335,6 +348,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
             muteOtherAppsWhileDictating = true
             mediaDefaultsVersion = Self.mediaDefaultsVersion
         }
+        stopAfterCall = try container.decodeIfPresent(Bool.self, forKey: .stopAfterCall) ?? true
         detectMeetings = try container.decodeIfPresent(Bool.self, forKey: .detectMeetings) ?? true
         meetingPromptPosition = (try? container.decodeIfPresent(MeetingPromptPosition.self, forKey: .meetingPromptPosition)) ?? .bottom
         meetingPromptTimeout = (try? container.decodeIfPresent(MeetingPromptTimeout.self, forKey: .meetingPromptTimeout)) ?? .thirtySeconds
@@ -371,5 +385,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         notesBuiltIn = try container.decodeIfPresent(Bool.self, forKey: .notesBuiltIn) ?? false
         completedOnboardingVersion = try container.decodeIfPresent(Int.self, forKey: .completedOnboardingVersion) ?? 0
         onboardingStep = try container.decodeIfPresent(Int.self, forKey: .onboardingStep) ?? 0
+        telemetryEnabled = try container.decodeIfPresent(Bool.self, forKey: .telemetryEnabled) ?? true
     }
 }
