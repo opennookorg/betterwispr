@@ -1605,8 +1605,9 @@ retries. They do not access Keychain, mount disk images or submit to Apple.
   `theHardStopFinishesTheRecordingInsteadOfDroppingIt`, not by a real recording.
 - [ ] Set Stop long dictations after to 2 hours and toggle-record past one hour. A
   short toast reminds you it is still recording and names the limit, without taking
-  focus or changing the capsule, and comes back each hour. With 15 minutes, 30
-  minutes or 1 hour no reminder appears, because the cap ends the recording first.
+  focus or changing the capsule, and comes back each hour. With 15 minutes or 30
+  minutes no reminder appears, because the cap ends the recording first. At 1 hour
+  the reminder and the stop land within one audio buffer, so either order is fine.
 - [ ] Unplug the only microphone during a long dictation. The failure card offers
   Try again on what was captured, and with history on History lists it.
 - [ ] Turn on Hide capsule while dictating, with the floating capsule both on
