@@ -51,12 +51,8 @@ struct DashboardView: View {
                 ForEach(AppPage.sections, id: \.pages) { section in
                     Section {
                         ForEach(section.pages) { page in
-                            Label {
-                                Text(page.title)
-                            } icon: {
-                                Image(systemName: page.symbol).foregroundStyle(.tint)
-                            }
-                            .tag(page)
+                            Label(page.title, systemImage: page.symbol)
+                                .tag(page)
                         }
                     } header: {
                         if let title = section.title { Text(title) }

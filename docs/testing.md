@@ -25,6 +25,9 @@ passed. The checks below have not been exercised in the running app yet.
 - [ ] Dictation › Voice commands › Show List… opens the sheet; Done and Return close it.
 - [ ] Switch System, Light, Cream and Dark in General: the Settings window and
   dashboard both follow, and Cream keeps its page colour in every tab.
+- [ ] Click History and use the arrow keys to move through both sidebar
+  sections. Each icon stays legible on the selected row and returns to the
+  usual sidebar tint when deselected. Check with the window active and inactive.
 - [ ] Home's Microphone and Delivery tiles open Dictation › Input device and
   Output › Paste into the active app. With history off, Open Settings shows
   Privacy › Save dictation history. Calendar's Choose calendars opens Meetings.
