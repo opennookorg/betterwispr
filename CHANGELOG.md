@@ -25,6 +25,7 @@ All notable changes to BetterWispr are listed here. The format follows
 - Stop long dictations after, in Settings > Dictation under Microphone. A dictation now finishes by itself after 15 minutes, 30 minutes (the default), 1 hour or 2 hours and transcribes what it captured, so a forgotten toggle dictation can't keep writing audio overnight. The 4,278,190,080-frame ceiling (about 24 hours 45 minutes at 48 kHz, half that at 96 kHz) stays behind it as the outer bound, so a file can never grow past what the speech model can read. Meeting notes record for as long as the call runs, and the ten-minute question before an API upload or an automatic paste is unchanged.
 
 ### Changed
+- On the left and right edges, the capsule’s sound level now runs across the card, like it does at the top and bottom, instead of up and down it.
 - The capsule no longer rests in the bottom corners. A capsule saved there moves to the bottom center.
 - The resting capsule opens only when the pointer comes close to it and stays for a moment, so passing over it or clicking something next to it no longer lands on the capsule.
 - Dictation now stops by itself after 30 minutes instead of the 4,278,190,080-frame ceiling, about 24 hours 45 minutes at 48 kHz. A workspace saved before this change gets the 30-minute limit. With 15 or 30 minutes the recording ends before the first Still recording reminder, so that toast no longer appears; at 1 hour the reminder and the stop can land together.

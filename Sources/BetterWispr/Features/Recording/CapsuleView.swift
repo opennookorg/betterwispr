@@ -749,15 +749,15 @@ struct CapsuleView: View {
             if model.phase == .transcribing {
                 ProgressView()
                     .controlSize(.small)
-                    .frame(width: 22, height: 72)
+                    .frame(height: 24)
                     .accessibilityLabel(L10n.tr("Transcribing"))
             } else {
-                CapsuleWaveform(model: model, isNotetaking: isNotetaking, animated: !reduceMotion, count: 15, vertical: true)
-                    .frame(width: 24, height: 88)
+                CapsuleWaveform(model: model, isNotetaking: isNotetaking, animated: !reduceMotion, count: 30)
+                    .frame(height: 24)
                     .background {
                         Capsule()
                             .fill(.white.opacity(0.1))
-                            .frame(width: 4)
+                            .frame(height: 4)
                             .allowsHitTesting(false)
                     }
                     .accessibilityLabel(waveformLabel)
@@ -885,12 +885,12 @@ struct CapsuleView: View {
             Text(L10n.tr("Notetaker"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
-            CapsuleWaveform(model: model, isNotetaking: isNotetaking, animated: !reduceMotion, count: 15, vertical: true)
-                .frame(width: 24, height: 88)
+            CapsuleWaveform(model: model, isNotetaking: isNotetaking, animated: !reduceMotion, count: 30)
+                .frame(height: 24)
                 .background {
                     Capsule()
                         .fill(.white.opacity(0.1))
-                        .frame(width: 4)
+                        .frame(height: 4)
                         .allowsHitTesting(false)
                 }
                 .accessibilityLabel(waveformLabel)
@@ -1116,10 +1116,9 @@ private struct CapsuleWaveform: View {
     let isNotetaking: Bool
     let animated: Bool
     let count: Int
-    var vertical = false
 
     var body: some View {
-        Waveform(mode: mode, animated: animated, count: count, vertical: vertical, animationInterval: animationInterval)
+        Waveform(mode: mode, animated: animated, count: count, animationInterval: animationInterval)
     }
 
     private var animationInterval: TimeInterval? {
@@ -1204,8 +1203,6 @@ struct Waveform: View {
     let animated: Bool
     var color: Color = .white
     var count = 5
-    /// A side capsule reads top to bottom, so its trace runs down the capsule instead of across it.
-    var vertical = false
     /// The shortest time between frames; nil follows the display, which keeps the trace smooth.
     var animationInterval: TimeInterval?
     @State private var history = LevelHistory()
@@ -1237,40 +1234,30 @@ struct Waveform: View {
         let values = history.values
         let slide = CGFloat(1 - position.truncatingRemainder(dividingBy: 1))
         let color = color
-        let runsVertically = vertical
         return Canvas { context, size in
-            let span = runsVertically ? size.height : size.width
-            let fade = span * 0.3
+            let fade = size.width * 0.3
             for (index, value) in values.enumerated() {
-                let along = span - Self.barWidth + (slide - CGFloat(values.count - 1 - index)) * Self.pitch
-                guard along + Self.barWidth > 0, along < span else { continue }
+                let x = size.width - Self.barWidth + (slide - CGFloat(values.count - 1 - index)) * Self.pitch
+                guard x + Self.barWidth > 0, x < size.width else { continue }
                 let loudness = pow(min(1, max(0, value)), Self.loudnessExpansion)
-                let thickness = runsVertically
-                    ? min(size.width, 5 + (size.width - 5) * CGFloat(loudness))
-                    : Self.barWidth + (size.height - Self.barWidth) * CGFloat(loudness)
-                let bar = runsVertically
-                    ? CGRect(x: (size.width - thickness) / 2, y: along, width: thickness, height: Self.barWidth)
-                    : CGRect(x: along, y: (size.height - thickness) / 2, width: Self.barWidth, height: thickness)
-                let opacity = 0.95 * min(1, max(0, (along + Self.barWidth) / fade))
+                let height = Self.barWidth + (size.height - Self.barWidth) * CGFloat(loudness)
+                let bar = CGRect(x: x, y: (size.height - height) / 2, width: Self.barWidth, height: height)
+                let opacity = 0.95 * min(1, max(0, (x + Self.barWidth) / fade))
                 context.fill(Path(roundedRect: bar, cornerRadius: Self.barWidth / 2), with: .color(color.opacity(opacity)))
             }
         }
-        .frame(width: vertical ? 24 : CGFloat(count) * Self.pitch - (Self.pitch - Self.barWidth),
-               height: vertical ? CGFloat(count) * Self.pitch - (Self.pitch - Self.barWidth) : 14)
+        .frame(width: CGFloat(count) * Self.pitch - (Self.pitch - Self.barWidth), height: 14)
     }
 
     private func bars(at date: Date) -> some View {
-        let stack = vertical ? AnyLayout(VStackLayout(spacing: Self.pitch - Self.barWidth))
-                             : AnyLayout(HStackLayout(spacing: Self.pitch - Self.barWidth))
-        return stack {
+        HStack(spacing: Self.pitch - Self.barWidth) {
             ForEach(0..<count, id: \.self) { index in
                 Capsule()
                     .fill(color.opacity(mode == .waiting ? 0.4 : 0.95))
-                    .frame(width: vertical ? 3 + 9 * height(of: index, at: date) : Self.barWidth,
-                           height: vertical ? Self.barWidth : 3 + 11 * height(of: index, at: date))
+                    .frame(width: Self.barWidth, height: 3 + 11 * height(of: index, at: date))
             }
         }
-        .frame(width: vertical ? 14 : nil, height: vertical ? nil : 14)
+        .frame(height: 14)
     }
 
     private func height(of index: Int, at date: Date) -> CGFloat {
