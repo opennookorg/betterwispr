@@ -137,7 +137,7 @@ import Testing
     settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
     #expect(settings.dictationMode == .hold && settings.capsulePlacement == .bottomCenter)
     json["dictationMode"] = "doubleTap"
-    json["capsulePlacement"] = "topLeft"
+    json["capsulePlacement"] = "middle"
     settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
     #expect(settings.dictationMode == .hold && settings.capsulePlacement == .bottomCenter)
 }

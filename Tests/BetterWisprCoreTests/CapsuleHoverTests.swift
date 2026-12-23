@@ -36,3 +36,27 @@ import Testing
     hover.move(to: CGPoint(x: 220, y: 100))
     #expect(!hover.isHovering)
 }
+
+@MainActor
+@Test func restingCapsuleOpensOnlyAfterThePointerRestsOnIt() async throws {
+    let hover = CapsuleHover(dwell: .milliseconds(30))
+    hover.update(regions: [.surface: CGRect(x: 202, y: 218, width: 36, height: 6)])
+
+    hover.move(to: CGPoint(x: 220, y: 221))
+    #expect(!hover.isHovering)
+    hover.move(to: CGPoint(x: 20, y: 20))
+    try await Task.sleep(for: .milliseconds(120))
+    #expect(!hover.isHovering)
+
+    hover.move(to: CGPoint(x: 220, y: 221))
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(hover.isHovering)
+}
+
+@MainActor
+@Test func aPointerWellAwayFromTheRestingPillDoesNotOpenIt() {
+    let hover = CapsuleHover()
+    hover.update(regions: [.surface: CGRect(x: 202, y: 218, width: 36, height: 6)])
+    hover.move(to: CGPoint(x: 170, y: 221))
+    #expect(!hover.isHovering)
+}

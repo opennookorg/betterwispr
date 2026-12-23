@@ -51,15 +51,18 @@ public enum MeetingPromptPosition: String, Codable, CaseIterable, Sendable {
     case top, bottom
 }
 
-/// Where the floating capsule rests: along the bottom of the screen or centred on a side edge.
+/// Where the floating capsule rests: along the top or bottom of the screen, or centred on a side edge.
 public enum CapsulePlacement: String, Codable, CaseIterable, Sendable {
-    case bottomCenter, bottomLeft, bottomRight, leftEdge, rightEdge
+    case bottomCenter, bottomLeft, bottomRight, leftEdge, rightEdge, topCenter, topLeft, topRight
 
-    /// Whether the capsule rests along the bottom of the screen rather than on a side edge.
-    public var restsAtBottom: Bool {
+    /// Whether the capsule stands upright on a side edge rather than lying along the top or bottom.
+    public var restsOnSide: Bool { self == .leftEdge || self == .rightEdge }
+
+    /// Whether the capsule hangs below the menu bar.
+    public var restsAtTop: Bool {
         switch self {
-        case .bottomCenter, .bottomLeft, .bottomRight: true
-        case .leftEdge, .rightEdge: false
+        case .topCenter, .topLeft, .topRight: true
+        case .bottomCenter, .bottomLeft, .bottomRight, .leftEdge, .rightEdge: false
         }
     }
 }

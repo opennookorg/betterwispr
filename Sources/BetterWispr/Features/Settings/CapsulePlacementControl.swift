@@ -1,26 +1,42 @@
 import BetterWisprCore
 import SwiftUI
 
-/// Five small screens showing where the capsule will rest; picking one moves the live capsule at once.
+/// Small screens showing where the capsule will rest, laid out like the screen itself; picking one moves the live capsule at once.
 struct CapsulePlacementControl: View {
     @Binding var placement: CapsulePlacement
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(CapsulePlacement.allCases, id: \.self) { option in
-                Button {
-                    placement = option
-                } label: {
-                    PlacementPreview(placement: option, isSelected: option == placement)
-                }
-                .buttonStyle(.plain)
-                .help(option.title)
-                .accessibilityLabel(option.title)
-                .accessibilityAddTraits(option == placement ? [.isSelected] : [])
+        Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            GridRow {
+                option(.topLeft)
+                option(.topCenter)
+                option(.topRight)
+            }
+            GridRow {
+                option(.leftEdge)
+                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                option(.rightEdge)
+            }
+            GridRow {
+                option(.bottomLeft)
+                option(.bottomCenter)
+                option(.bottomRight)
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.tr("Capsule position"))
+    }
+
+    private func option(_ option: CapsulePlacement) -> some View {
+        Button {
+            placement = option
+        } label: {
+            PlacementPreview(placement: option, isSelected: option == placement)
+        }
+        .buttonStyle(.plain)
+        .help(option.title)
+        .accessibilityLabel(option.title)
+        .accessibilityAddTraits(option == placement ? [.isSelected] : [])
     }
 }
 
@@ -35,7 +51,7 @@ private struct PlacementPreview: View {
             Color.clear
             Capsule()
                 .fill(tint)
-                .frame(width: placement.restsAtBottom ? 18 : 5, height: placement.restsAtBottom ? 5 : 18)
+                .frame(width: placement.restsOnSide ? 5 : 18, height: placement.restsOnSide ? 18 : 5)
                 .padding(3.5)
         }
         .frame(width: 46, height: 32)

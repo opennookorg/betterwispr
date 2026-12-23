@@ -20,6 +20,8 @@ struct CapsuleView: View {
     private var meetingPrompt: DetectedMeeting? { model.meetingPrompt }
     private var atTop: Bool { model.showsCapsuleAtTop }
     private var position: CapsulePlacement { atTop ? .bottomCenter : model.settings.capsulePlacement }
+    /// Whether the capsule hangs from the top, where its extras open downward.
+    private var hangs: Bool { atTop || position.restsAtTop }
     private var showsCard: Bool {
         switch model.phase {
         case .cancelled, .completed, .unpasted, .failed, .sending, .asking, .translationFailed: true
@@ -31,9 +33,9 @@ struct CapsuleView: View {
     }
     private var showsToolbar: Bool { !showsCard && !model.isBusy && !isMeetingCapturing && hover.isHovering }
     private var spring: Animation? { reduceMotion ? nil : .spring(duration: 0.26, bounce: 0) }
-    private var swap: AnyTransition { reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92, anchor: atTop ? .top : position.transitionAnchor)) }
+    private var swap: AnyTransition { reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92, anchor: hangs ? .top : position.transitionAnchor)) }
     private var padding: EdgeInsets { atTop ? EdgeInsets(top: 8, leading: 12, bottom: 0, trailing: 12) : position.contentInsets }
-    private var isSide: Bool { !position.restsAtBottom }
+    private var isSide: Bool { position.restsOnSide }
     /// A side capsule is a column that reads top to bottom, so its cards are narrow and its content stacks.
     private var cardWidth: CGFloat { isSide ? 196 : 360 }
 
@@ -112,13 +114,10 @@ struct CapsuleView: View {
         .frame(maxWidth: 96, alignment: position == .leftEdge ? .leading : .trailing)
     }
 
-    /// The pill, its tooltip and live preview along the bottom of the screen.
+    /// The pill, its tooltip and live preview along the top or bottom of the screen.
     private var stack: some View {
         VStack(alignment: position.stackAlignment, spacing: 6) {
-            if atTop {
-                surface
-                Spacer(minLength: 0)
-            } else if position == .leftEdge {
+            if hangs {
                 surface
                 extras
                 Spacer(minLength: 0)

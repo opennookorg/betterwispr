@@ -539,7 +539,30 @@ func pendingSendStaysCancellableThroughTheFinalPromptCheck(delay: Duration) asyn
     #expect(origin(.bottomRight) == CGPoint(x: 2976, y: 82))
     #expect(origin(.leftEdge) == CGPoint(x: 1512, y: 332.5))
     #expect(origin(.rightEdge) == CGPoint(x: 3112, y: 332.5))
-    #expect(CapsulePlacement.allCases.map { origin($0, atTop: true) } == Array(repeating: CGPoint(x: 2252, y: 811), count: 5))
+    #expect(origin(.topCenter) == CGPoint(x: 2252, y: 811))
+    #expect(origin(.topLeft) == CGPoint(x: 1528, y: 811))
+    #expect(origin(.topRight) == CGPoint(x: 2976, y: 811))
+    #expect(CapsulePlacement.allCases.map { origin($0, atTop: true) } == Array(repeating: CGPoint(x: 2252, y: 811), count: 8))
+}
+
+@Test @MainActor func aDroppedCapsuleSnapsToTheNearestPlacement() {
+    let visible = CGRect(x: 1512, y: 70, width: 1920, height: 985)
+    for placement in CapsulePlacement.allCases {
+        let x = placement.restingX(in: visible, width: 0)
+        let y = placement.restingY(in: visible, height: 0)
+        #expect(CapsulePlacement.nearest(to: CGPoint(x: x, y: y), in: visible) == placement)
+    }
+    #expect(CapsulePlacement.nearest(to: CGPoint(x: 1600, y: 1000), in: visible) == .topLeft)
+    #expect(CapsulePlacement.nearest(to: CGPoint(x: 3400, y: 600), in: visible) == .rightEdge)
+}
+
+@Test @MainActor func aPillHangingFromTheTopKeepsItsPlaceInThePanel() {
+    let panel = CapsulePlacement.topLeft.panelSize
+    let pill = CGSize(width: 120, height: 36)
+    #expect(panel == CGSize(width: 440, height: 240))
+    #expect(CapsulePlacement.topLeft.pillOffset(for: pill, in: panel) == CGPoint(x: 12, y: 196))
+    #expect(CapsulePlacement.topCenter.pillOffset(for: pill, in: panel) == CGPoint(x: 160, y: 196))
+    #expect(CapsulePlacement.topRight.pillOffset(for: pill, in: panel) == CGPoint(x: 308, y: 196))
 }
 
 @Test @MainActor func sideEdgeCapsulesAreTallColumnsThatKeepToTheEdge() {
@@ -622,4 +645,44 @@ func pendingSendStaysCancellableThroughTheFinalPromptCheck(delay: Duration) asyn
 
     model.phase = .transcribing
     #expect(!model.isExtendedRecording)
+}
+
+@Test @MainActor func draggingTheCapsuleMovesItAndAPressThatStaysPutDoesNot() throws {
+    let panel = RecordingPanel(contentRect: NSRect(x: 100, y: 100, width: 440, height: 240),
+                               styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+    var pointer = NSPoint(x: 300, y: 120)
+    var drags = 0, drops = 0
+    panel.pointer = { pointer }
+    panel.canDrag = { _ in true }
+    panel.onDrag = { drags += 1 }
+    panel.onDrop = { drops += 1 }
+    func send(_ type: NSEvent.EventType) throws {
+        panel.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 200, y: 20), modifierFlags: [], timestamp: 0,
+                                                        windowNumber: panel.windowNumber, context: nil, eventNumber: 0,
+                                                        clickCount: 1, pressure: 1)))
+    }
+    let origin = panel.frame.origin
+
+    try send(.leftMouseDown)
+    pointer.x += 3
+    try send(.leftMouseDragged)
+    try send(.leftMouseUp)
+    #expect(panel.frame.origin == origin && drags == 0 && drops == 0)
+
+    try send(.leftMouseDown)
+    pointer = NSPoint(x: pointer.x + 50, y: pointer.y + 30)
+    try send(.leftMouseDragged)
+    try send(.leftMouseUp)
+    #expect(panel.frame.origin == NSPoint(x: origin.x + 50, y: origin.y + 30) && drags == 1 && drops == 1)
+}
+
+@Test @MainActor func dropZonesMarkWhereEachPlacementRestsAndStayOnScreen() {
+    let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
+    let visible = CGRect(x: 0, y: 70, width: 1512, height: 875)
+    let zones = CapsulePlacement.allCases.map { $0.dropZone(frame: frame, visibleFrame: visible, safeTop: 32) }
+    for (placement, zone) in zip(CapsulePlacement.allCases, zones) {
+        #expect(visible.contains(zone), "\(placement)")
+        #expect(CapsulePlacement.nearest(to: CGPoint(x: zone.midX, y: zone.midY), in: visible) == placement)
+    }
+    #expect(zones.indices.allSatisfy { i in zones.indices.allSatisfy { i == $0 || !zones[i].intersects(zones[$0]) } })
 }
