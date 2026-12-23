@@ -38,7 +38,6 @@ final class CapsuleDropZones {
         shown = (screen.frame, target)
         let zones = CapsulePlacement.allCases.map { placement in
             let rect = placement.dropZone(frame: screen.frame, visibleFrame: screen.visibleFrame, safeTop: screen.safeAreaInsets.top)
-            // SwiftUI measures down from the top of the sheet; the screen measures up from the bottom.
             return (placement, rect.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY)
                 .applying(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: screen.frame.height)))
         }
@@ -62,11 +61,10 @@ private struct CapsuleDropZonesView: View {
         ZStack {
             ForEach(zones, id: \.0) { placement, rect in
                 let isTarget = placement == target
-                // A dark fill under a light outline stays visible over both light and dark windows.
-                Capsule()
+                Capsule(style: .circular)
                     .fill(isTarget ? Color.accentColor.opacity(0.85) : Color.black.opacity(0.45))
                     .overlay {
-                        Capsule().strokeBorder(.white.opacity(isTarget ? 1 : 0.8),
+                        Capsule(style: .circular).strokeBorder(.white.opacity(isTarget ? 1 : 0.8),
                                                style: StrokeStyle(lineWidth: isTarget ? 2.5 : 1.5, dash: isTarget ? [] : [5, 4]))
                     }
                     .frame(width: rect.width, height: rect.height)

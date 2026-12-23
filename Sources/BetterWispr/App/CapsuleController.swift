@@ -91,8 +91,6 @@ final class CapsuleHover {
             set(isHovering: false, target: nil)
             return
         }
-        // Only a pointer close to the pill opens it. Once open, the area stays stable while the small pill expands,
-        // whichever edge it rests on.
         let width = isHovering ? max(132, surface.width + 12) : surface.width + 28
         let height = isHovering ? max(48, surface.height + 16) : surface.height + 24
         let activation = CGRect(x: surface.midX - width / 2, y: surface.midY - height / 2,
@@ -100,7 +98,6 @@ final class CapsuleHover {
         let inside = activation.contains(point) || regions[.translationLanguages]?.contains(point) == true
         let hit = [Target.microphone, .notetaker, .meetingNotes, .dictation].first { regions[$0]?.contains(point) == true }
         if !inside { stopOpening() }
-        // Cards and the dictation pill have buttons already on screen, so only the resting pill waits.
         let isResting = max(surface.width, surface.height) <= 40
         if inside, !isHovering, isResting, dwell > .zero {
             openAfterDwell()
@@ -115,7 +112,6 @@ final class CapsuleHover {
         opening = Task { [weak self, dwell] in
             guard (try? await Task.sleep(for: dwell)) != nil, let self else { return }
             self.opening = nil
-            // The pointer is still on the pill, or leaving would have cancelled this.
             self.set(isHovering: true, target: nil)
             self.move(to: self.location)
         }
@@ -333,7 +329,6 @@ final class CapsuleController: NSObject, NSWindowDelegate {
         glide = nil
         fadeGeneration += 1
         panel.alphaValue = 1
-        // The pill stays open while it travels, so it does not shrink to a sliver mid-drag.
         content.holdsHover = true
         showDropZones()
     }
@@ -387,7 +382,6 @@ final class CapsuleController: NSObject, NSWindowDelegate {
 
     /// Moves the panel onto the screen with focus; `animated` glides it there from where the pill is now.
     private func reposition(animated: Bool) {
-        // The pointer owns the panel until the capsule is dropped.
         guard !isDragging else { return }
         let previous = placementShown
         let holdsPill = animated && previous != placement

@@ -51,8 +51,7 @@ public enum MeetingPromptPosition: String, Codable, CaseIterable, Sendable {
     case top, bottom
 }
 
-/// Where the floating capsule rests: centred on one of the four edges of the screen.
-/// A saved corner placement from an earlier version loads as `bottomCenter`.
+/// Where the floating capsule rests, centred on a screen edge; a saved corner from an earlier version loads as `bottomCenter`.
 public enum CapsulePlacement: String, Codable, CaseIterable, Sendable {
     case bottomCenter, leftEdge, rightEdge, topCenter
 

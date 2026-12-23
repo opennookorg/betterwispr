@@ -2677,3 +2677,14 @@ Checked against the built bundle on a 1512 x 982 display:
 - [ ] Change the focused field while translating. Verify the result is copied
   for manual paste. With Send after paste on, verify a translation in the
   original field is pasted for review without sending it.
+
+## Capsule drag and placement
+
+Manual checks, not run unless a result is recorded here.
+
+- [ ] Rest the pointer on the pill, drag it, and confirm four marked places appear with the nearest one lit.
+- [ ] Drop on each of top, bottom, left and right; relaunch and confirm the place is kept.
+- [ ] Drag starting on the microphone button and confirm no dictation starts.
+- [ ] Sweep the pointer past the resting pill and click beside it; the capsule stays closed and the click reaches the app.
+- [ ] At the top, confirm toasts appear below the capsule. Repeat on a second display and with a notch.
+- [ ] On the left and right edges, speak and confirm the level meter moves across the card.

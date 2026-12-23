@@ -147,7 +147,6 @@ import Testing
     json["capsulePlacement"] = nil
     json["capsulePosition"] = "bottomRight"
     var settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
-    // Corners are gone; a workspace saved with one rests at the bottom center.
     #expect(settings.capsulePlacement == .bottomCenter)
 
     json["capsulePosition"] = "leftEdge"
