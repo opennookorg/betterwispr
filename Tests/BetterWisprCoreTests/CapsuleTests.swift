@@ -535,14 +535,10 @@ func pendingSendStaysCancellableThroughTheFinalPromptCheck(delay: Duration) asyn
         return CapsuleController.origin(atTop: atTop, placement: placement, size: size, frame: frame, visibleFrame: visible, safeTop: 0)
     }
     #expect(origin(.bottomCenter) == CGPoint(x: 2252, y: 82))
-    #expect(origin(.bottomLeft) == CGPoint(x: 1528, y: 82))
-    #expect(origin(.bottomRight) == CGPoint(x: 2976, y: 82))
     #expect(origin(.leftEdge) == CGPoint(x: 1512, y: 332.5))
     #expect(origin(.rightEdge) == CGPoint(x: 3112, y: 332.5))
     #expect(origin(.topCenter) == CGPoint(x: 2252, y: 811))
-    #expect(origin(.topLeft) == CGPoint(x: 1528, y: 811))
-    #expect(origin(.topRight) == CGPoint(x: 2976, y: 811))
-    #expect(CapsulePlacement.allCases.map { origin($0, atTop: true) } == Array(repeating: CGPoint(x: 2252, y: 811), count: 8))
+    #expect(CapsulePlacement.allCases.map { origin($0, atTop: true) } == Array(repeating: CGPoint(x: 2252, y: 811), count: 4))
 }
 
 @Test @MainActor func aDroppedCapsuleSnapsToTheNearestPlacement() {
@@ -552,23 +548,19 @@ func pendingSendStaysCancellableThroughTheFinalPromptCheck(delay: Duration) asyn
         let y = placement.restingY(in: visible, height: 0)
         #expect(CapsulePlacement.nearest(to: CGPoint(x: x, y: y), in: visible) == placement)
     }
-    #expect(CapsulePlacement.nearest(to: CGPoint(x: 1600, y: 1000), in: visible) == .topLeft)
+    #expect(CapsulePlacement.nearest(to: CGPoint(x: 2400, y: 1000), in: visible) == .topCenter)
     #expect(CapsulePlacement.nearest(to: CGPoint(x: 3400, y: 600), in: visible) == .rightEdge)
 }
 
 @Test @MainActor func aPillHangingFromTheTopKeepsItsPlaceInThePanel() {
-    let panel = CapsulePlacement.topLeft.panelSize
+    let panel = CapsulePlacement.topCenter.panelSize
     let pill = CGSize(width: 120, height: 36)
     #expect(panel == CGSize(width: 440, height: 240))
-    #expect(CapsulePlacement.topLeft.pillOffset(for: pill, in: panel) == CGPoint(x: 12, y: 196))
     #expect(CapsulePlacement.topCenter.pillOffset(for: pill, in: panel) == CGPoint(x: 160, y: 196))
-    #expect(CapsulePlacement.topRight.pillOffset(for: pill, in: panel) == CGPoint(x: 308, y: 196))
 }
 
 @Test @MainActor func sideEdgeCapsulesAreTallColumnsThatKeepToTheEdge() {
     #expect(CapsulePlacement.bottomCenter.panelSize == CGSize(width: 440, height: 240))
-    #expect(CapsulePlacement.bottomLeft.panelSize == CGSize(width: 440, height: 240))
-    #expect(CapsulePlacement.bottomRight.panelSize == CGSize(width: 440, height: 240))
     #expect(CapsulePlacement.leftEdge.panelSize == CGSize(width: 320, height: 460))
     #expect(CapsulePlacement.rightEdge.panelSize == CGSize(width: 320, height: 460))
     #expect(CapsulePlacement.leftEdge.panelSize.height > CapsulePlacement.leftEdge.panelSize.width)
@@ -590,8 +582,6 @@ func pendingSendStaysCancellableThroughTheFinalPromptCheck(delay: Duration) asyn
     let panel = CGSize(width: 440, height: 240)
     let pill = CGSize(width: 120, height: 36)
     #expect(CapsulePlacement.bottomCenter.pillOffset(for: pill, in: panel) == CGPoint(x: 160, y: 16))
-    #expect(CapsulePlacement.bottomLeft.pillOffset(for: pill, in: panel) == CGPoint(x: 12, y: 16))
-    #expect(CapsulePlacement.bottomRight.pillOffset(for: pill, in: panel) == CGPoint(x: 308, y: 16))
     let upright = CGSize(width: 168, height: 200)
     let sidePanel = CapsulePlacement.leftEdge.panelSize
     #expect(CapsulePlacement.leftEdge.pillOffset(for: upright, in: sidePanel) == CGPoint(x: 16, y: 130))
@@ -606,10 +596,10 @@ func pendingSendStaysCancellableThroughTheFinalPromptCheck(delay: Duration) asyn
     let offset = CapsulePlacement.leftEdge.pillOffset(for: upright, in: side)
     #expect(turned.x + offset.x + 24 == center.x && turned.y + offset.y + 50 == center.y)
 
-    let flat = CapsulePlacement.bottomLeft.panelSize
+    let flat = CapsulePlacement.bottomCenter.panelSize
     let laying = CGSize(width: 108, height: 28)
-    let slid = CapsuleController.origin(holdingPillAt: center, size: laying, placement: .bottomLeft, panel: flat)
-    let offsetFlat = CapsulePlacement.bottomLeft.pillOffset(for: laying, in: flat)
+    let slid = CapsuleController.origin(holdingPillAt: center, size: laying, placement: .bottomCenter, panel: flat)
+    let offsetFlat = CapsulePlacement.bottomCenter.pillOffset(for: laying, in: flat)
     #expect(slid.x + offsetFlat.x + 54 == center.x && slid.y + offsetFlat.y + 14 == center.y)
 }
 

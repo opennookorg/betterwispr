@@ -13,7 +13,7 @@ extension CapsulePlacement {
     }
 }
 
-/// A click-through sheet over one screen that marks every place the dragged capsule can be dropped.
+/// A click-through sheet over one screen that marks the four places the dragged capsule can be dropped.
 @MainActor
 final class CapsuleDropZones {
     private let panel: NSPanel

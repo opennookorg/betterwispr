@@ -274,6 +274,7 @@ final class CapsuleController: NSObject, NSWindowDelegate {
             return
         }
         if model.showsCapsule { show() } else { panel.orderOut(nil) }
+        ToastWindow.shared.topInset = model.showsCapsule && placement.restsAtTop ? 56 : 0
     }
 
     private func releaseLanguageKeyboard() {
@@ -553,13 +554,9 @@ extension CapsulePlacement {
     var title: String {
         switch self {
         case .bottomCenter: L10n.tr("Bottom center")
-        case .bottomLeft: L10n.tr("Bottom left")
-        case .bottomRight: L10n.tr("Bottom right")
         case .leftEdge: L10n.tr("Left edge")
         case .rightEdge: L10n.tr("Right edge")
         case .topCenter: L10n.tr("Top center")
-        case .topLeft: L10n.tr("Top left")
-        case .topRight: L10n.tr("Top right")
         }
     }
 
@@ -567,30 +564,17 @@ extension CapsulePlacement {
     var alignment: Alignment {
         switch self {
         case .bottomCenter: .bottom
-        case .bottomLeft: .bottomLeading
-        case .bottomRight: .bottomTrailing
         case .leftEdge: .leading
         case .rightEdge: .trailing
         case .topCenter: .top
-        case .topLeft: .topLeading
-        case .topRight: .topTrailing
-        }
-    }
-
-    /// A side placement centers its stack, since the capsule's own horizontal axis becomes the screen's vertical one.
-    var stackAlignment: HorizontalAlignment {
-        switch self {
-        case .bottomCenter, .topCenter, .leftEdge, .rightEdge: .center
-        case .bottomLeft, .topLeft: .leading
-        case .bottomRight, .topRight: .trailing
         }
     }
 
     /// Where a card grows from when it swaps in, so it never detaches from the edge the pill rests against.
     var transitionAnchor: UnitPoint {
         switch self {
-        case .bottomCenter, .bottomLeft, .bottomRight: .bottom
-        case .topCenter, .topLeft, .topRight: .top
+        case .bottomCenter: .bottom
+        case .topCenter: .top
         case .leftEdge: .leading
         case .rightEdge: .trailing
         }
@@ -609,49 +593,43 @@ extension CapsulePlacement {
     /// Padding in panel space: side edges keep the pill the same 16 points off the screen edge.
     var contentInsets: EdgeInsets {
         switch self {
-        case .bottomCenter, .bottomLeft, .bottomRight: EdgeInsets(top: 0, leading: 12, bottom: 16, trailing: 12)
+        case .bottomCenter: EdgeInsets(top: 0, leading: 12, bottom: 16, trailing: 12)
         case .leftEdge: EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 12)
         case .rightEdge: EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 16)
-        case .topCenter, .topLeft, .topRight: EdgeInsets(top: 8, leading: 12, bottom: 0, trailing: 12)
+        case .topCenter: EdgeInsets(top: 8, leading: 12, bottom: 0, trailing: 12)
         }
     }
 
-    /// The panel origin's x: centered or at a margin along the bottom, flush with a side edge.
+    /// The panel origin's x: centered along the top and bottom, flush with a side edge.
     func restingX(in visibleFrame: CGRect, width: CGFloat) -> CGFloat {
         switch self {
         case .bottomCenter, .topCenter: visibleFrame.midX - width / 2
-        case .bottomLeft, .topLeft: visibleFrame.minX + 16
-        case .bottomRight, .topRight: visibleFrame.maxX - width - 16
         case .leftEdge: visibleFrame.minX
         case .rightEdge: visibleFrame.maxX - width
         }
     }
 
-    /// The panel origin's y: just above the Dock along the bottom, centered on the screen on a side edge.
+    /// The panel origin's y: just above the Dock or below the menu bar, and centered on a side edge.
     func restingY(in visibleFrame: CGRect, height: CGFloat) -> CGFloat {
         switch self {
-        case .bottomCenter, .bottomLeft, .bottomRight: visibleFrame.minY + 12
+        case .bottomCenter: visibleFrame.minY + 12
         case .leftEdge, .rightEdge: visibleFrame.midY - height / 2
-        case .topCenter, .topLeft, .topRight: visibleFrame.maxY - height - 4
+        case .topCenter: visibleFrame.maxY - height - 4
         }
     }
 
     /// Where a pill of `pill` size rests inside a panel of `panel` size, used to hold it still while the layout changes.
     func pillOffset(for pill: CGSize, in panel: CGSize) -> CGPoint {
         let insets = contentInsets
-        let x: CGFloat = if alignment == .leading || alignment == .bottomLeading || alignment == .topLeading {
-            insets.leading
-        } else if alignment == .trailing || alignment == .bottomTrailing || alignment == .topTrailing {
-            panel.width - insets.trailing - pill.width
-        } else {
-            (panel.width - pill.width) / 2
+        let x: CGFloat = switch self {
+        case .leftEdge: insets.leading
+        case .rightEdge: panel.width - insets.trailing - pill.width
+        case .bottomCenter, .topCenter: (panel.width - pill.width) / 2
         }
-        let y: CGFloat = if restsOnSide {
-            (panel.height - pill.height) / 2
-        } else if restsAtTop {
-            panel.height - insets.top - pill.height
-        } else {
-            insets.bottom
+        let y: CGFloat = switch self {
+        case .bottomCenter: insets.bottom
+        case .topCenter: panel.height - insets.top - pill.height
+        case .leftEdge, .rightEdge: (panel.height - pill.height) / 2
         }
         return CGPoint(x: x, y: y)
     }
@@ -659,19 +637,13 @@ extension CapsulePlacement {
     /// The placement whose resting point on `visibleFrame` is closest to where the capsule was dropped.
     static func nearest(to point: CGPoint, in visibleFrame: CGRect) -> CapsulePlacement {
         func distance(_ placement: CapsulePlacement) -> CGFloat {
-            let x: CGFloat = switch placement {
-            case .bottomLeft, .topLeft, .leftEdge: visibleFrame.minX
-            case .bottomCenter, .topCenter: visibleFrame.midX
-            case .bottomRight, .topRight, .rightEdge: visibleFrame.maxX
+            let resting: CGPoint = switch placement {
+            case .bottomCenter: CGPoint(x: visibleFrame.midX, y: visibleFrame.minY)
+            case .topCenter: CGPoint(x: visibleFrame.midX, y: visibleFrame.maxY)
+            case .leftEdge: CGPoint(x: visibleFrame.minX, y: visibleFrame.midY)
+            case .rightEdge: CGPoint(x: visibleFrame.maxX, y: visibleFrame.midY)
             }
-            let y: CGFloat = if placement.restsOnSide {
-                visibleFrame.midY
-            } else if placement.restsAtTop {
-                visibleFrame.maxY
-            } else {
-                visibleFrame.minY
-            }
-            return hypot(point.x - x, point.y - y)
+            return hypot(point.x - resting.x, point.y - resting.y)
         }
         return allCases.min { distance($0) < distance($1) } ?? .bottomCenter
     }

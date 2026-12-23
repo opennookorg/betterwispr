@@ -129,9 +129,9 @@ import Testing
 @Test func savedDictationModesAndCapsulePlacementsKeepTheirMeaningAndUnknownOnesFallBack() throws {
     var settings = AppSettings()
     settings.dictationMode = .holdOnly
-    settings.capsulePlacement = .bottomLeft
+    settings.capsulePlacement = .rightEdge
     var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as? [String: Any])
-    #expect(json["dictationMode"] as? String == "holdOnly" && json["capsulePlacement"] as? String == "bottomLeft")
+    #expect(json["dictationMode"] as? String == "holdOnly" && json["capsulePlacement"] as? String == "rightEdge")
     json["dictationMode"] = "hold"
     json["capsulePlacement"] = nil
     settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
@@ -147,7 +147,8 @@ import Testing
     json["capsulePlacement"] = nil
     json["capsulePosition"] = "bottomRight"
     var settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
-    #expect(settings.capsulePlacement == .bottomRight)
+    // Corners are gone; a workspace saved with one rests at the bottom center.
+    #expect(settings.capsulePlacement == .bottomCenter)
 
     json["capsulePosition"] = "leftEdge"
     settings = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))

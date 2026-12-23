@@ -50,6 +50,9 @@ final class ToastWindow {
 
     private init() {}
 
+    /// Room kept free at the top of the screen while the capsule rests there.
+    var topInset: CGFloat = 0
+
     func show(_ toast: Toast) {
         dismiss(animated: false)
 
@@ -71,7 +74,7 @@ final class ToastWindow {
         panel.contentView = hostingView
 
         guard let screen = NSApp.keyWindow?.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
-        let origin = NSPoint(x: screen.visibleFrame.midX - size.width / 2, y: screen.visibleFrame.maxY - size.height)
+        let origin = NSPoint(x: screen.visibleFrame.midX - size.width / 2, y: screen.visibleFrame.maxY - size.height - topInset)
         panel.setFrameOrigin(NSPoint(x: origin.x, y: origin.y + slide))
         panel.alphaValue = 0
         panel.orderFrontRegardless()

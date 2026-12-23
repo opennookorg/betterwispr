@@ -1238,12 +1238,8 @@
 "Dictation runs only while you hold the shortcut. Release to finish. A quick tap never starts hands-free dictation." = "La dictée ne dure que tant que vous maintenez le raccourci. Relâchez pour terminer. Un appui bref ne lance jamais de dictée sans les mains.";
 "Capsule position" = "Position de la capsule";
 "Where the capsule rests: along the top, bottom or side of your screen. You can also drag the capsule there, or right-click it to move or hide it." = "Où la capsule se place : en haut, en bas ou sur le côté de l’écran. Vous pouvez aussi y faire glisser la capsule, ou faire un clic droit dessus pour la déplacer ou la masquer.";
-"Bottom left" = "En bas à gauche";
-"Bottom right" = "En bas à droite";
 "Left edge" = "Bord gauche";
 "Right edge" = "Bord droit";
-"Top left" = "En haut à gauche";
-"Top right" = "En haut à droite";
 "Capsule hidden" = "Capsule masquée";
 "Turn on Floating recording capsule in Settings to bring it back." = "Activez Capsule d’enregistrement flottante dans les Réglages pour la retrouver.";
 "Hide capsule" = "Masquer la capsule";

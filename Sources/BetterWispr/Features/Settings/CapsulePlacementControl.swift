@@ -8,24 +8,26 @@ struct CapsulePlacementControl: View {
     var body: some View {
         Grid(horizontalSpacing: 6, verticalSpacing: 6) {
             GridRow {
-                option(.topLeft)
+                gap
                 option(.topCenter)
-                option(.topRight)
+                gap
             }
             GridRow {
                 option(.leftEdge)
-                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                gap
                 option(.rightEdge)
             }
             GridRow {
-                option(.bottomLeft)
+                gap
                 option(.bottomCenter)
-                option(.bottomRight)
+                gap
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.tr("Capsule position"))
     }
+
+    private var gap: some View { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
 
     private func option(_ option: CapsulePlacement) -> some View {
         Button {

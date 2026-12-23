@@ -116,7 +116,7 @@ struct CapsuleView: View {
 
     /// The pill, its tooltip and live preview along the top or bottom of the screen.
     private var stack: some View {
-        VStack(alignment: position.stackAlignment, spacing: 6) {
+        VStack(spacing: 6) {
             if hangs {
                 surface
                 extras
@@ -207,7 +207,7 @@ struct CapsuleView: View {
     private func tooltip(for target: CapsuleHover.Target) -> some View {
         Group {
             if isSide {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: position == .rightEdge ? .trailing : .leading, spacing: 2) {
                     Text(tooltipTitle(for: target))
                     if target == .microphone {
                         Text(model.settings.primaryTriggerName).fontWeight(.semibold)
@@ -714,9 +714,9 @@ struct CapsuleView: View {
             .font(.system(size: 13))
             .lineLimit(2)
             .truncationMode(.head)
-            .multilineTextAlignment(.leading)
+            .multilineTextAlignment(position == .rightEdge ? .trailing : .leading)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: 360, alignment: .leading)
+            .frame(maxWidth: 360, alignment: position == .rightEdge ? .trailing : .leading)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background { CapsuleGlass(cornerRadius: 14) }
